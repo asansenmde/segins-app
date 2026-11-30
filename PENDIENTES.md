@@ -110,3 +110,10 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
 - **30/11/2026 · Tareas Colabora/META 2026-11-30 · 2**: informe agrupado por negociado con el detalle de cada tarea dentro de su
   negociado. Pendiente del usuario: subir tareas-nlt-colabora.html y META.html.
+- **30/11/2026 · MESEINS 2026-11-30 · 1** (nueva, `meseins/`): partes de MESEINS con plazos del contrato, reclamaciones a la
+  empresa (Outlook + oficio PDF con AutoFirma), elevación a IGE (acuerdo marco) con DIACU informada, estadillo mensual,
+  revisiones preventivas y cumplimiento por empresa. **Pendiente del usuario:**
+  - subir `meseins/colabora/meseins.html` al sitio de IGE, preparar las listas y dar de alta el acuerdo marco y los contratos
+    basados (plazos y correo de la empresa);
+  - decidir si se importan los partes antiguos de SUIGESUR;
+  - decidir si los plazos se cuentan en horas naturales o laborables, y si la penalización por respuesta y por solución se suma.

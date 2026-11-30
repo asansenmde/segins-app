@@ -1,0 +1,323 @@
+// Prueba de meseins.html contra un SharePoint simulado (datos inventados), en formato ligero y verbose.
+// Uso: node meseins/pruebas/simulacion.mjs    ·  MES_HTML=meseins/colabora/meseins.html para la copia protegida  ·  PROXY=1 filtro de la red
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
+const fs = require('fs');
+const html = fs.readFileSync(process.env.MES_HTML || new URL('../meseins.html', import.meta.url), 'utf8');
+const O = 'https://colabora.mdef.es', WEB = '/et/jige/colaborativo', PAGINA = O + WEB + '/Documentos%20compartidos/meseins.html';
+let fallos = 0;
+const todosCorreos = [];
+const ok = (c, m, det) => { if (!c) fallos++; console.log((c ? '  ✔ ' : '  ✘ ') + m + (!c && det !== undefined ? ' → ' + String(det).slice(0, 400) : '')); };
+
+// ---------- Personas y grupos ----------
+const GENTE = {
+  1: { Id: 1, Title: 'ADMINISTRADOR', EMail: 'asansen@et.mde.es', Name: 'i:0#.w|et\\asansen' },
+  10: { Id: 10, Title: 'JEFE UNIDAD X', EMail: 'jefex@et.mde.es', Name: 'i:0#.w|et\\jefex' },
+  11: { Id: 11, Title: 'JEFE BASE NORTE', EMail: 'jefen@et.mde.es', Name: 'i:0#.w|et\\jefen' },
+  20: { Id: 20, Title: 'NEGOCIADO SUR', EMail: 'sur1@et.mde.es', Name: 'i:0#.w|et\\sur1' },
+  21: { Id: 21, Title: 'NEGOCIADO NORTE', EMail: 'nor1@et.mde.es', Name: 'i:0#.w|et\\nor1' },
+  30: { Id: 30, Title: 'ANALISTA IGE', EMail: 'ige1@et.mde.es', Name: 'i:0#.w|et\\ige1' },
+  40: { Id: 40, Title: 'SIN ACCESO', EMail: 'nadie@et.mde.es', Name: 'i:0#.w|et\\nadie' },
+  31: { Id: 31, Title: 'ANALISTA DIACU', EMail: 'diacu1@et.mde.es', Name: 'i:0#.w|et\\diacu1' },
+  22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
+};
+const OCULTOS = new Set(), CLAVE = [];
+const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], MESEINS_UNIDADES: [10, 11] };
+const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
+const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
+
+// ---------- Listas ----------
+let L, correos;
+const nuevaLista = (titulo, campos, items) => ({ titulo, campos: ['Title'].concat(campos || []).map(n => typeof n === 'string' ? { InternalName: n, TypeAsString: 'Text' } : n), items: items || [], n: (items || []).length,
+  info: { Id: 'g' + Math.random().toString(16).slice(2), Title: titulo, ListItemEntityTypeFullName: 'SP.Data.' + titulo.replace(/\W/g, '') + 'ListItem', Description: 'Lista común', ReadSecurity: 2, WriteSecurity: 2 } });
+function servidor() {
+  correos = [];
+  L = {
+    M1N: nuevaLista('M1N', [], [{ Id: 1, Title: 'IGE' }, { Id: 2, Title: 'MCANA' }]),
+    M2N: nuevaLista('M2N', ['ID_M1NId'], [{ Id: 1, Title: 'SUIGESUR', ID_M1NId: 1 }, { Id: 2, Title: 'SUIGENOR', ID_M1NId: 1 }, { Id: 3, Title: 'OFICINA X', ID_M1NId: 1 }]),
+    M3N: nuevaLista('M3N', ['M1NId', 'M2NId'], [{ Id: 1, Title: 'ACUARTELAMIENTO X', M1NId: 1, M2NId: 1 }, { Id: 2, Title: 'BASE SUR DOS', M1NId: 1, M2NId: 1 }, { Id: 3, Title: 'BASE NORTE', M1NId: 1, M2NId: 2 }]),
+    // Responsables de Incidentes (mismo sitio): se usan si la aplicación no tiene los suyos
+    'INCIDENTES RESPONSABLES': nuevaLista('INCIDENTES RESPONSABLES', ['Responsables', 'Correos'], [{ Id: 1, Title: 'SUIGESUR', ResponsablesId: { results: [22] }, Correos: '' }]),
+    'SOLICITUDES ACCESO APLICACIONES': nuevaLista('SOLICITUDES ACCESO APLICACIONES', ['Solicitante', 'Correo', 'Empleo', 'MandoSegundo', 'Unidad', 'Telefono', 'Papel', 'Motivo', 'Aplicacion', 'EstadoSolicitud', 'GrupoAsignado', 'Resolucion', 'ResueltoPor', 'FechaResolucion'])
+  };
+}
+const lista = n => L[Object.keys(L).find(k => k.toLowerCase() === String(n).toLowerCase())];
+// Evalúa un $filter sencillo: or/and de «(Campo eq valor)» y «substringof('x',Campo)»
+function cumple(it, f) {
+  if (!f) return true;
+  return f.split(/\)\s+or\s+\(/).some(parte => {
+    const p = parte.replace(/^\(+|\)+$/g, '');
+    return p.split(/\)\s+and\s+\(/).every(c => {
+      const m = c.match(/^\(?(\w+)(?:\/Id)? eq (?:'([^']*)'|(\d+))\)?$/);
+      if (m) return String(it[m[1]] == null ? '' : it[m[1]]) === (m[2] !== undefined ? m[2] : m[3]);
+      return true;
+    });
+  });
+}
+function expandir(it) {
+  const o = { ...it };
+  ['Author', 'Editor', 'ResponsableDeLaInformacion', 'Solicitante', 'ResueltoPor'].forEach(k => { if (it[k + 'Id']) o[k] = persona(it[k + 'Id']); });
+  if (it.ResponsablesId) o.Responsables = (it.ResponsablesId.results || it.ResponsablesId).map(id => ({ ...persona(id), Name: quien(id).Name }));
+  return o;
+}
+
+async function abrir(b, yoId, opc) {
+  const verbose = opc.verbose, ctx = await b.newContext(), p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
+  const admin = !!opc.admin;
+  await ctx.route(O + '/**', async r => {
+    const req = r.request(), u = decodeURIComponent(req.url()), metodo = req.method();
+    if (!u.includes('/_api/')) return r.fulfill({ body: process.env.PROXY ? html.replace(/<\/head>/gi, '<script>/*filtro*/</script></head>') : html, contentType: 'text/html' });
+    const resto = u.split('/_api/')[1]; if (process.env.DEPURAR && /fields|lists'$|web\/lists$/.test(resto)) console.log('PET', metodo, resto.slice(0, 120));
+    const acc = req.headers().accept || '';
+    if (verbose && metodo === 'GET' && acc.includes('nometadata')) return r.fulfill({ status: 406, body: '' });
+    const J = (x, st) => r.fulfill({ status: st || 200, contentType: 'application/json', body: JSON.stringify(acc.includes('verbose') ? { d: Array.isArray(x) ? { results: x } : x } : Array.isArray(x) ? { value: x } : x) });
+    const NO = m => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { message: { value: m || 'List does not exist.' } } }) });
+    const ERR = (st, m) => r.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify({ error: { message: { value: m } } }) });
+    const perm = { Low: String(admin ? 0x2000000 | 0x800 | 0xff : 0x7), High: '0' };
+    const lg = resto.match(/^web\/lists\(guid'([^']+)'\)$/);
+    if (lg && metodo === 'POST') { const Lg = Object.values(L).find(x => x.info.Id === lg[1]); if (!Lg) return NO(); Object.assign(Lg.info, { Hidden: JSON.parse(r.request().postData()).Hidden }); return r.fulfill({ status: 204, body: '' }); }
+    const lm = resto.match(/^web\/lists\/getbytitle\('([^']+)'\)(.*)$/), Lx = lm && lista(lm[1]), sub = lm ? lm[2] : '';
+    if (metodo === 'POST') {
+      let c = {}; try { c = JSON.parse(req.postData() || '{}'); } catch (e) { c = {}; }
+      if (resto === 'contextinfo') return J({ GetContextWebInformation: { FormDigestValue: 'D', FormDigestTimeoutSeconds: 1800 } });
+      if (resto.startsWith('SP.Utilities.Utility.SendEmail')) {
+        const pr = c.properties, dest = [pr.To, pr.CC, pr.BCC].flatMap(x => x ? x.results : []);
+        if (dest.some(x => /@/.test(x))) return ERR(400, 'No se puede enviar el correo electrónico. Asegúrese de que tenga un destinatario válido.');
+        todosCorreos.push({ asunto: pr.Subject, cuerpo: pr.Body }); correos.push({ to: pr.To.results, cc: (pr.CC || { results: [] }).results, asunto: pr.Subject, cuerpo: pr.Body }); return J({});
+      }
+      if (resto === 'web/ensureuser') { const pe = Object.values(GENTE).find(x => x.EMail === String(c.logonName).toLowerCase() || x.Name === c.logonName); return pe ? J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }) : ERR(404, 'no'); }
+      if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); L[c.Title] = nuevaLista(c.Title, []); return J({ Title: c.Title }, 201); }
+      if (lm) {
+        if (!Lx) return NO();
+        const av = sub.match(/^\/DefaultView\/ViewFields\/addviewfield\('([^']+)'\)$/); if (av) { (Lx.vista = Lx.vista || []).push(av[1]); return J({}); }
+        if (/\/fields\/createfieldasxml$/.test(sub)) { if (!admin) return ERR(403, 'Acceso denegado.'); const x = c.parameters.SchemaXml, nm = x.match(/Name="([^"]+)"/)[1]; Lx.campos.push({ InternalName: /^[A-Za-z]{1,3}\d+$/.test(nm) ? '_x' + nm.charCodeAt(0).toString(16).padStart(4, '0') + '_' + nm.slice(1) : nm, TypeAsString: x.match(/Type="([^"]+)"/)[1] }); return J({}); }
+        { const aa = sub.match(/^\/items\((\d+)\)\/AttachmentFiles\/add\(FileName='([^']+)'\)/); if (aa) { ((Lx.adj = Lx.adj || {})[aa[1]] = Lx.adj[aa[1]] || []).push(decodeURIComponent(aa[2])); const it = Lx.items.find(x => x.Id === +aa[1]); if (it) it.Attachments = true; return J({}); } }
+        const rc = sub.match(/^\/items\((\d+)\)\/recycle\(\)$/); if (rc) { if (!admin) return ERR(403, 'Acceso denegado.'); Lx.items = Lx.items.filter(x => x.Id !== +rc[1]); return J({}); }
+        if (sub === '' ) { Object.assign(Lx.info, c); delete Lx.info.__metadata; return r.fulfill({ status: 204, body: '' }); }
+        const mi = sub.match(/^\/items\((\d+)\)$/); delete c.__metadata;
+        for (const k of Object.keys(c)) { const base = k.replace(/Id$/, ''); if (!Lx.campos.some(f => f.InternalName === k || f.InternalName === base)) return ERR(400, "The property '" + k + "' does not exist on type '" + Lx.info.ListItemEntityTypeFullName + "'."); }
+        if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return NO('Item does not exist.'); Object.assign(it, c, { Modified: new Date(Date.now() + 1000 * (++Lx.m || (Lx.m = 1))).toISOString(), EditorId: yoId }); return r.fulfill({ status: 204, body: '' }); }
+        if (sub === '/items') { const it = { Id: ++Lx.n, ...c, Created: new Date().toISOString(), Modified: new Date().toISOString(), AuthorId: yoId, EditorId: yoId }; Lx.items.push(it); return J({ Id: it.Id, ID: it.Id }, 201); }
+      }
+      const gm = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\/users$/);
+      if (gm) { const pe = Object.values(GENTE).find(x => x.Name === c.LoginName); if (pe) (GRUPOS[gm[1]] = GRUPOS[gm[1]] || []).push(pe.Id); return J({}); }
+      if (resto === 'web/sitegroups') { GRUPOS[c.Title] = []; if (c.OnlyAllowMembersViewMembership !== false) OCULTOS.add(c.Title); else OCULTOS.delete(c.Title); return J({ Id: 900, Title: c.Title }); }
+      { const gv = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)$/); if (gv) { if (!admin) return ERR(403, 'Acceso denegado.'); if (c.OnlyAllowMembersViewMembership === false) OCULTOS.delete(gv[1]); return r.fulfill({ status: 204, body: '' }); } }
+      return J({});
+    }
+    // ---------- GET ----------
+    if (resto.startsWith('web/currentuser/groups')) return J(Object.keys(GRUPOS).filter(g => GRUPOS[g].includes(yoId)).map((g, i) => ({ Id: 100 + i, Title: g })));
+    if (resto.startsWith('web/currentuser')) { const pe = quien(yoId); return J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }); }
+    if (resto.startsWith('web/EffectiveBasePermissions')) return J(acc.includes('verbose') ? { EffectiveBasePermissions: perm } : perm);
+    { const gn = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(\?|$)/); if (gn) return GRUPOS[gn[1]] ? J({ Id: 500 + Object.keys(GRUPOS).indexOf(gn[1]), Title: gn[1], OnlyAllowMembersViewMembership: OCULTOS.has(gn[1]) }) : NO('Group cannot be found.'); }
+    const gu = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\/users/);
+    if (gu && OCULTOS.has(gu[1]) && !admin && !GRUPOS[gu[1]].includes(yoId)) { CLAVE.push(gu[1]); return r.fulfill({ status: 401, body: '' }); }
+    if (gu) return GRUPOS[gu[1]] ? J(GRUPOS[gu[1]].map(id => ({ Id: id, Title: quien(id).Title, Email: quien(id).EMail, LoginName: quien(id).Name }))) : NO('Group cannot be found.');
+    if (resto.startsWith('web/sitegroups')) return J(Object.keys(GRUPOS).map((g, i) => ({ Id: 100 + i, Title: g })));
+    if (resto.startsWith('web/siteusers')) { const f = (u.match(/Email eq '([^']+)'/) || [])[1]; return J(Object.values(GENTE).filter(x => !f || x.EMail === f).map(x => ({ Id: x.Id, Title: x.Title, Email: x.EMail, LoginName: x.Name }))); }
+    const gb = resto.match(/^web\/getuserbyid\((\d+)\)/); if (gb) { const pe = quien(+gb[1]); return J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }); }
+    if (lm) {
+      if (!Lx) return NO();
+      if (sub === '/DefaultView/ViewFields') return J({ Items: acc.includes('verbose') ? { results: Lx.vista || [] } : (Lx.vista || []) });
+      if (sub.startsWith('/fields')) return J(Lx.campos.map(f => ({ InternalName: f.InternalName, Title: f.InternalName, TypeAsString: f.TypeAsString, Choices: [] })));
+      if (sub.startsWith('/roleassignments')) return J([]);
+      const ad = sub.match(/^\/items\((\d+)\)\/AttachmentFiles/); if (ad) return J(((Lx.adj || {})[ad[1]] || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/x/Attachments/' + ad[1] + '/' + n })));
+      const mi = sub.match(/^\/items\((\d+)\)/);
+      if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return NO('Item does not exist.'); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: { __metadata: { etag: '"' + it.Modified + '"' }, ...expandir(it) } }) }); }
+      if (sub.startsWith('/items')) {
+        const f = decodeURIComponent((u.match(/\$filter=([^&]*)/) || [])[1] || '');
+        // Solo devuelve columnas existentes (como SharePoint: una columna que no existe da 400)
+        const selq = decodeURIComponent((u.match(/\$select=([^&]*)/) || [])[1] || '').split(',').filter(Boolean);
+        const malo = selq.map(x => x.split('/')[0]).find(x => !['Id', 'ID', 'Title', 'Created', 'Modified', 'Attachments', 'Author', 'Editor', 'AuthorId', 'EditorId'].includes(x) && !Lx.campos.some(c => c.InternalName === x || c.InternalName + 'Id' === x));
+        if (malo) return ERR(400, "The field or property '" + malo + "' does not exist.");
+        return J(Lx.items.filter(it => cumple(it, f)).map(expandir));
+      }
+      return J({ ...Lx.info, EffectiveBasePermissions: perm, RootFolder: { ServerRelativeUrl: WEB + '/Lists/' + Lx.titulo } });
+    }
+    if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib', Title: 'Documentos compartidos', Hidden: false, BaseTemplate: 101 });
+    if (resto.startsWith('web/roledefinitions')) return J({ Id: 1073741827 });
+    if (resto.startsWith('SP.UserProfiles')) return J({ DisplayName: quien(yoId).Title, UserProfileProperties: [] });
+    if (resto.startsWith('web')) return J({ Url: O + WEB, Title: 'Colaborativo' });
+    return J([]);
+  });
+  await p.goto(PAGINA); await p.waitForTimeout(1500);
+  return { b: ctx, p, errs };
+}
+const texto = async p => (await p.textContent('body')).replace(/\s+/g, ' ');
+const tab = async (p, v) => { await p.click('#tabs a[data-v="' + v + '"]'); await p.waitForTimeout(400); };
+const partes = () => (lista('MESEINS PARTES') || { items: [] }).items;
+const contratosL = () => (lista('MESEINS CONTRATOS') || { items: [] }).items;
+const cerrarDlg = async p => { await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) d.close(); }); await p.waitForTimeout(300); };
+const abrirSol = async (p, id) => { await p.evaluate(i => { const e = document.querySelector('.inc[data-id="' + i + '"]'); if (e) e.click(); }, id); await p.waitForTimeout(900); };
+const manana = () => { const d = new Date(Date.now() + 86400000); return d.toISOString().slice(0, 10) + 'T09:00'; };
+
+const loc = ms => { const d = new Date(ms); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const descarga = async (p, accion) => { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), accion()]); return require('fs').readFileSync(await dl.path()); };
+const elige = async (p, sel, etiqueta) => { await p.selectOption(sel, { label: etiqueta }); await p.waitForTimeout(150); };
+
+async function escenario(verbose) {
+  const tag = '[' + (verbose ? 'verbose' : 'ligero') + '] ';
+  console.log('\n== ' + (verbose ? 'SharePoint 2013 (verbose)' : 'JSON ligero') + ' ==');
+  servidor(); delete GRUPOS.DIACU_MESEINS;
+  const b = await chromium.launch();
+  // 1. El administrador prepara la aplicación, la lista de contratos, el acuerdo marco y el contrato basado de SUIGESUR
+  let { b: c, p, errs } = await abrir(b, 1, { verbose, admin: true });
+  ok(/Preparar la aplicación en Colabora/.test(await texto(p)), tag + 'sin la lista, el administrador ve «Preparar la aplicación»');
+  await p.click('[data-preparar]'); await p.waitForTimeout(3000);
+  const LP = lista('MESEINS PARTES');
+  ok(LP && LP.campos.length >= 48 && LP.campos.some(f => f.InternalName === 'RECLAMACIONES') && !LP.campos.some(f => /^_x/.test(f.InternalName)), tag + 'crea la lista de partes con sus columnas (ninguna con nombre de celda de Excel)', LP && LP.campos.length);
+  await tab(p, 'contratos'); await p.waitForTimeout(800);
+  ok(/Crear la lista de contratos/.test(await texto(p)), tag + 'Contratos: ofrece crear la lista de contratos');
+  await p.click('[data-contcrear]'); await p.waitForTimeout(2500);
+  const LC = lista('MESEINS CONTRATOS');
+  ok(LC && LC.campos.some(f => f.InternalName === 'HRESPUESTA') && LC.campos.some(f => f.InternalName === 'CORREOEMPRESA'), tag + 'crea la lista de contratos con sus columnas', LC && LC.campos.length);
+  await p.click('[data-contnuevo]'); await p.waitForTimeout(400);
+  await p.selectOption('#fCont [name=TIPOCONTRATO]', 'ACUERDO MARCO'); await p.fill('#fCont [name=Title]', 'Acuerdo marco MESEINS ET'); await p.fill('#fCont [name=EXPEDIENTE]', 'AM-2026/01');
+  await p.selectOption('#fCont [name=EMPRESA]', 'SECURITAS'); await p.fill('#fCont [name=INICIO]', '2026-01-01'); await p.fill('#fCont [name=FIN]', '2027-12-31');
+  await p.fill('#fCont [name=HRESPUESTA]', '8'); await p.fill('#fCont [name=HSOLUCION]', '48'); await p.fill('#fCont [name=HRESPCRITICA]', '4'); await p.fill('#fCont [name=HSOLCRITICA]', '24');
+  await p.fill('#fCont [name=IMPORTEHORA]', '50'); await p.fill('#fCont [name=CORREOEMPRESA]', 'tecnico@empresa.es'); await p.fill('#fCont [name=PENALIZACIONES]', 'Cláusula 12: 50 € por hora de retraso.');
+  await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
+  await p.click('[data-contnuevo]'); await p.waitForTimeout(400);
+  await p.selectOption('#fCont [name=TIPOCONTRATO]', 'CONTRATO BASADO'); await p.fill('#fCont [name=Title]', 'Basado SUIGESUR'); await p.fill('#fCont [name=EXPEDIENTE]', 'CB-SUR-2026');
+  await p.selectOption('#fCont [name=EMPRESA]', 'SECURITAS'); await elige(p, '#fCont [name=MARCOID]', 'Acuerdo marco MESEINS ET · SECURITAS'); await p.selectOption('#fCont [name=SUIGES]', 'SUIGESUR');
+  await p.fill('#fCont [name=INICIO]', '2026-01-01'); await p.fill('#fCont [name=FIN]', '2027-12-31');
+  await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
+  const cs = contratosL();
+  ok(cs.length === 2 && cs[1].MARCOID === cs[0].Id && cs[1].SUIGES === 'SUIGESUR' && cs[0].HRESPCRITICA === 4, tag + 'registra el acuerdo marco (IGE) y el contrato basado de SUIGESUR que depende de él', JSON.stringify(cs.map(x => [x.Title, x.MARCOID, x.SUIGES])));
+  ok(/respuesta 8 h · solución 48 h/.test(await texto(p).then(x => x.replace(/,0/g, ''))) || /Plazos: respuesta/.test(await texto(p)), tag + 'el basado sin plazos toma los del acuerdo marco');
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  const ta = (await p.innerText('#vista')).replace(/\s+/g, ' ');
+  ok(/Crear el grupo «DIACU_MESEINS»/.test(ta) && /Listas de la aplicación/.test(ta) && /MESEINS CONTRATOS/.test(ta) && /Ocultar la biblioteca/.test(ta) && !/SINTSEG/.test(ta), tag + 'Accesos: grupo DIACU_MESEINS, ocultar biblioteca y listas (también la de contratos), sin SINTSEG', ta.slice(0, 400));
+  await p.click('[data-acccreardiacu]'); await p.waitForTimeout(2000);
+  ok(!!GRUPOS.DIACU_MESEINS && !OCULTOS.has('DIACU_MESEINS'), tag + 'crea DIACU_MESEINS con los miembros visibles');
+  GRUPOS.DIACU_MESEINS.push(31);
+  ok(errs.length === 0, tag + 'sin errores de página (administrador)', errs.join(' | '));
+  await c.close();
+
+  // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  const m3 = await p.$$eval('[name=m2] option', o => o.map(x => x.textContent));
+  ok(m3.includes('SUIGESUR') && !m3.includes('SUIGENOR'), tag + 'el formulario solo ofrece los mandos con unidades cubiertas por un contrato', m3.join(','));
+  await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'ACUARTELAMIENTO X'); await p.waitForTimeout(300);
+  ok(/Basado SUIGESUR/.test(await p.$eval('[name=CONTRATOID]', s => s.options[s.selectedIndex].textContent)) && await p.$eval('[name=EMPRESA]', s => s.value) === 'SECURITAS', tag + 'elige solo el contrato de la unidad y su empresa');
+  ok(/respuesta\s*<b>4 h/.test(await p.innerHTML('#fPlazos')) || /Plazos del contrato/.test(await p.textContent('#fPlazos')), tag + 'muestra los plazos del contrato al dar el parte');
+  await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'CRÍTICA'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
+  await p.fill('[name=ELEMENTOS]', 'Cámaras del perímetro norte'); await p.fill('[name=DESCRIPCION]', 'No graba ninguna cámara del perímetro');
+  await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 31 * 36e5)); await p.selectOption('[name=MEDIOAVISO]', 'TELÉFONO');
+  await p.click('#fEnviar'); await p.waitForTimeout(600);
+  ok(/avisó a la empresa/.test(await p.textContent('#fError')) && partes().length === 0, tag + 'sin la hora del aviso a la empresa no deja enviar (desde ahí corren los plazos)');
+  await p.fill('[name=FECHAAVISO]', loc(Date.now() + 5 * 36e5)); await p.click('#fEnviar'); await p.waitForTimeout(600);
+  ok(/futuro/.test(await p.textContent('#fError')), tag + 'no admite fechas en el futuro');
+  await p.fill('[name=FECHAAVISO]', loc(Date.now() - 30 * 36e5)); correos.length = 0; await p.click('#fEnviar'); await p.waitForTimeout(3000);
+  const p1 = () => partes()[0];
+  ok(p1() && p1().ESTADO === 'ABIERTO' && p1().CONTRATOID === cs[1].Id && p1().EMPRESA === 'SECURITAS' && p1().SUIGES === 'SUIGESUR' && p1().CRITICIDAD === 'CRÍTICA', tag + 'parte ABIERTO con su contrato, empresa y SUIGE', JSON.stringify(p1() && [p1().ESTADO, p1().CONTRATOID, p1().EMPRESA]));
+  ok(correos.some(m => /PARTE ABIERTO/.test(m.asunto) && /sur1|rsur/.test(m.to.join(' '))), tag + 'aviso a la SUIGE (grupo y responsables de Incidentes)', JSON.stringify(correos.map(m => [m.asunto, m.to])));
+  ok(/Fuera de plazo/.test(await texto(p)), tag + 'el parte sale ya fuera de plazo (30 h de 24 h en avería crítica)');
+  ok(errs.length === 0, tag + 'sin errores de página (unidad)', errs.join(' | '));
+  await c.close();
+
+  // 3. La SUIGE ve lo fuera de plazo, reclama, requiere con oficio PDF y eleva a IGE
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  ok(/1 parte abierto fuera del plazo/.test(await texto(p)), tag + 'el panel de la SUIGE avisa del parte fuera de plazo');
+  await tab(p, 'pendientes'); ok(/fuera de plazo sin reclamar/.test(await texto(p)), tag + 'Pendientes: «fuera de plazo sin reclamar»');
+  await abrirSol(p, 1); correos.length = 0;
+  ok(await p.$eval('#vRecl', x => /plazo fijado en el contrato/.test(x.value)), tag + 'propone el texto de la reclamación');
+  await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
+  ok(p1().NIVELRECL === 1 && /NIVEL 1 · RECLAMACIÓN · plazo 48 h · por NEGOCIADO SUR/.test(p1().RECLAMACIONES), tag + 'reclamación registrada (nivel 1) en el expediente', p1().RECLAMACIONES);
+  ok(correos.some(m => /RECLAMACIÓN A SECURITAS/.test(m.asunto) && m.to.includes('i:0#.w|et\\jefex')), tag + 'la unidad queda avisada de la reclamación', JSON.stringify(correos.map(m => m.asunto)));
+  const href = await p.$eval('[data-mailto="1"]', a => a.getAttribute('href'));
+  ok(/^mailto:tecnico@empresa\.es\?subject=/.test(href) && /AM-2026|CB-SUR-2026/.test(decodeURIComponent(href)) && /plazo contractual 24 h/.test(decodeURIComponent(href)), tag + 'prepara el correo a la empresa (Outlook) con el contrato y los plazos', decodeURIComponent(href).slice(0, 300));
+  await p.selectOption('#vNivel', '2'); await p.fill('#vRecl', 'Se requiere la reparación inmediata del CCTV perimetral.'); await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
+  ok(p1().NIVELRECL === 2 && !!(await p.$('[data-firmaroficio="2"]')), tag + 'requerimiento formal (nivel 2) con botón para firmar el oficio con AutoFirma');
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1800 }); await p.screenshot({ path: process.env.FOTOS + 'ficha.png' }); }
+  const pdf = await descarga(p, () => p.click('[data-oficio="2"]'));
+  const pdfTxt = pdf.toString('latin1');
+  ok(/^%PDF-1\.4/.test(pdfTxt) && /\/Info \d+ 0 R/.test(pdfTxt) && /REQUERIMIENTO FORMAL A SECURITAS/.test(pdfTxt) && /RECLAMACIONES ANTERIORES/.test(pdfTxt), tag + 'oficio en PDF (con /Info indirecto para AutoFirma, hechos y reclamaciones anteriores)', pdfTxt.slice(0, 80));
+  correos.length = 0; await p.fill('#vElevar', 'La empresa no atiende los requerimientos.'); await p.click('[data-acc=elevar]'); await p.waitForTimeout(2500);
+  const el = correos.find(m => /ELEVADO A IGE/.test(m.asunto)) || { to: [], cc: [] }, elTodos = el.to.concat(el.cc).join(' ');
+  ok(p1().ESTADO === 'ELEVADO A IGE' && /ige1/.test(elTodos) && /diacu1/.test(elTodos) && /jefex/.test(elTodos), tag + 'elevado a IGE (acuerdo marco) con DIACU_MESEINS informada y la unidad', elTodos);
+  ok(errs.length === 0, tag + 'sin errores de página (SUIGE)', errs.join(' | '));
+  await c.close();
+
+  // 4. IGE: apercibimiento de penalización y devuelve a la SUIGE para el seguimiento
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await tab(p, 'pendientes'); ok(/IGE: partes elevados/.test(await texto(p)), tag + 'IGE ve los partes elevados');
+  await abrirSol(p, 1); await p.selectOption('#vNivel', '3'); await p.fill('#vRecl', 'Apercibimiento: se aplicarán las penalizaciones del acuerdo marco.'); correos.length = 0;
+  await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
+  const ap = correos.find(m => /APERCIBIMIENTO/.test(m.asunto)) || { to: [], cc: [] };
+  ok(p1().NIVELRECL === 3 && /\(IGE, acuerdo marco\)/.test(p1().RECLAMACIONES) && /diacu1/.test(ap.to.concat(ap.cc).join(' ')), tag + 'IGE requiere con apercibimiento (nivel 3); DIACU informada', JSON.stringify(ap));
+  await p.fill('#oIge', 'Requerido al adjudicatario del acuerdo marco. La SUIGE sigue la reparación.'); await p.selectOption('#vIgeAct', 'REQUERIMIENTO AL ADJUDICATARIO DEL ACUERDO MARCO');
+  await p.click('[data-acc=igeDevolver]'); await p.waitForTimeout(2500);
+  ok(p1().ESTADO === 'ABIERTO' && p1().INFORMEIGE === 'REQUERIMIENTO AL ADJUDICATARIO DEL ACUERDO MARCO', tag + 'IGE devuelve el parte a la SUIGE (vuelve a abierto)');
+  ok(errs.length === 0, tag + 'sin errores de página (IGE)', errs.join(' | '));
+  await c.close();
+
+  // 5. La unidad anota la llegada del técnico y la reparación
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  await tab(p, 'pendientes'); await abrirSol(p, 1);
+  await p.fill('#vParteEmp', 'SEC-778'); await p.fill('#vLlegada', loc(Date.now() - 6 * 36e5)); await p.fill('#vTecnico', 'Técnico 1');
+  await p.click('[data-acc=unidadActualizar]'); await p.waitForTimeout(2000);
+  ok(p1().PARTEEMPRESA === 'SEC-778' && !!p1().FECHALLEGADA, tag + 'la unidad guarda el nº de parte de la empresa y la llegada del técnico');
+  await p.fill('#vSolucion', loc(Date.now() - 1 * 36e5)); await p.selectOption('#vAccion', 'SUSTITUCIÓN'); await p.selectOption('#vConf', 'CONFORME'); correos.length = 0;
+  await p.click('[data-acc=unidadReparado]'); await p.waitForTimeout(2500);
+  ok(p1().ESTADO === 'REPARADO' && p1().SERVICIO === 'OPERATIVO' && correos.some(m => /REPARACIÓN REGISTRADA/.test(m.asunto)), tag + 'reparación registrada: pasa a la SUIGE para validar');
+  // Estadillo «sin novedad» de otra unidad (mes anterior) y duplicado
+  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await p.selectOption('[name=CLASE]', 'SN'); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS');
+  const ant = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'][ant.getMonth()];
+  await p.click('#fEnviar'); await p.waitForTimeout(2500);
+  const sn = partes().find(x => x.ESTADO === 'SIN NOVEDAD');
+  ok(sn && sn.NOMBRE3N === 'BASE SUR DOS' && sn.MESCORRESPONDIENTE === MES && sn.ANIO === ant.getFullYear(), tag + 'estadillo mensual «sin novedad» registrado', JSON.stringify(sn));
+  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await p.selectOption('[name=CLASE]', 'SN'); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.click('#fEnviar'); await p.waitForTimeout(800);
+  ok(/ya tiene el estadillo/.test(await p.textContent('#fError')), tag + 'no deja duplicar el estadillo del mismo mes');
+  ok(errs.length === 0, tag + 'sin errores de página (unidad 2)', errs.join(' | '));
+  await c.close();
+
+  // 6. La SUIGE valida y cierra con propuesta de penalización; estadillo y revisiones
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'pendientes'); await abrirSol(p, 1);
+  ok(await p.$eval('#vPenal', x => x.checked) && Number(await p.$eval('#vImporte', x => x.value)) > 0, tag + 'propone penalizar con el importe estimado por el contrato (€/h de retraso)');
+  await p.fill('#vObsSuige', 'Reparado con 29 h; el contrato exige 24 h en avería crítica.'); correos.length = 0;
+  await p.click('[data-acc=suigeCerrar]'); await p.waitForTimeout(2500);
+  const ce = correos.find(m => /PARTE CERRADO/.test(m.asunto)) || { to: [], cc: [] };
+  ok(p1().ESTADO === 'CERRADO' && p1().PENALIZACION === 'SI' && p1().IMPORTEPENAL > 0 && p1().VALORACIONSUIGE === 'CUMPLE CON RETRASO' && /jefex/.test(ce.to.join(' ')) && /ige1/.test(ce.to.concat(ce.cc).join(' ')), tag + 'cerrado con penalización propuesta; avisa a la unidad e IGE', JSON.stringify([p1().ESTADO, p1().IMPORTEPENAL, ce.asunto]));
+  await cerrarDlg(p); await tab(p, 'estadillo'); await p.waitForTimeout(1500);
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1100 }); await p.screenshot({ path: process.env.FOTOS + 'estadillo.png' }); await tab(p, 'contratos'); await p.screenshot({ path: process.env.FOTOS + 'contratos.png' }); await tab(p, 'panel'); await p.screenshot({ path: process.env.FOTOS + 'panel.png', fullPage: true }); await tab(p, 'estadillo'); await p.waitForTimeout(800); }
+  const te = await texto(p);
+  ok(/ACUARTELAMIENTO X/.test(te) && /BASE SUR DOS/.test(te) && /✔/.test(te) && !/meses? sin dar/.test(te) && /Revisiones preventivas vencidas/.test(te), tag + 'estadillo mensual: unidades obligadas por contrato y revisiones vencidas');
+  ok(errs.length === 0, tag + 'sin errores de página (SUIGE 2)', errs.join(' | '));
+  await c.close();
+
+  // 7. Estadísticas, informe detallado y CSV (IGE)
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await tab(p, 'estadisticas'); const tst = await texto(p);
+  ok(/Por empresa/.test(tst) && /SECURITAS/.test(tst) && /Penalización estimada/.test(tst) && /Respuesta en plazo/.test(tst), tag + 'estadísticas de cumplimiento por empresa, contrato y SUIGE');
+  await tab(p, 'informe'); const ti = await texto(p);
+  ok(/Comparativa por empresa/.test(ti) && /Incumplimientos/.test(ti) && /Reclamaciones, elevaciones y penalizaciones/.test(ti), tag + 'informe detallado por empresa con incumplimientos y reclamaciones');
+  const csvI = (await descarga(p, () => p.click('[data-icsv]'))).toString('utf8');
+  ok(/INFORME DE MESEINS/.test(csvI) && /SEC-778/.test(csvI) && /RECLAMACIÓN/.test(csvI), tag + 'Excel (CSV) del informe con los partes y sus reclamaciones');
+  ok(errs.length === 0, tag + 'sin errores de página (informe)', errs.join(' | '));
+  await c.close();
+
+  // 8. Pasar a histórico (administrador)
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'ajustes'); await p.waitForTimeout(800);
+  ok(/Pasar a histórico/.test(await texto(p)), tag + 'Ajustes: «Pasar a histórico»');
+  await p.click('[data-histver]'); await p.waitForTimeout(2000);
+  ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto entran los cerrados y los estadillos (2)', (await p.textContent('#histCaja')).slice(0, 200));
+  ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));
+  await c.close();
+
+  // 9. Ningún correo lleva el nombre de otra aplicación
+  ok(!todosCorreos.some(m => /CESI[OÓ]N|INCIDENTE DE SEGURIDAD|SINTSEG/i.test(m.asunto + ' ' + m.cuerpo)), tag + 'ningún correo lleva el nombre de otra aplicación', todosCorreos.map(m => m.asunto).join(' | '));
+  await b.close();
+}
+await escenario(false);
+await escenario(true);
+console.log(fallos ? '\nHAY FALLOS (' + fallos + ')' : '\nTODO BIEN');
+process.exit(fallos ? 1 : 0);

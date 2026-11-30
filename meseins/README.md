@@ -1,0 +1,100 @@
+# MESEINS · IGE
+
+> Proyecto independiente. Etiqueta: `[MESEINS]`. Sustituye al formulario InfoPath «meseins.xsn» de SUIGESUR (lista «MESEINS»)
+> y lo eleva a IGE (30/11/2026). Hecho con el modelo común de las aplicaciones de Colabora (base: [Cesión](../cesion/); firma
+> y PDF de [VSA](../vsa/)).
+
+Cada avería de los medios electrónicos de seguridad es un **expediente**, como el siniestro de un seguro. La unidad lo abre en
+cuanto se produce y avisa a la empresa. La página mide al minuto los tiempos de respuesta y de solución contra los plazos del
+contrato y pone un semáforo a cada parte. La SUIGE, responsable del contrato basado, valida y reclama a la empresa: primero
+una reclamación, después un requerimiento formal y, al final, un requerimiento con apercibimiento de penalización. Si la empresa
+no cumple, la SUIGE lo eleva a IGE, responsable del acuerdo marco, y DIACU queda informada. Todo queda en el historial y en
+los informes, que sirven de soporte para penalizar o no renovar el contrato.
+
+## Archivos
+
+- `meseins.html`: el original legible (el que se edita).
+- `colabora/meseins.html`: **la copia que se sube a Colabora**. Lleva el código cifrado entero, la autoría y el bloqueo de
+  dominio. La librería de AutoFirma va tal cual, con su licencia. Se genera con
+  `cd meseins/proteger && npm install && node proteger.mjs`.
+- `img/`: escudo y USO OFICIAL de los correos (los mismos que Incidentes).
+- `pruebas/simulacion.mjs`: prueba completa contra un SharePoint simulado, en ligero y *verbose*
+  (`node meseins/pruebas/simulacion.mjs`; para la copia protegida, `MES_HTML=meseins/colabora/meseins.html PROXY=1`).
+
+## Decisiones del usuario (30/11/2026)
+
+| Tema | Decisión |
+|---|---|
+| Sitio | IGE: `/et/jige/colaborativo` (como Incidentes) |
+| Plazos | Lista de contratos: acuerdo marco y contratos basados, con plazos de respuesta y solución (también para avería crítica), revisión preventiva, €/h de retraso y correo de la empresa |
+| Empresa | No está en Colabora: el correo se prepara en Outlook y el oficio se genera en PDF, firmable con AutoFirma |
+| Responsables | Contrato basado: cada SUIGE. Acuerdo marco: IGE. DIACU, informada de lo que se eleva (grupo propio `DIACU_MESEINS`) |
+
+## Puesta en marcha
+
+1. Sube `colabora/meseins.html` a la biblioteca del sitio de IGE donde está la de Incidentes y ábrela con Control total.
+2. «Preparar la aplicación» crea la lista **MESEINS PARTES** (48 columnas).
+3. En **Contratos**, «Crear la lista de contratos» (**MESEINS CONTRATOS**). Después da de alta el **acuerdo marco** (IGE) y
+   un **contrato basado** por SUIGE. Para cada contrato hay que poner la empresa, la vigencia, los plazos y el correo de la
+   empresa. Si el basado no fija plazos, se toman los del acuerdo marco. Si no se indican sus unidades, cubre todas las de su
+   SUIGE.
+4. En **Accesos**:
+   - crea el grupo `MESEINS_UNIDADES`;
+   - activa «Permitir que cualquiera solicite acceso»;
+   - si quieres, crea `DIACU_MESEINS` y oculta la biblioteca y las listas.
+5. Los avisos usan los responsables de cada SUIGE de Incidentes. Crea **MESEINS RESPONSABLES** en Ajustes solo si alguna SUIGE
+   tiene otra persona para esto.
+
+## Circuito
+
+`BORRADOR` › `ABIERTO` (la empresa repara; la unidad anota la llegada del técnico y la reparación) › `REPARADO` (la SUIGE valida
+y cierra, con propuesta de penalización si procede) › `CERRADO`. Desde ABIERTO o REPARADO, la SUIGE puede reclamar (3 niveles)
+o elevar a `ELEVADO A IGE`. IGE requiere, cierra o devuelve a la SUIGE. `DEVUELTO A LA UNIDAD` para corregir. El estadillo
+mensual se guarda como `SIN NOVEDAD`.
+
+## Qué aporta frente al InfoPath
+
+- **Tiempos automáticos.** Respuesta y solución en horas naturales desde el aviso a la empresa (antes se escribían a mano). Cada
+  parte lleva un semáforo: en plazo, a punto de vencer (75 % del plazo) o fuera de plazo. También se cuentan las horas sin
+  servicio y una penalización estimada según el contrato (€/h de retraso).
+- **Reclamaciones a la empresa.** Hay tres niveles: reclamación, requerimiento formal y requerimiento con apercibimiento. Cada una
+  tiene su plazo de respuesta y prepara el correo en Outlook. El oficio sale en PDF con los hechos, los plazos y las
+  reclamaciones anteriores, se firma con AutoFirma y se adjunta al parte. También se registran las respuestas de la empresa.
+- **«Fuera de plazo sin reclamar».** Lo ve la SUIGE en Pendientes. Se repite si la empresa no contesta en 48 h.
+- **Cuadro de cumplimiento por empresa, contrato y SUIGE:**
+  - porcentaje de respuestas y de soluciones en plazo, y sus tiempos medios;
+  - horas sin servicio;
+  - reclamaciones, requerimientos y elevaciones;
+  - penalización estimada y propuesta;
+  - averías que se repiten (3 o más del mismo sistema en 90 días) y reparaciones no conformes.
+- **Estadillo mensual.** Cada unidad cubierta por un contrato da sus partes o el «sin novedad» de cada mes; la pestaña muestra
+  quién falta. Se cuenta desde el inicio del contrato y la puesta en marcha. Aquí salen también las **revisiones preventivas
+  vencidas**.
+- **Lo común del resto de aplicaciones:**
+  - informe detallado imprimible (PDF) y en Excel;
+  - búsqueda en todos los campos y ficha imprimible;
+  - control de acceso con solicitud y correo robusto a las cuentas;
+  - pasar a histórico (cerrados y estadillos);
+  - ocultar la biblioteca y las listas.
+
+## Listas
+
+- `MESEINS PARTES`: cadena de mando (`MANDO1N/2N/3N`, `NOMBRE1N/2N/3N`, `SUIGES`), `ANIO`, `MESCORRESPONDIENTE`, responsable,
+  `TIPOPARTE`, `NOVEDADES`, `SISTEMA`, `CRITICIDAD`, `SERVICIO`, `ELEMENTOS`, `DESCRIPCION`, `EMPRESA`, `CONTRATOID`, `CONTRATO`,
+  `PARTEEMPRESA`, `FECHAAVERIA`, `FECHAAVISO`, `MEDIOAVISO`, `FECHALLEGADA`, `FECHASOLUCION`, `TECNICO`, `ACCION`, `MATERIAL`,
+  `FECHAREVISION`, `CONFORMIDAD`, `OBSUNIDAD`, `VALORACIONSUIGE`, `OBSSUIGE`, `NIVELRECL`, `FECHARECL`, `RECLAMACIONES`,
+  `RESPUESTAEMPRESA`, `FECHARESPEMPRESA`, `FECHAELEVADO`, `MOTIVOELEVADO`, `INFORMEIGE`, `OBSIGE`, `INFORMEDIACU`, `OBSDIACU`,
+  `PENALIZACION`, `IMPORTEPENAL`, `FECHACIERRE`, `ObservacionesDelExpediente`, `ModificadoPorTEXTO`.
+- `MESEINS CONTRATOS`: `TIPOCONTRATO`, `MARCOID`, `EMPRESA`, `EXPEDIENTE`, `SUIGES`, `UNIDADES`, `SISTEMAS`, `INICIO`, `FIN`,
+  `HRESPUESTA`, `HSOLUCION`, `HRESPCRITICA`, `HSOLCRITICA`, `MESESREVISION`, `CORREOEMPRESA`, `CONTACTOEMPRESA`,
+  `TELEFONOEMPRESA`, `PENALIZACIONES`, `IMPORTEHORA`, `RESPONSABLE`, `ACTIVO`.
+
+Se reutilizan del sitio M1N/M2N/M3N, los grupos `SEGURIDAD_…`, los responsables de Incidentes y la lista común «SOLICITUDES
+ACCESO APLICACIONES». Lo único nuevo es la lista de contratos, necesaria para medir los plazos y reclamar a la dirección de
+cada empresa.
+
+## Pendiente de decidir
+
+- Importar los partes de la lista MESEINS de SUIGESUR: hoy no se importan.
+- Si los plazos se cuentan en horas naturales (lo puesto) o laborables, y si la penalización por respuesta y por solución se
+  suma (lo puesto) o se aplica solo la mayor.
