@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-27 · 3';
+  var VERSION = '2026-11-30 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -266,21 +266,32 @@
     papeles: [['Unidad: solicitar la cesión de imágenes', 'bae'], ['Negociado de Seguridad de una SUIGE (informar)', 'suige'], ['DIACU', 'diacu'], ['IGE', 'ige'], ['SINTSEG', 'sintseg'], ['Solo consulta', 'bae']] };
   // DIACU propio de cada aplicación (25/11/2026): grupo «DIACU_<APLICACIÓN>». Si existe, solo sus miembros actúan como
   // DIACU en esta aplicación y reciben sus avisos; si aún no existe, DIACU sigue siendo SEGURIDAD_IGE (como hasta ahora).
+  // Grupos que solo dejan ver sus miembros a quien pertenece a ellos (30/11/2026). Leer sus miembros sin ser de ellos da 401 y
+  // el navegador saca la ventana de usuario y contraseña de Windows: esos no se leen y se ofrece al administrador hacerlos visibles.
+  var grupoOculto = {};
+  var noPuedoVer = function (n) { return grupoOculto[n] && !esAdmin && misGrupos.indexOf(n) < 0; };
+  function aviOculto(n) { return grupoOculto[n] ? ' <span class="muted">· ⚠️ solo sus miembros ven quién está, y a los demás Windows les pide la contraseña al avisarles:</span> <button data-accvisible="' + esc(n) + '">Que todos vean sus miembros</button>' : ''; }
+  function hacerVisible(boton) {
+    var n = boton.dataset.accvisible; boton.disabled = true;
+    enviarSP(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(n.replace(/'/g, "''")) + "')", { __metadata: { type: 'SP.Group' }, OnlyAllowMembersViewMembership: false }, 'No tienes permiso para cambiar el grupo', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      .then(function () { grupoOculto[n] = false; toast('Grupo ' + n + ': ya todos ven sus miembros'); render(); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e) + '. Hazlo en Colabora: Configuración del sitio › Personas y grupos › ' + n + ' › Configuración › «Quién puede ver los miembros»: Todos.'); });
+  }
   var GRUPO_DIACU = 'DIACU_' + ACCESO.app, diacuPropio = false, diacuMiembros = null;
   function leerGrupoDiacu() {
-    return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_DIACU) + "')?$select=Id")
-      .then(function (g) { diacuPropio = !!(g && g.Id); }, function () { diacuPropio = false; })
+    return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_DIACU) + "')?$select=Id,OnlyAllowMembersViewMembership")
+      .then(function (g) { diacuPropio = !!(g && g.Id); grupoOculto[GRUPO_DIACU] = !!(g && g.OnlyAllowMembersViewMembership); }, function () { diacuPropio = false; })
       .then(function () { GRUPO_CORREO.diacu = [diacuPropio ? GRUPO_DIACU : 'SEGURIDAD_IGE']; });
   }
   var esGrupoDiacu = function (x) { return diacuPropio ? String(x).trim().toUpperCase() === GRUPO_DIACU : ROLES.diacu.test(x); };
   function lineaDiacu() {
-    if (diacuPropio) return '<p class="small">✔ DIACU de esta aplicación: grupo «' + esc(GRUPO_DIACU) + '»' + (diacuMiembros ? ' (' + diacuMiembros.length + ' persona' + (diacuMiembros.length === 1 ? '' : 's') + (diacuMiembros.length ? ': ' + esc(diacuMiembros.map(function (u) { return u.Title; }).join(', ')) : '') + ')' : '') + '. Solo ellos valoran como DIACU y reciben sus avisos; SEGURIDAD_IGE queda para IGE.</p>';
+    if (diacuPropio) return '<p class="small">✔ DIACU de esta aplicación: grupo «' + esc(GRUPO_DIACU) + '»' + (diacuMiembros ? ' (' + diacuMiembros.length + ' persona' + (diacuMiembros.length === 1 ? '' : 's') + (diacuMiembros.length ? ': ' + esc(diacuMiembros.map(function (u) { return u.Title; }).join(', ')) : '') + ')' : '') + '. Solo ellos valoran como DIACU y reciben sus avisos; SEGURIDAD_IGE queda para IGE.' + aviOculto(GRUPO_DIACU) + '</p>';
     return '<p class="small">👥 DIACU: hoy actúa como DIACU todo el grupo SEGURIDAD_IGE. Para que en esta aplicación lo sean solo unas personas: <button data-acccreardiacu="1">Crear el grupo «' + esc(GRUPO_DIACU) + '»</button> <span class="muted">(después añade a sus personas en el grupo o aprobando solicitudes con el papel «DIACU»)</span></p>';
   }
   function crearGrupoDiacu(boton) {
     if (!window.confirm('Se creará el grupo «' + GRUPO_DIACU + '» con permiso «Colaborar» en la lista «' + pref.lista + '». Desde ese momento solo sus miembros actuarán como DIACU en esta aplicación (el grupo empieza vacío: añade a las personas enseguida). ¿Seguir?')) return;
     boton.disabled = true;
-    enviarSP(web + '/_api/web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: GRUPO_DIACU, Description: 'DIACU de la aplicación ' + ACCESO.app }, 'No tienes permiso para crear grupos en el sitio')
+    enviarSP(web + '/_api/web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: GRUPO_DIACU, Description: 'DIACU de la aplicación ' + ACCESO.app, OnlyAllowMembersViewMembership: false }, 'No tienes permiso para crear grupos en el sitio')
       .then(function (g) { return g && g.Id ? g : api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_DIACU) + "')?$select=Id"); })
       .then(function (g) {
         return api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }).then(function (l) {
@@ -296,17 +307,17 @@
   // con crear el grupo en Accesos y meter a sus personas: desde ese momento resuelven ellos en la aplicación y les llegan los avisos.
   var GRUPO_SINTSEG = 'SINTSEG_CESION', sintsegPropio = false, sintsegMiembros = null, esSintseg = false;
   function leerGrupoSintseg() {
-    return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')?$select=Id")
-      .then(function (g) { sintsegPropio = !!(g && g.Id); }, function () { sintsegPropio = false; });
+    return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')?$select=Id,OnlyAllowMembersViewMembership")
+      .then(function (g) { sintsegPropio = !!(g && g.Id); grupoOculto[GRUPO_SINTSEG] = !!(g && g.OnlyAllowMembersViewMembership); }, function () { sintsegPropio = false; });
   }
   function lineaSintseg() {
-    if (sintsegPropio) return '<p class="small">✔ SINTSEG en la aplicación: grupo «' + esc(GRUPO_SINTSEG) + '»' + (sintsegMiembros ? ' (' + sintsegMiembros.length + ' persona' + (sintsegMiembros.length === 1 ? '' : 's') + (sintsegMiembros.length ? ': ' + esc(sintsegMiembros.map(function (u) { return u.Title; }).join(', ')) : '') + ')' : '') + '. Resuelven ellos las consultas y reciben sus avisos.</p>';
+    if (sintsegPropio) return '<p class="small">✔ SINTSEG en la aplicación: grupo «' + esc(GRUPO_SINTSEG) + '»' + (sintsegMiembros ? ' (' + sintsegMiembros.length + ' persona' + (sintsegMiembros.length === 1 ? '' : 's') + (sintsegMiembros.length ? ': ' + esc(sintsegMiembros.map(function (u) { return u.Title; }).join(', ')) : '') + ')' : '') + '. Resuelven ellos las consultas y reciben sus avisos.' + aviOculto(GRUPO_SINTSEG) + '</p>';
     return '<p class="small">🏛️ SINTSEG: hoy está fuera de Colabora; IGE le consulta por oficio y registra aquí su resolución. Cuando se integre: <button data-acccrearsintseg="1">Crear el grupo «' + esc(GRUPO_SINTSEG) + '»</button> <span class="muted">(y añade a sus personas; desde ese momento resuelven ellos en la aplicación)</span></p>';
   }
   function crearGrupoSintseg(boton) {
     if (!window.confirm('Se creará el grupo «' + GRUPO_SINTSEG + '» con permiso «Colaborar» en la lista «' + pref.lista + '». Desde ese momento las consultas las resuelven sus miembros en la aplicación (IGE ya no registra la respuesta por ellos). Añade a las personas enseguida. ¿Seguir?')) return;
     boton.disabled = true;
-    enviarSP(web + '/_api/web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: GRUPO_SINTSEG, Description: 'SINTSEG: resuelve las solicitudes de cesión de imágenes' }, 'No tienes permiso para crear grupos en el sitio')
+    enviarSP(web + '/_api/web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: GRUPO_SINTSEG, Description: 'SINTSEG: resuelve las solicitudes de cesión de imágenes', OnlyAllowMembersViewMembership: false }, 'No tienes permiso para crear grupos en el sitio')
       .then(function (g) { return g && g.Id ? g : api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')?$select=Id"); })
       .then(function (g) {
         return api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }).then(function (l) {
@@ -972,9 +983,15 @@
   function correosDeGrupos(nombres, sinVer) {
     return Promise.all(nombres.map(function (n) {
       if (cacheGrupos[n]) return Promise.resolve(cacheGrupos[n]);
+      // Primero se mira si el grupo oculta sus miembros (eso lo puede leer cualquiera); solo si se pueden ver se leen
+      var gq = "/_api/web/sitegroups/getbyname('" + encodeURIComponent(n.replace(/'/g, "''")) + "')";
+      return (n in grupoOculto ? Promise.resolve() : api(web + gq + '?$select=Id,OnlyAllowMembersViewMembership').then(function (g) { grupoOculto[n] = !!(g && g.OnlyAllowMembersViewMembership); }, function () { grupoOculto[n] = false; }))
+        .then(function () {
+      if (noPuedoVer(n)) { if (sinVer && sinVer.indexOf(n) < 0) sinVer.push(n); return []; }
       return todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(n.replace(/'/g, "''")) + "')/users?$select=Id,Title,Email,LoginName")
         .then(function (l) { var c = l.map(function (u) { apuntarPersona(u); guardarCuenta(u.Email, u.LoginName); return u.Email; }).filter(Boolean); if (c.length) cacheGrupos[n] = c; return c; }).then(function (c) { apuntarOrigen(c, 'miembro del grupo ' + n); return c; }).catch(function () { return []; })
         .then(function (c) { if (!c.length && sinVer && sinVer.indexOf(n) < 0) sinVer.push(n); return c; });
+        });
     })).then(function (rs) { return [].concat.apply([], rs); });
   }
   var correosTexto = function (t) { return String(t.correos || '').split(/[;,\s]+/).filter(function (x) { return /@/.test(x); }); };
@@ -1126,7 +1143,8 @@
   // Texto del resultado para el historial del elemento
   var textoAviso = function (r) {
     return (r.ok ? 'enviado a ' + conOrigen(r.llegaron).join(', ') : 'NO ENVIADO (' + (r.motivo || '') + ')') + (r.rechazados && r.rechazados.length ? '; Colabora no aceptó: ' + r.rechazados.join(', ') : '') +
-      (r.desvios && r.desvios.length ? '; enviado a otra cuenta: ' + r.desvios.join('; ') : '');
+      (r.desvios && r.desvios.length ? '; enviado a otra cuenta: ' + r.desvios.join('; ') : '') +
+      (r.sinVer && r.sinVer.length ? '; NO LLEGÓ a ' + r.sinVer.join(', ') + ' (el grupo no deja ver sus miembros o está vacío)' : '');
   };
   // Detalle del resultado para quien tramita (direcciones no aceptadas y desvíos a otra cuenta)
   var detalleCorreo = function (r) {
@@ -2572,6 +2590,7 @@
     if (el.closest('[data-accabrir]')) { abrirListaAcceso(el.closest('[data-accabrir]')); return; }
     if (el.closest('[data-accescritura]')) { darEscritura(el.closest('[data-accescritura]')); return; }
     if (el.closest('[data-acccrearsintseg]')) { crearGrupoSintseg(el.closest('[data-acccrearsintseg]')); return; }
+    if (el.closest('[data-accvisible]')) { hacerVisible(el.closest('[data-accvisible]')); return; }
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }
     if (el.closest('#nuevo')) { if (cargadoEn) formulario(null); return; }

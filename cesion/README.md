@@ -87,3 +87,11 @@ empezar de cero.
   a través de la Dirección General de Coordinación y Estudios** de la Secretaría de Estado de Seguridad (`COMUNICADODGCE`,
   `FECHACOMUNICADODGCE`). El campo de referencia pasa a llamarse «Nº de expediente de la policía».
 
+## Cambios del 30/11/2026 (versión 2026-11-30 · 1)
+
+- **Ventana de contraseña de Windows a IGE al consultar a SINTSEG**: el grupo `SINTSEG_CESION` solo dejaba ver sus miembros a
+  quien pertenece a él; al leerlos para el aviso, Colabora respondía 401 y el navegador pedía usuario y contraseña. Ahora la
+  página mira antes si el grupo oculta sus miembros y, si es así, no los lee (el historial anota «NO LLEGÓ a …»). Los grupos
+  `SINTSEG_CESION` y `DIACU_CESION` se crean ya con los miembros visibles para todos, y en **Accesos** sale el botón
+  **«Que todos vean sus miembros»** para los que ya existen (o en Colabora: Personas y grupos › el grupo › Configuración ›
+  «Quién puede ver los miembros del grupo»: Todos).

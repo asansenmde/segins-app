@@ -99,6 +99,11 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   (3 columnas nuevas: VISIONADASFCS, FECHAVISIONADO, VISIONADOPOR).
 - **27/11/2026 · Cesión 2026-11-27 · 3**: obligatorias la copia de la solicitud de la policía y la casilla de comunicación vía
   DG de Coordinación y Estudios. Subir `cesion/colabora/cesion.html` y pulsar «Crearlas» en Ajustes › Preparación (2 columnas).
+- **30/11/2026 · Cesión 2026-11-30 · 1**: a un usuario de IGE le salía la ventana de contraseña de Windows al consultar a SINTSEG
+  (el grupo SINTSEG_CESION solo dejaba ver sus miembros a quien es de él). Ya no se leen los miembros de un grupo oculto,
+  los grupos nuevos se crean visibles y Accesos ofrece «Que todos vean sus miembros». **Pendiente del usuario:** subir la
+  copia y pulsar ese botón en Accesos (si no, a SINTSEG no le llega el aviso; el historial lo dice). Los DIACU_ de
+  Incidentes, VSA, Pérdidas y CECONSEG se crearon igual: comprobar si alguien no miembro tiene que leerlos.
 - **30/11/2026 · Pasar a histórico también en Permisos, Tareas Colabora, META y Cuadrante** (2026-11-30 · 1): subir
   `permisos/colabora/permisos.html`, `colabora/colabora/tareas-nlt-colabora.html`, `colabora/colabora/META.html` y
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.

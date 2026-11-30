@@ -22,6 +22,7 @@ const GENTE = {
   50: { Id: 50, Title: 'ANALISTA SINTSEG', EMail: 'sint1@et.mde.es', Name: 'i:0#.w|et\\sint1' },
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
+const OCULTOS = new Set(), CLAVE = [];
 const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], CESION_UNIDADES: [10, 11] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
@@ -103,15 +104,17 @@ async function abrir(b, yoId, opc) {
       }
       const gm = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\/users$/);
       if (gm) { const pe = Object.values(GENTE).find(x => x.Name === c.LoginName); if (pe) (GRUPOS[gm[1]] = GRUPOS[gm[1]] || []).push(pe.Id); return J({}); }
-      if (resto === 'web/sitegroups') { GRUPOS[c.Title] = []; return J({ Id: 900, Title: c.Title }); }
+      if (resto === 'web/sitegroups') { GRUPOS[c.Title] = []; if (c.OnlyAllowMembersViewMembership !== false) OCULTOS.add(c.Title); else OCULTOS.delete(c.Title); return J({ Id: 900, Title: c.Title }); }
+      { const gv = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)$/); if (gv) { if (!admin) return ERR(403, 'Acceso denegado.'); if (c.OnlyAllowMembersViewMembership === false) OCULTOS.delete(gv[1]); return r.fulfill({ status: 204, body: '' }); } }
       return J({});
     }
     // ---------- GET ----------
     if (resto.startsWith('web/currentuser/groups')) return J(Object.keys(GRUPOS).filter(g => GRUPOS[g].includes(yoId)).map((g, i) => ({ Id: 100 + i, Title: g })));
     if (resto.startsWith('web/currentuser')) { const pe = quien(yoId); return J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }); }
     if (resto.startsWith('web/EffectiveBasePermissions')) return J(acc.includes('verbose') ? { EffectiveBasePermissions: perm } : perm);
-    { const gn = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(\?|$)/); if (gn) return GRUPOS[gn[1]] ? J({ Id: 500 + Object.keys(GRUPOS).indexOf(gn[1]), Title: gn[1] }) : NO('Group cannot be found.'); }
+    { const gn = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)(\?|$)/); if (gn) return GRUPOS[gn[1]] ? J({ Id: 500 + Object.keys(GRUPOS).indexOf(gn[1]), Title: gn[1], OnlyAllowMembersViewMembership: OCULTOS.has(gn[1]) }) : NO('Group cannot be found.'); }
     const gu = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\/users/);
+    if (gu && OCULTOS.has(gu[1]) && !admin && !GRUPOS[gu[1]].includes(yoId)) { CLAVE.push(gu[1]); return r.fulfill({ status: 401, body: '' }); }
     if (gu) return GRUPOS[gu[1]] ? J(GRUPOS[gu[1]].map(id => ({ Id: id, Title: quien(id).Title, Email: quien(id).EMail, LoginName: quien(id).Name }))) : NO('Group cannot be found.');
     if (resto.startsWith('web/sitegroups')) return J(Object.keys(GRUPOS).map((g, i) => ({ Id: 100 + i, Title: g })));
     if (resto.startsWith('web/siteusers')) { const f = (u.match(/Email eq '([^']+)'/) || [])[1]; return J(Object.values(GENTE).filter(x => !f || x.EMail === f).map(x => ({ Id: x.Id, Title: x.Title, Email: x.EMail, LoginName: x.Name }))); }
@@ -283,23 +286,38 @@ async function escenario(verbose) {
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'accesos'); await p.waitForTimeout(1500); await p.click('[data-acccrearsintseg]'); await p.waitForTimeout(3000);
   ok(!!GRUPOS.SINTSEG_CESION && /SINTSEG en la aplicación: grupo «SINTSEG_CESION»/.test(await texto(p)), tag + 'crea el grupo SINTSEG_CESION');
+  ok(!OCULTOS.has('SINTSEG_CESION') && !(await p.$('[data-accvisible]')), tag + 'el grupo se crea con los miembros visibles para todos');
+  await c.close();
+  OCULTOS.add('SINTSEG_CESION'); GRUPOS.SINTSEG_CESION.push(50); CLAVE.length = 0;
+  nuevoItem({ ESTADO: 'REMITIDO A IGE', INFORMESUIGE: 'FAVORABLE', URGENTE: 'NO' });
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await tab(p, 'pendientes'); await abrirSol(p, solicitudes().length); await p.selectOption('#vIge', 'FAVORABLE'); if (await p.$('#vRefConsulta')) await p.fill('#vRefConsulta', 'OF-77/26'); correos.length = 0; await p.click('[data-acc=igeSintseg]'); await p.waitForTimeout(2500);
+  const sx = solicitudes()[solicitudes().length - 1];
+  ok(CLAVE.length === 0 && sx.ESTADO === 'CONSULTADO A SINTSEG' && /SINTSEG_CESION/.test(sx.ObservacionesDelExpediente || ''), tag + 'grupo SINTSEG con miembros ocultos: a IGE no le pide contraseña y el historial dice que no deja ver sus miembros', JSON.stringify([CLAVE, sx.ESTADO, (sx.ObservacionesDelExpediente || '').slice(-200)]));
+  ok(errs.length === 0, tag + 'sin errores de página (grupo oculto)', errs.join(' | '));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  ok(/solo sus miembros ven quién está/.test(await texto(p)), tag + 'Accesos avisa de que el grupo oculta sus miembros');
+  await p.click('[data-accvisible="SINTSEG_CESION"]'); await p.waitForTimeout(1500);
+  ok(!OCULTOS.has('SINTSEG_CESION') && !(await p.$('[data-accvisible]')), tag + '«Que todos vean sus miembros» lo arregla');
   ok(errs.length === 0, tag + 'sin errores de página (grupo SINTSEG)', errs.join(' | '));
   await c.close();
-  GRUPOS.SINTSEG_CESION.push(50); nuevoItem({ ESTADO: 'CONSULTADO A SINTSEG', INFORMEIGE: 'FAVORABLE', URGENTE: 'NO' });
+  nuevoItem({ ESTADO: 'CONSULTADO A SINTSEG', INFORMEIGE: 'FAVORABLE', URGENTE: 'NO' });
   ({ b: c, p, errs } = await abrir(b, 50, { verbose }));
   ok(/\bSINTSEG\b/.test(await p.$$eval('.rolh', x => x.map(y => y.textContent).join(' '))) && !(await p.$('[data-accsolicitar]')), tag + 'quien está en SINTSEG_CESION entra como SINTSEG');
   await tab(p, 'pendientes'); ok(/SINTSEG: resolver/.test(await texto(p)), tag + 'SINTSEG ve lo que tiene que resolver');
-  await abrirSol(p, 3); await p.selectOption('#vRes', 'AUTORIZADA'); correos.length = 0; await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(2500);
-  ok(solicitudes()[2].ESTADO === 'RESUELTO POR SINTSEG' && !/por SINTSEG/.test(solicitudes()[2].RESOLUCIONREGISTRADAPOR) && correos.some(m => /SINTSEG HA RESUELTO/.test(m.asunto) && m.to.includes('i:0#.w|et\\ige1')), tag + 'SINTSEG resuelve en la aplicación y avisa a IGE', JSON.stringify(correos.map(m => m.asunto)));
+  await abrirSol(p, 4); await p.selectOption('#vRes', 'AUTORIZADA'); correos.length = 0; await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(2500);
+  ok(solicitudes()[3].ESTADO === 'RESUELTO POR SINTSEG' && !/por SINTSEG/.test(solicitudes()[3].RESOLUCIONREGISTRADAPOR) && correos.some(m => /SINTSEG HA RESUELTO/.test(m.asunto) && m.to.includes('i:0#.w|et\\ige1')), tag + 'SINTSEG resuelve en la aplicación y avisa a IGE', JSON.stringify(correos.map(m => m.asunto)));
   ok(errs.length === 0, tag + 'sin errores de página (SINTSEG)', errs.join(' | '));
   await c.close();
   delete GRUPOS.SINTSEG_CESION;
   nuevoItem({ ESTADO: 'REMITIDO A IGE', INFORMESUIGE: 'FAVORABLE', URGENTE: 'NO' });
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
-  await tab(p, 'pendientes'); await abrirSol(p, 4); await p.click('[data-acc=igeRechazar]'); await p.waitForTimeout(500);
+  await tab(p, 'pendientes'); await abrirSol(p, 5); await p.click('[data-acc=igeRechazar]'); await p.waitForTimeout(500);
   ok(/motivo del rechazo/.test(await p.textContent('#accMsg')), tag + 'IGE: rechazar pide el motivo');
   await p.fill('#oIge', 'Petición sin orden judicial'); correos.length = 0; await p.click('[data-acc=igeRechazar]'); await p.waitForTimeout(2500);
-  const s4 = solicitudes()[3], rj = correos.find(m => /RECHAZADA POR IGE/.test(m.asunto)) || { to: [], cc: [] };
+  const s4 = solicitudes()[4], rj = correos.find(m => /RECHAZADA POR IGE/.test(m.asunto)) || { to: [], cc: [] };
   ok(s4.ESTADO === 'RESPUESTA EN LA SUIGE' && s4.RESOLUCIONSINTSEG === 'DENEGADA' && !s4.FECHACONSULTASINTSEG && /sur1/.test(rj.to.concat(rj.cc).join(' ')) && /jefex/.test(rj.to.concat(rj.cc).join(' ')), tag + 'IGE rechaza sin pasar a SINTSEG: baja a la SUIGE y avisa a la unidad', JSON.stringify([s4.ESTADO, rj.asunto]));
   const fi4 = await p.textContent('#dlg');
   ok(/Decisión de IGE/.test(fi4) && !/Propuesta IGE a SINTSEG/.test(fi4) && /no consultado/.test(fi4), tag + 'la ficha dice «Decisión de IGE» (no «Propuesta IGE a SINTSEG») y SINTSEG no consultado');
@@ -311,15 +329,15 @@ async function escenario(verbose) {
   await tab(p, 'ajustes'); await p.waitForTimeout(500);
   ok(/Pasar a histórico/.test(await texto(p)), tag + 'Ajustes trae «Pasar a histórico»');
   await p.click('[data-histver]'); await p.waitForTimeout(1500);
-  ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto solo los cerrados (2 de 4)', (await p.textContent('#histCaja')).slice(0, 300));
+  ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto solo los cerrados (2 de 5)', (await p.textContent('#histCaja')).slice(0, 300));
   await p.check('#hAbiertos'); await p.waitForTimeout(300);
-  ok(/Entran 4 registros/.test(await texto(p)) && await p.$eval('[data-histborrar]', x => x.disabled), tag + 'con «Incluir también los abiertos» entran los 4; borrar sigue bloqueado hasta exportar');
+  ok(/Entran 5 registros/.test(await texto(p)) && await p.$eval('[data-histborrar]', x => x.disabled), tag + 'con «Incluir también los abiertos» entran los 5; borrar sigue bloqueado hasta exportar');
   const [zz] = await Promise.all([p.waitForEvent('download'), p.click('[data-histexp]')]); await p.waitForTimeout(800);
   const zb = require('fs').readFileSync(await zz.path()).toString('latin1'); if (process.env.ZIPOUT) require('fs').copyFileSync(await zz.path(), process.env.ZIPOUT);
   ok(/^PK/.test(zb) && /cesion-historico-\d{4}\.csv/.test(zb) && /REGISTRO\.txt/.test(zb) && /GUARDIA CIVIL/.test(zb) && /Agente TIP 1234/.test(zb), tag + 'el ZIP lleva el Excel con todas las columnas y el registro de la operación');
   p.removeAllListeners('dialog'); let respuesta = 'BORRAR 2000'; p.on('dialog', d => d.type() === 'prompt' ? d.accept(respuesta) : d.accept());
   await p.click('[data-histborrar]'); await p.waitForTimeout(800);
-  ok(solicitudes().length === 4 && /no coincide/.test(await p.textContent('#histCaja')), tag + 'con una confirmación equivocada no borra nada');
+  ok(solicitudes().length === 5 && /no coincide/.test(await p.textContent('#histCaja')), tag + 'con una confirmación equivocada no borra nada');
   respuesta = 'BORRAR ' + new Date().getFullYear(); await p.click('[data-histborrar]'); await p.waitForTimeout(3000);
   ok(solicitudes().length === 0 && /enviados a la papelera/.test(await texto(p)), tag + 'borra lo exportado (a la papelera) y la lista queda para el nuevo ciclo', solicitudes().length);
   ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));
