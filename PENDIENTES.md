@@ -108,3 +108,5 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **30/11/2026 · Pasar a histórico también en Permisos, Tareas Colabora, META y Cuadrante** (2026-11-30 · 1): subir
   `permisos/colabora/permisos.html`, `colabora/colabora/tareas-nlt-colabora.html`, `colabora/colabora/META.html` y
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
+- **30/11/2026 · Tareas Colabora/META 2026-11-30 · 2**: informe agrupado por negociado con el detalle de cada tarea dentro de su
+  negociado. Pendiente del usuario: subir tareas-nlt-colabora.html y META.html.

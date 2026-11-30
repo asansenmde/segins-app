@@ -301,7 +301,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-11-30 · 1';
+  var VERSION = '2026-11-30 · 2';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -1330,7 +1330,9 @@
             ['Vencidos sin terminar', r.vencidas], ['Críticos abiertos', r.criticas]])
           .map(function (x) { return '<tr><td ' + td + ' ><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>';
     }
-    if (o.tabla) {
+    // Con «Detalle» marcado, cada grupo (negociado, estado…) lleva sus asuntos con su detalle debajo (30/11/2026, petición del
+    // usuario); sin él, la relación en tabla como hasta ahora.
+    if (o.tabla && !o.detalle) {
       h += '<h3 style="color:#3b4a2f">' + (n++) + '. RELACIÓN DE ASUNTOS</h3>';
       grupos(ts, o).forEach(function (g) {
         if (g[0]) h += '<p style="font-weight:bold;margin:12px 0 4px">' + esc(g[0]) + ' (' + g[1].length + ')</p>';
@@ -1344,15 +1346,19 @@
       });
     }
     if (o.detalle) {
-      h += '<h3 style="color:#3b4a2f">' + (n++) + '. DETALLE</h3>';
-      ts.forEach(function (t) {
+      h += '<h3 style="color:#3b4a2f">' + (n++) + '. RELACIÓN DE ASUNTOS CON SU DETALLE</h3>';
+      var detalleDe = function (t) {
         var f = fila(t);
-        h += '<p style="font-weight:bold;color:#3b4a2f;margin:14px 0 2px">' + esc(t.asunto) + '</p><p style="margin:0 0 4px;font-size:9pt">' +
+        return '<div style="margin:0 0 10px 12px;page-break-inside:avoid"><p style="font-weight:bold;color:#3b4a2f;margin:10px 0 2px">' + esc((t.expediente ? t.expediente + ' · ' : '') + t.asunto) + '</p><p style="margin:0 0 4px;font-size:9pt">' +
           esc([f.resp, f.neg, f.prio, 'NLT ' + f.nlt, f.estado, f.situacion].filter(Boolean).join(' · ')) + '</p><table class="t" style="border-collapse:collapse;width:100%;font-size:9pt">' +
-          [['Expediente', t.expediente], ['Descripción', t.descripcion], ['Personal implicado', t.implicados.join(', ')], [tx('Departamentos implicados'), t.negociados.join(', ')],
+          [['Descripción', t.descripcion], ['Personal implicado', t.implicados.join(', ')], [tx('Departamentos implicados'), t.negociados.join(', ')],
             ['Fecha de inicio', fCorta(t.inicio)], ['Observaciones', t.observaciones], ['Registro de actividad', t.registro]]
             .filter(function (x) { return x[1]; })
-            .map(function (x) { return '<tr><td ' + td + ' width="25%"><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table>';
+            .map(function (x) { return '<tr><td ' + td + ' width="25%"><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table></div>';
+      };
+      grupos(ts, o).forEach(function (g) {
+        if (g[0]) h += '<p style="font-weight:bold;font-size:11pt;margin:16px 0 4px;padding:3px 6px;background:#e8ebe3;border-left:4px solid #3b4a2f">' + esc(g[0]) + ' (' + g[1].length + ')</p>';
+        h += g[1].map(detalleDe).join('');
       });
     }
     h += '<p style="margin-top:28px">En ____________________, a ' + fLarga(hoy()) + '</p>' + (yo ? '<p><b>Fdo.: ' + esc(yo.Title) + '</b></p>' : '') +
@@ -1367,7 +1373,8 @@
     if (o.resumen) l.push('RESUMEN: ' + r.total + ' asuntos (' + Object.keys(r.porEstado).map(function (k) { return k + ' ' + r.porEstado[k]; }).join(', ') + '). Vencidos sin terminar: ' + r.vencidas + '.', '');
     grupos(ts, o).forEach(function (g) {
       l.push((g[0] || 'ASUNTOS').toUpperCase() + ' (' + g[1].length + ')');
-      g[1].map(fila).forEach(function (f) { l.push('- ' + f.asunto + ' · ' + f.resp + ' · NLT ' + f.nlt + ' · ' + f.situacion); });
+      g[1].forEach(function (t) { var f = fila(t); l.push('- ' + f.asunto + ' · ' + f.resp + ' · NLT ' + f.nlt + ' · ' + f.situacion);
+        if (o.detalle) [['Descripción', t.descripcion], ['Observaciones', t.observaciones]].forEach(function (x) { if (x[1]) l.push('    ' + x[0] + ': ' + String(x[1]).replace(/\s+/g, ' ')); }); });
       l.push('');
     });
     if (yo) l.push('Fdo.: ' + yo.Title);
@@ -1404,7 +1411,7 @@
       '<label class="check"><input type="checkbox" name="soloVencidas"' + (o.soloVencidas ? ' checked' : '') + '> Solo vencidos</label></div>' +
       '<label class="lbl">Contenido</label><div><label class="check"><input type="checkbox" name="resumen"' + (o.resumen ? ' checked' : '') + '> Resumen</label>' +
       '<label class="check"><input type="checkbox" name="tabla"' + (o.tabla ? ' checked' : '') + '> Relación de asuntos</label>' +
-      '<label class="check"><input type="checkbox" name="detalle"' + (o.detalle ? ' checked' : '') + '> Detalle de cada asunto</label></div>' +
+      '<label class="check"><input type="checkbox" name="detalle"' + (o.detalle ? ' checked' : '') + '> Detalle de cada asunto (dentro de su grupo)</label></div>' +
       '<details><summary class="lbl" style="cursor:pointer">Encabezado</summary><div class="grid">' +
       '<div><label class="lbl">Título</label><input name="titulo" value="' + esc(o.titulo) + '"></div><div><label class="lbl">Unidad / organismo</label><input name="organismo" value="' + esc(o.organismo) + '"></div>' +
       '<div><label class="lbl">A la atención de</label><input name="destinatario" value="' + esc(o.destinatario) + '"></div><div><label class="lbl">Marca en cabecera y pie</label><input name="marca" value="' + esc(o.marca) + '"></div></div></details></div>' +
