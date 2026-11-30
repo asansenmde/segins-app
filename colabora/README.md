@@ -353,3 +353,9 @@ Requiere Edge o Chrome (no modo Internet Explorer).
 
 Quitados «Prefiero el formulario de Colabora» (alta y modificación) y «Ver en Colabora» de la ficha, en el Gestor
 común, META y la copia de pruebas (petición del usuario): todo se hace en la página.
+
+## Pasar a histórico (30/11/2026)
+
+En **Ajustes** (Control total), «🗄️ Pasar a histórico», en el Gestor de Tareas y en META; por defecto solo las tareas terminadas (finalizadas, completadas, cerradas, anuladas…): elegir año y meses (por la fecha de alta), «Ver qué entra»,
+«Exportar» (ZIP con el Excel de todas las columnas, los adjuntos y `REGISTRO.txt`) y «Borrar lo exportado» (escribiendo
+«BORRAR <año>»; va a la papelera de reciclaje de Colabora).

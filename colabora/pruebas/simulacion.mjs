@@ -160,6 +160,8 @@ async function prueba() {
       console.log('Ajustes con Control total: pestaña visible:', await ajVisible()); }
     // Marcas «para tratar»: crear la columna en Ajustes, marcar en la ficha, recuadro e impresión
     await p.click('#tabs [data-v=ajustes]'); await p.waitForTimeout(200);
+    { const hb = !!(await p.$('#histCaja')); if (hb) { await p.click('[data-histver]'); await p.waitForTimeout(1500); } const ht = hb ? await p.textContent('#histCaja') : '';
+      const okH = hb && /Entran \d+ registro|No hay registros/.test(ht) && !/No se pudo/.test(ht); console.log('histórico en Ajustes:', okH, okH ? '' : ht.slice(-200)); if (!okH) { console.log('✘ FALLO histórico'); process.exitCode = 1; } }
     console.log('ajustes, columna:', (await p.textContent('p:has([data-creartratar])').catch(() => 'sin botón')).slice(0, 60));
     await p.click('[data-creartratar]'); await p.waitForTimeout(1500);
     console.log('tras crear:', (await p.$$eval('p.small', n => (n.find(x => /Tratar en/.test(x.textContent)) || { textContent: '-' }).textContent)).slice(0, 60));
