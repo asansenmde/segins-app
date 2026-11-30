@@ -281,6 +281,8 @@ async function prueba(verbose, soloAlcance) {
   }
   if (soloAlcance === 'preparar jefaturas') {
     await p.click('#tabs a[data-v=ajustes]'); await p.waitForTimeout(600);
+    { const hb = !!(await p.$('#histCaja')); if (hb) { await p.click('[data-histver]'); await p.waitForTimeout(1500); } const ht = hb ? await p.textContent('#histCaja') : '';
+      const okH = hb && /Entran \d+ registro|No hay registros/.test(ht) && !/No se pudo/.test(ht); console.log('histórico en Ajustes:', okH, okH ? '' : ht.slice(-200)); if (!okH) { console.log('✘ FALLO histórico'); process.exitCode = 1; } }
     console.log(tag, 'antes:', (await p.textContent('#jefPrep')).replace(/\s+/g, ' ').slice(0, 220), '| pestaña Jefaturas:', await p.$$eval('#tabs a[data-v=jefaturas]', n => n.length));
     await p.click('[data-jefcrear]'); await p.waitForTimeout(1500); await p.click('[data-jefgrupo]'); await p.waitForTimeout(800);
     await p.click('#tabs a[data-v=ajustes]'); await p.waitForTimeout(600);

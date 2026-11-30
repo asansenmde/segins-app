@@ -229,3 +229,9 @@ Ya no hay enlaces al formulario de Colabora (petición del usuario). Los documen
 - en el formulario de la solicitud, «Documentos adjuntos (opcional)»: se suben al guardar el borrador o al enviar;
 - en la ficha, «Documentos adjuntos» lista los que tiene (se abren en otra pestaña) y «📎 Adjuntar» añade más.
 Si Colabora no deja subir alguno (sin permiso para modificar esa solicitud), la página dice cuál.
+
+## Pasar a histórico (30/11/2026)
+
+En **Ajustes** (Control total), «🗄️ Pasar a histórico», por defecto solo las terminadas (4-Registrado SIPERDEF, 5-Rechazado, 5-Anulado en SIPERDEF): elegir año y meses (por la fecha de alta), «Ver qué entra»,
+«Exportar» (ZIP con el Excel de todas las columnas, los adjuntos y `REGISTRO.txt`) y «Borrar lo exportado» (escribiendo
+«BORRAR <año>»; va a la papelera de reciclaje de Colabora).

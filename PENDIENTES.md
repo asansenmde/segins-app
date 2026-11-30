@@ -99,3 +99,6 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   (3 columnas nuevas: VISIONADASFCS, FECHAVISIONADO, VISIONADOPOR).
 - **27/11/2026 · Cesión 2026-11-27 · 3**: obligatorias la copia de la solicitud de la policía y la casilla de comunicación vía
   DG de Coordinación y Estudios. Subir `cesion/colabora/cesion.html` y pulsar «Crearlas» en Ajustes › Preparación (2 columnas).
+- **30/11/2026 · Pasar a histórico también en Permisos, Tareas Colabora, META y Cuadrante** (2026-11-30 · 1): subir
+  `permisos/colabora/permisos.html`, `colabora/colabora/tareas-nlt-colabora.html`, `colabora/colabora/META.html` y
+  `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.

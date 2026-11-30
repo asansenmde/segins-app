@@ -117,6 +117,9 @@ SEGURIDAD_IGE. En CECONSEG, la fila DIACU de los responsables no se hereda de In
 
 ## Pasar a histórico y empezar un ciclo nuevo (26/11/2026)
 
+También en Permisos (terminados: 4-Registrado, 5-Rechazado, 5-Anulado), Tareas Colabora y META (estado «hecha») y Cuadrante
+(se elige la lista: turnos, ausencias, cambios o deudas; sin filtro de estado) desde el 30/11/2026, con la versión general del bloque.
+
 En Ajustes (solo Control total) de Incidentes, VSA, Pérdidas, CECONSEG y Cesión: 1) «Ver qué entra» lee la lista entera con
 todas sus columnas visibles (`/fields` sin ocultas ni calculadas; personas y búsquedas con `/Title` y `$expand`) y elige por
 año y meses de la **fecha de alta** (`Created`); por defecto solo los cerrados (`HIST_CERRADOS`), con casilla para incluir los
