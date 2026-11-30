@@ -115,5 +115,5 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   revisiones preventivas y cumplimiento por empresa. **Pendiente del usuario:**
   - subir `meseins/colabora/meseins.html` al sitio de IGE, preparar las listas y dar de alta el acuerdo marco y los contratos
     basados (plazos y correo de la empresa);
-  - decidir si se importan los partes antiguos de SUIGESUR;
-  - decidir si los plazos se cuentan en horas naturales o laborables, y si la penalización por respuesta y por solución se suma.
+  - decidir en Ajustes › Configuración de MESEINS (versión 2026-11-30 · 2): cómputo de plazos (naturales, laborables u horario
+    laboral, con festivos), penalización (suma o la mayor), avisos, estadillo obligatorio y si se importan los partes antiguos.

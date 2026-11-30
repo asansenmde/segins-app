@@ -308,6 +308,14 @@ async function escenario(verbose) {
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'ajustes'); await p.waitForTimeout(800);
   ok(/Pasar a histórico/.test(await texto(p)), tag + 'Ajustes: «Pasar a histórico»');
+  ok(/Configuración de MESEINS/.test(await texto(p)) && await p.$eval('#cComputo', x => x.value) === 'naturales', tag + 'Ajustes: configuración de MESEINS (por defecto, horas naturales)');
+  await p.selectOption('#cComputo', 'laborables'); await p.selectOption('#cPenal', 'mayor'); await p.fill('#cFestivos', '08/12/2026'); await p.fill('#cRepN', '4');
+  await p.click('[data-cfgguardar]'); await p.waitForTimeout(1500);
+  const desc = LP.info.Description || '', cj = JSON.parse((desc.match(/\[CONFIG MESEINS\](\{.*?\})\[\/CONFIG\]/) || [0, '{}'])[1]);
+  ok(cj.computo === 'laborables' && cj.penal === 'mayor' && cj.repN === 4 && /08\/12\/2026/.test(cj.festivos), tag + 'guarda la configuración para todos en Colabora (descripción de la lista)', desc);
+  await c.close(); ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  ok(/horas de días laborables/.test(await (async () => { await tab(p, 'estadisticas'); return texto(p); })()), tag + 'los demás usuarios la aplican al cargar (estadísticas en horas de días laborables)');
+  await c.close(); ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true })); await tab(p, 'ajustes'); await p.waitForTimeout(800);
   await p.click('[data-histver]'); await p.waitForTimeout(2000);
   ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto entran los cerrados y los estadillos (2)', (await p.textContent('#histCaja')).slice(0, 200));
   ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));

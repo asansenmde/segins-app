@@ -93,8 +93,21 @@ Se reutilizan del sitio M1N/M2N/M3N, los grupos `SEGURIDAD_…`, los responsable
 ACCESO APLICACIONES». Lo único nuevo es la lista de contratos, necesaria para medir los plazos y reclamar a la dirección de
 cada empresa.
 
-## Pendiente de decidir
+## Configuración en Ajustes (30/11/2026, versión 2026-11-30 · 2)
 
-- Importar los partes de la lista MESEINS de SUIGESUR: hoy no se importan.
-- Si los plazos se cuentan en horas naturales (lo puesto) o laborables, y si la penalización por respuesta y por solución se
-  suma (lo puesto) o se aplica solo la mayor.
+Lo que quedaba por decidir se cambia en **Ajustes › Configuración de MESEINS** (solo Control total). Se guarda en Colabora,
+en la descripción de la lista de partes (`[CONFIG MESEINS]{…}[/CONFIG]`), y vale para todos:
+
+- **Cómputo de los plazos:** horas naturales (por defecto), días laborables (sin fines de semana ni festivos) u horario laboral
+  (de lunes a viernes, entre las horas que se indiquen).
+- **Festivos** que no cuentan en el cómputo laboral.
+- **Penalización estimada:** la suma de los retrasos de respuesta y de solución (por defecto), o solo el mayor.
+- **Avisos:**
+  - «a punto de vencer» al % del plazo (75 %);
+  - volver a reclamar si la empresa no contesta en 48 h;
+  - avería que se repite: 3 en 90 días.
+- **Estadillo mensual:** obligatorio o no.
+- **Partes antiguos de SUIGESUR:** se anota la decisión; la importación se prepara cuando se pida.
+
+Control de acceso con solicitud, DIACU propio, ocultar biblioteca y listas, responsables e histórico están en **Accesos** y
+**Ajustes**, como en el resto de aplicaciones.
