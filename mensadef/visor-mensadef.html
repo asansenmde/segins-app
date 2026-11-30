@@ -536,7 +536,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-11-30 · 2';
+  var VERSION = '2026-11-30 · 3';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2028,7 +2028,24 @@
   function usarAnexo(m, i, modo, boton) {
     var a = (m._anexos || [])[i]; if (!a) return;
     var u = urlAnexo(a), nom = a.Nombre || a.Titulo || 'anexo';
-    if (modo === 'abrir') { window.open(u, '_blank'); return; }
+    // 30/11/2026 (usuario: «muchas veces no los abre y me los tengo que descargar»): Colabora/MENSADEF suele mandar el archivo
+    // «para descargar». PDF, imágenes y texto: SENDERO lo lee y lo abre en el visor del navegador (con su tipo puesto). Word, Excel y
+    // PowerPoint: en el programa de Office, en modo lectura (ms-word:ofv|u|…). Lo demás, como antes.
+    if (modo === 'abrir') {
+      var ext = ((/\.([a-z0-9]+)$/i.exec(nom) || [])[1] || '').toLowerCase();
+      var TIPO = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', txt: 'text/plain;charset=utf-8', xml: 'text/xml', htm: 'text/plain', html: 'text/plain' }[ext];
+      var OFFICE = { doc: 'ms-word', docx: 'ms-word', rtf: 'ms-word', odt: 'ms-word', xls: 'ms-excel', xlsx: 'ms-excel', csv: 'ms-excel', ods: 'ms-excel', ppt: 'ms-powerpoint', pptx: 'ms-powerpoint', odp: 'ms-powerpoint' }[ext];
+      var abs = new URL(u, location.href).href;
+      if (OFFICE) { location.href = OFFICE + ':ofv|u|' + abs; return; }
+      if (!TIPO) { window.open(u, '_blank'); return; }
+      var w = window.open('', '_blank');
+      if (!w) { alert('El navegador ha bloqueado la ventana. Permite las ventanas emergentes de MENSADEF.'); return; }
+      try { w.document.write('<p style="font:15px system-ui;margin:40px">Abriendo «' + esc(nom) + '»…</p>'); } catch (e) { /* ventana sin acceso */ }
+      fetch(u, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+        w.location.href = URL.createObjectURL(new Blob([buf], { type: TIPO }));
+      }).catch(function (e) { try { w.close(); } catch (x) { /* */ } alert('No se pudo abrir el anexo (' + (e.message || e) + '). Prueba con «⬇ Descargar».'); });
+      return;
+    }
     var txt = boton.textContent; boton.disabled = true; boton.textContent = 'Descargando…';
     fetch(u, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (bl) {
       var el = document.createElement('a'); el.href = URL.createObjectURL(bl); el.download = nom; document.body.appendChild(el); el.click();
@@ -3342,7 +3359,7 @@
   // 30/11/2026 (usuario): su cabecera de siempre, entera (escudo, SENDERO, lema, célula y usuario, autoría y versión). El menú solo
   // lleva las secciones, «⇆» para cambiar entre menú arriba y menú lateral (las dos versiones, para elegir) y «↺ Clásico».
   // Fuera, en el diseño nuevo: el filtro «Enviable a rúbrica» y los botones «Informe» y «Exportar CSV» (están en «Informes»).
-  var CSS_DN = 'html.dn label:has(#fx_EnviableARubrica),html.dn #informe,html.dn #csv{display:none!important}' +
+  var CSS_DN = 'html.dn label:has(#fx_EnviableARubrica),html.dn #informe,html.dn #csv,html.dnFirma #cajaPeriodo,html.dnFirma #kpis,html.dnFirma #filtros{display:none!important}' +
     '#dnLat{position:sticky;top:var(--cabSola,0px);z-index:19;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:5px 12px;background:linear-gradient(90deg,#0a1a31,#12284a);color:#dbe6f5;border-bottom:2px solid #c9a227;box-shadow:0 2px 6px rgba(0,0,0,.15)}' +
     '#dnLat .marca{display:none}#dnLat .emb{width:30px;height:30px;border-radius:8px;background:radial-gradient(circle at 30% 30%,#e8cf72,#c9a227 60%,#8a6a12);display:grid;place-items:center;color:#0a1a31;font:800 16px Georgia,serif}' +
     '#dnLat .marca b{font:700 16px Georgia,serif;letter-spacing:.14em;color:#fff}#dnLat nav{display:flex;gap:2px;flex-wrap:wrap;flex:0 1 auto;margin-right:auto}#dnLat nav .sep{display:none}' +
@@ -3411,8 +3428,15 @@
     vistaD = v;
     // 27/11/2026 (pedido por el usuario): el Panel es la lista de siempre, con toda la información de cada mensaje; al pulsar uno
     // se pasa a Gestión con su ficha completa al lado
-    Array.prototype.forEach.call(document.querySelectorAll('.dnG'), function (e) { e.style.display = v === 'bandejas' ? '' : 'none'; });
+    // 30/11/2026 (usuario): en «Firma» se trabaja allí mismo: la lista de siempre con solo lo que hay para firma (pendiente en
+    // Rúbrica y para pasar a rúbrica) y la ficha al lado con todas sus gestiones; arriba, lo de firmar todo junto
+    var deFirma = v === 'firma', antes = dnPestSel;
+    Array.prototype.forEach.call(document.querySelectorAll('.dnG'), function (e) { e.style.display = v === 'bandejas' || deFirma ? '' : 'none'; });
+    document.documentElement.classList.toggle('dnFirma', deFirma);
     if ($('dnVistas')) $('dnVistas').style.display = v === 'bandejas' ? 'none' : '';
+    if (deFirma) { dnPestSel = 'firma'; dnPest = function (m) { return enFirmaD(m) || paraRubrica(m); }; }
+    else if (antes === 'firma') { dnPestSel = 'todos'; dnPest = null; }
+    if (deFirma || antes === 'firma') { mostrar = 300; filtrar(); }
     refrescarDiseno(); window.scrollTo(0, 0);
   }
   var hoyTxt = function () { return new Date().toDateString(); };
@@ -3470,12 +3494,10 @@
     var fila = function (m, extra) { var f = fechaDe(m); return '<tr data-dnm="' + mensajes.indexOf(m) + '"><td class="nowrap">' + esc(f ? (f.toDateString() === hoyTxt() ? f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : verFecha(f)) : '') + '</td><td>' + (m._leido === false ? '<b>' + esc(m._asunto || '') + '</b>' : esc(m._asunto || '')) + '</td><td class="muted small">' + esc(sitioDe(m) || '') + '</td><td>' + (extra || '') + '</td></tr>'; };
     if (vistaD === 'firma') {
       var pf = mensajes.filter(enFirmaD), pr = mensajes.filter(paraRubrica);
-      // 27/11/2026 (como la maqueta): con casillas; «Firmar los marcados» abre el Portafirmas con esas peticiones ya marcadas
-      h = '<div class="dnTarj"><h3>✍ Pendientes de firma en Rúbrica <small>· ' + pf.length + '</small></h3>' + (pf.length ? '<table><thead><tr><th><input type="checkbox" id="dnFirTodas" checked title="Marcar o desmarcar todas"></th><th>Fecha</th><th>Asunto</th><th>Célula</th></tr></thead><tbody>' +
-        pf.map(function (m) { return fila(m, '').replace('<tr data-dnm="' + mensajes.indexOf(m) + '">', '<tr data-dnm="' + mensajes.indexOf(m) + '"><td><input type="checkbox" class="dnFir" value="' + mensajes.indexOf(m) + '" checked></td>'); }).join('') + '</tbody></table>' : '<p class="muted">No hay mensajes pendientes de firma en el periodo cargado.</p>') +
-        '<div class="dnAcc" style="margin-top:10px">' + (pf.length ? '<button class="dnBtn oro" id="dnFirmarMarcados">✍ Firmar los marcados en Rúbrica (<span id="dnFirN">' + pf.length + '</span>)</button>' : '') + '<button class="dnBtn" id="dnPortafirmas">Abrir el Portafirmas con todo lo pendiente</button></div>' +
-        '<p class="muted small">Se abre el Portafirmas: pulsa allí tu favorito SENDERO y salen ya marcadas; «📄 Leer» en cada una si quieres y «✍ Firmar las marcadas» (AutoFirma pide el certificado y el PIN).</p></div>' +
-        (pr.length ? '<div class="dnTarj"><h3>Para pasar a rúbrica <small>· ' + pr.length + '</small></h3><table><thead><tr><th>Fecha</th><th>Asunto</th><th>Célula</th><th></th></tr></thead><tbody>' + pr.map(function (m) { return fila(m, '<span class="muted small">Ábrelo y pulsa «Pasar a rúbrica»</span>'); }).join('') + '</tbody></table></div>' : '');
+      h = '<div class="dnTarj"><h3>✍ Para firma <small>· ' + pf.length + ' pendiente' + (pf.length === 1 ? '' : 's') + ' en Rúbrica · ' + pr.length + ' para pasar a rúbrica</small></h3>' +
+        '<p class="muted small" style="margin:0 0 8px">Debajo, solo esos mensajes. Pulsa uno: su ficha se abre al lado, con todas sus gestiones («Pasar a rúbrica», «Firmar en Rúbrica», META, PSIT…).</p>' +
+        '<div class="dnAcc">' + (pf.length ? '<button class="dnBtn oro" id="dnFirmarMarcados">✍ Firmar en Rúbrica los ' + pf.length + ' pendientes</button>' : '') + '<button class="dnBtn" id="dnPortafirmas">Abrir el Portafirmas</button></div>' +
+        (pf.length ? '<p class="muted small" style="margin:8px 0 0">Se abre el Portafirmas: pulsa allí tu favorito SENDERO y salen ya marcadas; «📄 Leer» en cada una si quieres y «✍ Firmar las marcadas» (AutoFirma pide el certificado y el PIN).</p>' : '') + '</div>';
     } else if (vistaD === 'consultas') {
       // 27/11/2026 (como la maqueta): los resultados, en la misma página, con filtros de bandeja y célula
       h = '<div class="dnTarj"><h3>🔎 Buscar en todo MENSADEF <small>· todas tus células, entrada y salida, cualquier fecha</small></h3><div class="dnBusca"><input id="dnBuscar" placeholder="Asunto, palabras del mensaje, número de registro entero (RE-…)…" value="' + esc(dnConsulta.q) + '"><button class="dnBtn p" id="dnBuscarBtn">Buscar</button></div></div>' +
@@ -3520,7 +3542,7 @@
     if ($('dnFirTodas')) $('dnFirTodas').addEventListener('change', function () { var v = this.checked; Array.prototype.forEach.call(vs.querySelectorAll('.dnFir'), function (c) { c.checked = v; }); $('dnFirN').textContent = vs.querySelectorAll('.dnFir:checked').length; });
     Array.prototype.forEach.call(vs.querySelectorAll('.dnFir'), function (c) { c.addEventListener('change', function () { $('dnFirN').textContent = vs.querySelectorAll('.dnFir:checked').length; }); c.addEventListener('click', function (e) { e.stopPropagation(); }); });
     if ($('dnFirmarMarcados')) $('dnFirmarMarcados').addEventListener('click', function () {
-      var as = Array.prototype.map.call(vs.querySelectorAll('.dnFir:checked'), function (c) { var m = mensajes[Number(c.value)]; return String((m && m._asunto) || '').replace(/^\s*((re|rv|fw|fwd|sdo|ref)\s*[:.]\s*)+/i, '').trim().slice(0, 150); }).filter(Boolean);
+      var as = mensajes.filter(enFirmaD).map(function (m) { return String((m && m._asunto) || '').replace(/^\s*((re|rv|fw|fwd|sdo|ref)\s*[:.]\s*)+/i, '').trim().slice(0, 150); }).filter(Boolean);
       if (!as.length) { alert('Marca al menos uno.'); return; }
       window.open('https://portafirmas.mdef.es/ePortafirmas/Firmantes.do?operacion=ListaPendientes', 'SENDEROFIRMAS_' + encodeURIComponent(JSON.stringify(as)));
     });
@@ -3590,6 +3612,7 @@
     var c = $('dnFiltrando'); if (!c) return;
     nombresEstado();
     var f = [], txt = function (id) { var e = $(id); return e && e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].textContent : e ? e.value : ''; };
+    if (dnPestSel === 'firma') f.push(['firma', 'Para firma (pendiente en Rúbrica o para pasar a rúbrica)']);
     if ($('buscar').value.trim()) f.push(['buscar', 'Buscar «' + $('buscar').value.trim() + '»']);
     if (kpiSel && KPIS[kpiSel]) f.push(['kpi', KPIS[kpiSel].t]);
     if (soloComNuevos) f.push(['com', 'Solo comentarios nuevos']);
@@ -3607,6 +3630,7 @@
     if ($('dnVerBorr')) $('dnVerBorr').addEventListener('click', function (e) { e.preventDefault(); $('fBorrador').checked = false; $('fBorrador').dispatchEvent(new Event('change')); });
     Array.prototype.forEach.call(c.querySelectorAll('[data-dnq]'), function (a) { a.addEventListener('click', function (e) {
       e.preventDefault(); var k = a.getAttribute('data-dnq');
+      if (k === 'firma') { irSeccion('bandejas'); return; }
       if (k === 'buscar') $('buscar').value = ''; else if (k === 'kpi') kpiSel = ''; else if (k === 'com') soloComNuevos = false;
       else if (k.indexOf('fx:') === 0) delete fx[k.slice(3)]; else if ($(k).type === 'checkbox') { $(k).checked = false; $(k).dispatchEvent(new Event('change')); return; } else $(k).value = '';
       mostrar = 300; pintarTodo();

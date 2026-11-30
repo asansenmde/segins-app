@@ -387,3 +387,8 @@ autoría.
       «Enviable a rúbrica» y botones «Informe» y «Exportar CSV» (están en «Informes»; siguen funcionando desde allí). El inventario
       los admite como quitados a petición. Aclarado: en el desplegable «Estado», solo el nombre: «Entregado» → «Entradas» y
       «Registrado» → «Salidas» (SENDERO 2026-11-30 · 2, diseño nuevo).
+    30/11/2026: SENDERO 2026-11-30 · 3 (pruebas): (1) «Firma» es su propia bandeja en el diseño nuevo: la lista de siempre con solo lo
+      que hay para firma (pendiente en Rúbrica y para pasar a rúbrica), la ficha al lado con todas sus gestiones y sin salir de Firma;
+      arriba «Firmar en Rúbrica los N pendientes» y «Abrir el Portafirmas». (2) Anexos (en los dos diseños): «Abrir» lee el PDF, las
+      imágenes y el texto y los abre en el visor del navegador; Word, Excel y PowerPoint, en su programa de Office en modo lectura
+      (ms-word:ofv|u|…). PENDIENTE DEL USUARIO: probar con anexos reales (PDF y Word) si se abren sin descargar.

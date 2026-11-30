@@ -220,7 +220,15 @@ if (process.env.DISENO === 'nuevo') {
   await p.click('#dnNav a[data-dn="consultas"]'); await p.fill('#dnBuscar', 'antiguo'); await p.click('#dnBuscarBtn'); await p.waitForSelector('#dnRes [data-dnres]', { timeout: 15000 }).catch(() => 0);
   const res = await p.$$eval('#dnRes [data-dnres]', l => l.length), listaOcultaEnConsultas = await p.$eval('#lista', e => !e.offsetParent);
   await p.click('#dnNav a[data-dn="informes"]'); const barras = await p.$$eval('.dnBar', l => l.length);
-  await p.click('#dnNav a[data-dn="firma"]'); const casillas = await p.$$eval('.dnFir', l => l.length);
+  // 30/11/2026: «Firma» es su propia bandeja: lista con solo lo que hay para firma y la ficha al lado, sin salir de Firma
+  await p.click('#dnNav a[data-dn="firma"]'); await p.waitForTimeout(400);
+  const enFirma = await p.$$eval('#lista tbody tr[data-i]', l => l.length), lineaFirma = await p.textContent('#dnFiltrando');
+  await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);
+  const sigueFirma = await p.$eval('#dnNav a.on', a => a.dataset.dn), fichaFirma = await p.evaluate(() => !!document.getElementById('detalle').offsetParent);
+  const sinFiltrosEnFirma = await p.evaluate(() => !document.getElementById('filtros').offsetParent);
+  console.log('firma como bandeja:', enFirma, 'mensajes | «' + lineaFirma.trim().slice(0, 45) + '» | al pulsar sigue en', sigueFirma, '| ficha al lado', fichaFirma);
+  if (enFirma !== 3 || !/Para firma/.test(lineaFirma) || sigueFirma !== 'firma' || !fichaFirma || !sinFiltrosEnFirma) console.log('Error: Firma como bandeja');
+  const casillas = await p.$$eval('#dnFirmarMarcados', l => l.length);
   const admin = await p.$('#dnNav a[data-dn="admin"]'); let adminTxt = ''; if (admin) { await admin.click(); await p.waitForTimeout(200); adminTxt = await p.textContent('#dnVistas'); }
   // Volver a Bandejas: está donde lo dejó (la ficha sigue abierta)
   await p.click('#dnNav a[data-dn="bandejas"]'); await p.waitForTimeout(300); const vuelve = await p.evaluate(() => !!document.getElementById('detalle').offsetParent && !!document.getElementById('lista').offsetParent);
@@ -522,7 +530,12 @@ if (FINAL) {
 // Anexos: lista, abrir (pestaña nueva) y descargar con la sesión; el visor no marca el mensaje como leído
 await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(1200);
 console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).replace(/\s+/g, ' ').slice(0, 220), '| ¿HTML del servidor?', !!(await p.$('#adjuntos b b')));
-{ await p.evaluate(() => { const o = window.open; window.open = function (u) { window.__abierto = u; return o.apply(this, arguments); }; }); const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('#adjuntos [data-anexo="0"][data-modo="abrir"]')]); console.log('url pedida:', decodeURI(await p.evaluate(() => window.__abierto)).replace(O, '')); await pop.close().catch(() => {}); }
+// 30/11/2026: el PDF se abre en el visor del navegador (SENDERO lo lee y lo abre como PDF, aunque el servidor lo mande «para descargar»)
+// (el navegador de las pruebas no tiene visor de PDF: se comprueba que SENDERO lo lee y se lo da al visor como PDF)
+{ await p.evaluate(() => { const o = URL.createObjectURL; window.__blobs = []; URL.createObjectURL = function (b) { window.__blobs.push(b && b.type); return o.apply(this, arguments); }; });
+  const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('#adjuntos [data-anexo="0"][data-modo="abrir"]')]);
+  await p.waitForFunction(() => window.__blobs.length, null, { timeout: 8000 }).catch(() => 0); const tipos = await p.evaluate(() => window.__blobs);
+  console.log('abrir anexo PDF → se entrega al visor como', JSON.stringify(tipos)); if (!tipos.includes('application/pdf')) console.log('Error: abrir el PDF en el visor'); await pop.close().catch(() => {}); }
 { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#adjuntos [data-anexo="1"][data-modo="bajar"]')]); console.log('descargar cifrado →', dl.suggestedFilename(), '| botón abrir en el cifrado:', !!(await p.$('#adjuntos [data-anexo="1"][data-modo="abrir"]'))); }
 console.log('¿lo ha marcado como leído en MENSADEF?', marcadoLeido > 0, '(sí: al abrir los no leídos)');
 // Leído en MENSADEF: abrir uno no leído lo marca (PUT estado=true) y quita la negrita; «Marcar no leído» lo deshace
