@@ -99,6 +99,7 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   (3 columnas nuevas: VISIONADASFCS, FECHAVISIONADO, VISIONADOPOR).
 - **27/11/2026 · Cesión 2026-11-27 · 3**: obligatorias la copia de la solicitud de la policía y la casilla de comunicación vía
   DG de Coordinación y Estudios. Subir `cesion/colabora/cesion.html` y pulsar «Crearlas» en Ajustes › Preparación (2 columnas).
+- **30/11/2026 · Cesión 2026-11-30 · 2** (sustituye a la · 1; mismo arreglo y además sin alta de destinatarios para quien no gestiona el sitio)
 - **30/11/2026 · Cesión 2026-11-30 · 1**: a un usuario de IGE le salía la ventana de contraseña de Windows al consultar a SINTSEG
   (el grupo SINTSEG_CESION solo dejaba ver sus miembros a quien es de él). Ya no se leen los miembros de un grupo oculto,
   los grupos nuevos se crean visibles y Accesos ofrece «Que todos vean sus miembros». **Pendiente del usuario:** subir la

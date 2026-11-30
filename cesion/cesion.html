@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-30 · 1';
+  var VERSION = '2026-11-30 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1067,7 +1067,8 @@
       var k = String(x).toLowerCase();
       if (cuentaCache[k] !== undefined) return cuentaCache[k] || x;
       // Si no está entre los usuarios del sitio (nunca ha entrado), se le da de alta por su dirección, como hace el buscador de personas
-      var alta = function () { return enviarSP(web + '/_api/web/ensureuser', { logonName: x }, 'sin permiso').then(function (u) { return (u && u.LoginName) || null; }, function () { return null; }); };
+      // Solo quien gestiona el sitio puede dar de alta; a los demás Colabora les responde 401 y Windows pediría la contraseña
+      var alta = function () { if (!esAdmin && !esGestor) return Promise.resolve(null); return enviarSP(web + '/_api/web/ensureuser', { logonName: x }, 'sin permiso').then(function (u) { return (u && u.LoginName) || null; }, function () { return null; }); };
       return Promise.resolve(loginDe(x)).catch(function () { return null; }).then(function (lg) { return lg || alta(); }).then(function (lg) { cuentaCache[k] = lg || ''; return lg || x; }, function () { cuentaCache[k] = ''; return x; });
     }));
   }

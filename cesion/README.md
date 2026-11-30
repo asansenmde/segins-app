@@ -95,3 +95,5 @@ empezar de cero.
   `SINTSEG_CESION` y `DIACU_CESION` se crean ya con los miembros visibles para todos, y en **Accesos** sale el botón
   **«Que todos vean sus miembros»** para los que ya existen (o en Colabora: Personas y grupos › el grupo › Configuración ›
   «Quién puede ver los miembros del grupo»: Todos).
+- **2026-11-30 · 2**: quien no gestiona el sitio ya no intenta dar de alta en el sitio a un destinatario desconocido (Colabora
+  le respondía 401 y salía también la ventana de contraseña); se le envía por su dirección y el envío robusto sigue.
