@@ -569,6 +569,18 @@ async function prueba(verbose) {
   await p.click('[data-compquitar="' + id[16] + '"]'); await p.waitForTimeout(800);
   const c16 = LC.items.find(c => c.Id === id[16]);
   comprueba(tag + 'quitar a quien tiene servicios: baja desde hoy, se conserva', !!c16 && /^\d{4}-\d{2}-\d{2}T12/.test(c16.FechaBaja || '') && /debaja/.test(await p.$eval('[data-compeditar="' + id[16] + '"]', b => b.closest('tr').className)));
+  // 30/11/2026: pasar a histórico (lista a elegir; aquí, turnos del año): ver, exportar ZIP y borrar con confirmación
+  await tab(p, 'ajustes'); await p.waitForTimeout(1500);
+  const LTH = listas['CUADRANTE TURNOS'], anioH = new Date().getFullYear(), nT = LTH.items.filter(x => new Date(x.Created).getFullYear() === anioH).length;
+  comprueba(tag + 'Ajustes trae «Pasar a histórico» con la lista a elegir', /Pasar a histórico/.test(await texto(p)) && (await p.$$eval('#hLista option', o => o.map(x => x.textContent))).join() === 'CUADRANTE TURNOS,CUADRANTE AUSENCIAS,CUADRANTE CAMBIOS,CUADRANTE DEUDAS');
+  await p.click('[data-histver]'); await p.waitForTimeout(1500);
+  comprueba(tag + 'histórico: cuenta los turnos dados de alta este año (' + nT + ')', nT > 0 && new RegExp('Entran ' + nT + ' registro').test(await texto(p)), (await p.textContent('#histCaja')).slice(-300));
+  const [zz] = await Promise.all([p.waitForEvent('download'), p.click('[data-histexp]')]); await p.waitForTimeout(800);
+  const zb = fs.readFileSync(await zz.path()).toString('latin1');
+  comprueba(tag + 'histórico: ZIP con el Excel de los turnos y el registro', /^PK/.test(zb) && /cuadrante-turnos-historico-\d{4}\.csv/.test(zb) && /REGISTRO\.txt/.test(zb));
+  p.removeAllListeners('dialog'); p.on('dialog', d => d.type() === 'prompt' ? d.accept('BORRAR ' + anioH) : d.accept());
+  await p.click('[data-histborrar]'); await p.waitForTimeout(3000);
+  comprueba(tag + 'histórico: borra lo exportado y deja la lista para el nuevo ciclo', LTH.items.filter(x => new Date(x.Created).getFullYear() === anioH).length === 0 && /enviados a la papelera/.test(await texto(p)));
   comprueba(tag + 'sin errores de página (administrador)', errs.length === 0, errs.join(' | '));
   await b.close();
 }

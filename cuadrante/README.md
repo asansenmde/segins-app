@@ -347,3 +347,8 @@ puede llegar aunque Colabora sí haya guardado. Ahora la página espera, mira si
 10 minutos, mismo tipo, persona y fecha) y, si no, la repite una vez: no se pierde ni se duplica. Si aun así falla, el
 mensaje lo explica en lugar de «HTTP 503». Los correos ya no llevan la dirección escrita debajo del botón.
 
+## Pasar a histórico (30/11/2026)
+
+En **Ajustes** (Control total), «🗄️ Pasar a histórico», eligiendo la lista (turnos, ausencias, cambios o deudas); entra todo lo dado de alta en el periodo: elegir año y meses (por la fecha de alta), «Ver qué entra»,
+«Exportar» (ZIP con el Excel de todas las columnas, los adjuntos y `REGISTRO.txt`) y «Borrar lo exportado» (escribiendo
+«BORRAR <año>»; va a la papelera de reciclaje de Colabora).
