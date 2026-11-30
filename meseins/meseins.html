@@ -6414,7 +6414,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-30 · 2';
+  var VERSION = '2026-11-30 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -7159,7 +7159,7 @@ var Cipher = {
     var rev = revisionesVencidas().filter(function (r) { return verTodo() || misSuiges.indexOf(r.suige) >= 0; });
     return '<div class="card"><h3 style="margin-top:0">📅 Estadillo mensual y revisiones</h3><p class="small muted">Unidades obligadas: las cubiertas por un contrato basado vigente. Cada mes deben dar sus partes o el estadillo «sin novedad» (✔ sin novedad · nº de partes · ✕ nada · … mes en curso · «·» antes del contrato o de la puesta en marcha).</p>' +
       '<div class="grid"><div><label class="lbl">Año</label>' + sel('eAnioE', [String(hoyD.getFullYear() - 1), String(hoyD.getFullYear())], String(anio), String(anio)) + '</div></div>' +
-      (estAux.faltan && estAux.faltan.length ? '<div class="aviso">No se pudieron leer las listas ' + esc(estAux.faltan.join(', ')) + '.</div>' : '') +
+      (estAux.faltan && estAux.faltan.length ? '<div class="aviso">No se pudieron leer las listas ' + esc(estAux.detalle || estAux.faltan.join(', ')) + '.</div>' : '') +
       '<div class="acciones"><button data-estcsv="1">⬇ CSV (Excel)</button>' + (faltas ? ' <span class="small txt-bad">' + faltas + ' mes' + (faltas === 1 ? '' : 'es') + ' sin dar</span>' : '') + '</div></div>' +
       '<div class="card" style="overflow-x:auto"><table class="t"><tr><th>SUIGE</th><th>Unidad</th><th>Contrato</th>' + MESES_TXT.map(function (m) { return '<th>' + m.slice(0, 3) + '</th>'; }).join('') + '</tr>' +
       (obl.map(function (o) { var mm = []; for (var m = 0; m < 12; m++) mm.push(celda(o, m)); return '<tr><td>' + esc(o.suige) + '</td><td>' + esc(o.unidad) + '</td><td class="small">' + esc(nombreCont(o.contrato)) + '</td>' + mm.join('') + '</tr>'; }).join('') ||
@@ -7786,17 +7786,26 @@ var Cipher = {
     CONCLUSION: 'La conclusión es una declaración resumida de la lección que se ha aprendido a partir del análisis de la(s) causa(s) raíz del problema(s) descrito(s) en la observación y el análisis. Se deriva de una manera lógica de la información contenida en la observación y el análisis.'
   };
   var TXT_ACEPTO = 'Acepto los protocolos de seguridad del Ministerio de Defensa y el tratamiento de mis datos personales conforme al RGPD (UE) 2016/679 y la LOPDGDD 3/2018. Declaro la veracidad de la información aportada y me comprometo al estricto cumplimiento de las normas de acceso y confidencialidad de la Institución.';
+  // M1N › M2N › M3N del sitio. Si no se pueden leer por su título, se prueba por su dirección (/Lists/M1N…); el motivo de
+  // cada fallo se muestra en el aviso y el fallo no se guarda: se reintenta al abrir otra vez el formulario (30/11/2026).
+  var auxError = {};
   function cargarAux() {
     if (aux) return Promise.resolve(aux);
     var leer = function (lst, selc) {
-      var u = web + "/_api/web/lists/getbytitle('" + encodeURIComponent(lst.replace(/'/g, "''")) + "')/items?$top=5000&$select=";
-      return todas(u + selc).catch(function () { return selc === 'Id,Title' ? null : todas(u + 'Id,Title'); }).catch(function () { return null; })
-        .then(function (l) { return l && l.sort(function (x, y) { return x.Id - y.Id; }); });
+      var porTitulo = web + "/_api/web/lists/getbytitle('" + encodeURIComponent(lst.replace(/'/g, "''")) + "')/items?$top=5000&$select=";
+      var porUrl = web + "/_api/web/GetList('" + encodeURIComponent((pref.sitio.replace(/\/+$/, '') + '/Lists/' + lst).replace(/'/g, "''")) + "')/items?$top=5000&$select=";
+      var motivo = function (e) { return (e && e.status ? 'HTTP ' + e.status : '') + (e && e.spMsg ? ' ' + e.spMsg : e && !e.status ? ' ' + (e.message || e) : ''); };
+      return todas(porTitulo + selc).catch(function () { return todas(porTitulo + 'Id,Title'); })
+        .catch(function (e1) { return todas(porUrl + selc).catch(function () { return todas(porUrl + 'Id,Title'); }).then(function (l) { if (l && !l.length) auxError[lst] = 'por título: ' + motivo(e1).trim() + ' · por dirección: vacía o sin permiso'; return l; }, function (e2) { auxError[lst] = 'por título: ' + motivo(e1).trim() + ' · por dirección: ' + motivo(e2).trim(); return null; }); })
+        .then(function (l) { if (l && !l.length && !auxError[lst]) auxError[lst] = 'la lista está vacía o no puedes ver sus elementos'; return l && l.sort(function (x, y) { return x.Id - y.Id; }); });
     };
+    auxError = {};
     return Promise.all([leer(AUX.m1, 'Id,Title'), leer(AUX.m2, 'Id,Title,ID_M1NId'), leer(AUX.m3, 'Id,Title,M1NId,M2NId')]).then(function (r) {
-      aux = { m1: r[0] || [], m2: r[1] || [], m3: r[2] || [], empleos: EMPLEOS, provincias: [],
+      var A = { m1: r[0] || [], m2: r[1] || [], m3: r[2] || [], empleos: EMPLEOS, provincias: [],
         faltan: [[r[0], AUX.m1], [r[1], AUX.m2], [r[2], AUX.m3]].filter(function (x) { return !x[0] || !x[0].length; }).map(function (x) { return x[1]; }) };
-      return aux;
+      A.detalle = A.faltan.map(function (n) { return n + ' (' + (auxError[n] || 'sin datos') + ')'; }).join('; ');
+      if (!A.faltan.length) aux = A;   // solo se guarda si se leyó todo
+      return A;
     });
   }
   var opsHtml = function (l, v, vacio) { return '<option value="">' + esc(vacio || 'Seleccionar…') + '</option>' + l.map(function (o) { o = Array.isArray(o) ? o : [o, o]; return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
@@ -7814,7 +7823,7 @@ var Cipher = {
     var hoyD = new Date(), mesAnt = new Date(hoyD.getFullYear(), hoyD.getMonth() - 1, 1);
     $('#dlg .db').innerHTML = '<form id="fParte" onsubmit="return false">' +
       (devuelto ? '<div class="aviso"><b>Devuelto para corregir:</b> ' + esc(devuelto) + '</div>' : '') +
-      (A.faltan.length ? '<div class="aviso">No se pudieron leer las listas ' + esc(A.faltan.join(', ')) + ' del sitio: avisa al administrador.</div>' : '') +
+      (A.faltan.length ? '<div class="aviso">No se pudieron leer las listas de la cadena de mando: ' + esc(A.detalle) + '. <button type="button" data-reintentaraux="1">↻ Reintentar</button></div>' : '') +
       '<div class="fsec">¿Qué comunica?</div><div class="grid"><div><label class="lbl req">Comunicación</label><select name="CLASE">' + opsHtml([['PARTE', 'Parte de avería o de trabajo'], ['SN', 'Estadillo mensual: SIN NOVEDAD']], t ? (t.novedades === 'SIN NOVEDAD' ? 'SN' : 'PARTE') : 'PARTE', 'Elegir…') + '</select></div></div>' +
       '<div class="fsec">Unidad</div><div class="grid">' +
       '<div><label class="lbl req">Mando de 1.er nivel</label><select name="m1"></select></div><div><label class="lbl req">Mando de 2.º nivel</label><select name="m2"></select></div><div><label class="lbl req">Unidad</label><select name="m3"></select></div></div>' +
@@ -9263,6 +9272,7 @@ var Cipher = {
     if (el.closest('[data-contcancelar]')) { contEdit = null; render(); return; }
     if (el.closest('[data-contguardar]')) { guardarContrato(el.closest('[data-contguardar]')); return; }
     if (el.closest('[data-estcsv]')) { csvEstadillo(); return; }
+    if (el.closest('[data-reintentaraux]')) { aux = null; estAux = null; formulario(null); return; }
     if (el.closest('[data-cfgguardar]') && esAdmin) { guardarConfig(el.closest('[data-cfgguardar]'), false); return; }
     if (el.closest('[data-cfgdefecto]') && esAdmin) { guardarConfig(el.closest('[data-cfgdefecto]'), true); return; }
     var ofi = el.closest('[data-oficio]');

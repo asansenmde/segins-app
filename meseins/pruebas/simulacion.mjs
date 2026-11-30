@@ -199,7 +199,12 @@ async function escenario(verbose) {
 
   // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  const m1 = L.M1N; delete L.M1N;
   await p.click('#nuevo'); await p.waitForTimeout(1500);
+  const av = await p.textContent('#dlg');
+  ok(/cadena de mando: M1N \(por título: HTTP 404/.test(av) && !!(await p.$('[data-reintentaraux]')), tag + 'si no puede leer M1N dice el motivo que da Colabora y ofrece reintentar', av.slice(0, 300));
+  L.M1N = m1; await p.click('[data-reintentaraux]'); await p.waitForTimeout(1500);
+  ok(!/No se pudieron leer las listas/.test(await p.textContent('#dlg')), tag + 'al reintentar ya lee la cadena de mando (el fallo no queda guardado)');
   const m3 = await p.$$eval('[name=m2] option', o => o.map(x => x.textContent));
   ok(m3.includes('SUIGESUR') && !m3.includes('SUIGENOR'), tag + 'el formulario solo ofrece los mandos con unidades cubiertas por un contrato', m3.join(','));
   await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'ACUARTELAMIENTO X'); await p.waitForTimeout(300);

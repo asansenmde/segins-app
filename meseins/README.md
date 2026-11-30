@@ -111,3 +111,9 @@ en la descripción de la lista de partes (`[CONFIG MESEINS]{…}[/CONFIG]`), y v
 
 Control de acceso con solicitud, DIACU propio, ocultar biblioteca y listas, responsables e histórico están en **Accesos** y
 **Ajustes**, como en el resto de aplicaciones.
+
+## 2026-11-30 · 3
+
+Si el formulario no puede leer M1N, M2N o M3N, el aviso dice el motivo que da Colabora y ofrece «↻ Reintentar». Prueba
+la lista por su título y por su dirección (`/Lists/M1N`…), y el fallo no se queda guardado: lo reintenta al abrir otra vez el
+formulario.
