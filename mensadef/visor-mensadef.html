@@ -536,7 +536,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-11-27 · 6';
+  var VERSION = '2026-11-30 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3327,7 +3327,7 @@
   // Barra lateral (azul noche y oro) con Panel, Gestión, Firma, Consultas, Informes y Administración (esta, solo para los
   // administradores de SENDERO: lo dice Colabora con la autorización). «Gestión» es la pantalla de siempre (bandejas, filtros,
   // agrupaciones y ficha). «↺ Diseño clásico» vuelve al de antes, y se recuerda en este navegador.
-  var DISENO = leer('diseno', 'nuevo') === 'clasico' ? 'clasico' : 'nuevo', vistaD = 'bandejas';
+  var DISENO = leer('diseno', 'nuevo') === 'clasico' ? 'clasico' : 'nuevo', vistaD = 'bandejas', DNMENU = leer('dnMenu', 'arriba') === 'lateral' ? 'lateral' : 'arriba';
   // 27/11/2026 (tarde, estrategia acordada con el usuario): UNA sola pantalla principal, «Bandejas», que es la de siempre (lista y
   // ficha al lado, filtros a la vista), con una línea «Filtrando por» y el repaso rápido. El resto, en la barra lateral.
   var SECCIONES = [['bandejas', '📥', 'Bandejas', 'Tus mensajes y su ficha, como siempre'],
@@ -3339,9 +3339,12 @@
   // la cabecera antigua (escudo, título y firma) no, porque ya están en la barra lateral
   // 27/11/2026 (elegido por el usuario, opción B): sin barra lateral; las secciones en una fila de pestañas bajo la franja del
   // Ministerio, con el usuario, la autoría y la versión a la derecha. La lista y la ficha recuperan todo el ancho.
-  var CSS_DN = 'html.dn body>header{background:linear-gradient(90deg,#0a1a31,#12284a);border-bottom:3px solid #c9a227;box-shadow:none}html.dn body>header>div:not(.franja){display:none}' +
+  // 30/11/2026 (usuario): su cabecera de siempre, entera (escudo, SENDERO, lema, célula y usuario, autoría y versión). El menú solo
+  // lleva las secciones, «⇆» para cambiar entre menú arriba y menú lateral (las dos versiones, para elegir) y «↺ Clásico».
+  // Fuera, en el diseño nuevo: el filtro «Enviable a rúbrica» y los botones «Informe» y «Exportar CSV» (están en «Informes»).
+  var CSS_DN = 'html.dn label:has(#fx_EnviableARubrica),html.dn #informe,html.dn #csv{display:none!important}' +
     '#dnLat{position:sticky;top:var(--cabSola,0px);z-index:19;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:5px 12px;background:linear-gradient(90deg,#0a1a31,#12284a);color:#dbe6f5;border-bottom:2px solid #c9a227;box-shadow:0 2px 6px rgba(0,0,0,.15)}' +
-    '#dnLat .marca{display:flex;align-items:center;gap:8px}#dnLat .emb{width:30px;height:30px;border-radius:8px;background:radial-gradient(circle at 30% 30%,#e8cf72,#c9a227 60%,#8a6a12);display:grid;place-items:center;color:#0a1a31;font:800 16px Georgia,serif}' +
+    '#dnLat .marca{display:none}#dnLat .emb{width:30px;height:30px;border-radius:8px;background:radial-gradient(circle at 30% 30%,#e8cf72,#c9a227 60%,#8a6a12);display:grid;place-items:center;color:#0a1a31;font:800 16px Georgia,serif}' +
     '#dnLat .marca b{font:700 16px Georgia,serif;letter-spacing:.14em;color:#fff}#dnLat nav{display:flex;gap:2px;flex-wrap:wrap;flex:0 1 auto;margin-right:auto}#dnLat nav .sep{display:none}' +
     '#dnLat nav a{display:flex;align-items:center;gap:4px;padding:6px 8px;font-size:13.5px;border-radius:9px;color:#c9d6e8;text-decoration:none;cursor:pointer;font-weight:600}#dnLat nav a:hover{background:rgba(255,255,255,.07);color:#fff}' +
     '#dnLat nav a.on{background:rgba(201,162,39,.2);color:#fff;box-shadow:inset 0 -3px 0 #c9a227}#dnLat nav a .n{background:#c9a227;color:#0a1a31;border-radius:999px;font-size:11px;font-weight:800;padding:0 7px}' +
@@ -3357,15 +3360,19 @@
     '.dnBusca{display:flex;gap:8px}.dnBusca input{flex:1;font:inherit;font-size:16px;padding:11px 14px;border:2px solid #dbe2ec;border-radius:12px}.dnBusca input:focus{outline:none;border-color:#c9a227}' +
     '.dnInf{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:14px}.dnInf div{border:1px solid #dbe2ec;border-radius:14px;padding:14px;background:#fff;cursor:pointer}.dnInf div:hover{border-color:#c9a227;box-shadow:0 6px 18px rgba(201,162,39,.15)}.dnInf b{display:block;margin:6px 0 2px}.dnInf span.i{font-size:24px}' +
     '.dnBar{display:grid;grid-template-columns:170px 1fr 40px;gap:8px;align-items:center;margin:6px 0;font-size:13px}.dnBar i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#1d4f91,#4f86c6)}.dnBar i.r{background:linear-gradient(90deg,#b3261e,#e06a63)}' +
-    '@media (max-width:900px){#dnLat{position:static}.dnRej{grid-template-columns:1fr}}';
+    'html.dnLateral #dnLat{position:fixed;left:0;top:var(--cabSola,0px);bottom:0;width:200px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;padding:12px 8px;border-bottom:0;border-right:2px solid #c9a227;overflow:auto}' +
+    'html.dnLateral #dnLat nav{flex-direction:column;margin:0;gap:2px}html.dnLateral #dnLat nav .sep{display:block;margin:10px 8px 2px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#7f93b0}' +
+    'html.dnLateral #dnLat nav a{padding:9px 10px;font-size:14px}html.dnLateral #dnLat nav a.on{box-shadow:inset 3px 0 0 #c9a227}html.dnLateral #dnLat nav a .n{margin-left:auto}' +
+    'html.dnLateral #dnLat .pie{flex-direction:column;align-items:stretch;margin-top:auto}html.dnLateral main,html.dnLateral footer.autor{margin-left:200px}' +
+    '@media (max-width:900px){#dnLat,html.dnLateral #dnLat{position:static;width:auto}html.dnLateral main,html.dnLateral footer.autor{margin-left:0}.dnRej{grid-template-columns:1fr}}';
   function iniciarDiseno() {
     if (DISENO !== 'nuevo' || $('dnLat')) return;
-    document.documentElement.classList.add('dn');
+    document.documentElement.classList.add('dn'); document.documentElement.classList.toggle('dnLateral', DNMENU === 'lateral');
     if (!$('dnCss')) { var st = document.createElement('style'); st.id = 'dnCss'; st.textContent = CSS_DN; document.head.appendChild(st); }
     var lat = document.createElement('aside'); lat.id = 'dnLat';
-    lat.innerHTML = '<div class="marca"><div class="emb">S</div><b>SENDERO</b></div><nav id="dnNav"></nav><div id="dnUsuario" class="usuario">' + esc((($('quien') || {}).textContent || '').split(' · ').pop()) + '</div>' +
-      '<div class="autoria">Diseño y desarrollo: <b>Cte. Alfredo Sánchez Sender</b> · © 2026</div>' +
-      '<div class="pie" title="Versión ' + esc(VERSION) + (PRUEBAS ? ' · PRUEBAS' : '') + '"><button type="button" id="dnClasico" title="Vuelve al diseño de siempre (se recuerda en este navegador) · versión ' + esc(VERSION) + '">↺ Clásico</button></div>';
+    lat.innerHTML = '<div class="marca"><div class="emb">S</div><b>SENDERO</b></div><nav id="dnNav"></nav><div id="dnUsuario" class="usuario" hidden></div>' +
+      '<div class="pie"><button type="button" id="dnMenuCambio" title="Probar el menú en el otro sitio (se recuerda en este navegador)">' + (DNMENU === 'lateral' ? '⇆ Menú arriba' : '⇆ Menú lateral') + '</button>' +
+      '<button type="button" id="dnClasico" title="Vuelve al diseño de siempre (se recuerda en este navegador)">↺ Clásico</button></div>';
     var hd = document.querySelector('body > header'); hd.parentNode.insertBefore(lat, hd.nextSibling);
     altoCab();
     var main = document.querySelector('main');
@@ -3376,10 +3383,14 @@
     var vs = document.createElement('div'); vs.id = 'dnVistas'; main.insertBefore(vs, cab.nextSibling);
     iniciarGestionDn();
     $('dnClasico').addEventListener('click', function () { guardar('diseno', 'clasico'); DISENO = 'clasico'; quitarDiseno(); });
+    $('dnMenuCambio').addEventListener('click', function () {
+      DNMENU = DNMENU === 'lateral' ? 'arriba' : 'lateral'; guardar('dnMenu', DNMENU);
+      document.documentElement.classList.toggle('dnLateral', DNMENU === 'lateral'); this.textContent = DNMENU === 'lateral' ? '⇆ Menú arriba' : '⇆ Menú lateral'; altoCab(); refrescarDiseno();
+    });
     irSeccion('bandejas');
   }
   function quitarDiseno() {
-    document.documentElement.classList.remove('dn');
+    document.documentElement.classList.remove('dn'); document.documentElement.classList.remove('dnLateral');
     ['dnLat', 'dnCab', 'dnVistas', 'dnGesBar'].forEach(function (id) { var e = $(id); if (e) e.parentNode.removeChild(e); });
     altoCab();
     Array.prototype.forEach.call(document.querySelectorAll('.dnPlegado'), function (e) { e.classList.remove('dnPlegado'); });

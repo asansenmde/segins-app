@@ -172,7 +172,8 @@ if (process.env.DISENO === 'nuevo') {
   const ok = await cargadas(); await p.waitForTimeout(500);
   if (process.env.CAPTURA_DN) { await p.setViewportSize({ width: 1400, height: 860 }); await p.screenshot({ path: process.env.CAPTURA_DN + '-bandejas.png' }); }
   const nav = await p.$$eval('#dnNav a', l => l.map(a => a.dataset.dn));
-  const autoria = await p.textContent('#dnLat .autoria'), usuario = await p.textContent('#dnUsuario'), sinSaludo = await p.$eval('#hero', e => !e.offsetParent);
+  // 30/11/2026: su cabecera de siempre, entera (escudo, SENDERO, usuario, autoría y versión)
+  const autoria = await p.$eval('body > header', h => h.offsetParent !== undefined && getComputedStyle(h.querySelector('.tit').parentNode).display !== 'none' ? h.textContent : ''), usuario = await p.textContent('body > header'), sinSaludo = await p.$eval('#hero', e => !e.offsetParent);
   const aLaVista = await p.evaluate(() => ['lista', 'filtros', 'desde'].every(id => !!document.getElementById(id).offsetParent));
   const sinFiltros = await p.textContent('#dnFiltrando');
   // Pulsar un mensaje: la ficha se abre al lado, sin cambiar de sección
@@ -226,9 +227,23 @@ if (process.env.DISENO === 'nuevo') {
   });
   await p.click('#dnNav a[data-dn="bandejas"]'); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800); const invNuevo = await inventario();
   await p.click('#dnClasico'); await p.waitForTimeout(300); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800); const invClasico = await inventario();
-  const faltan = invClasico.filter(x => !invNuevo.includes(x) && x !== 'dnProbar');   // («✨ Diseño nuevo» solo está en el clásico)
+  // Lo único que puede faltar: «✨ Diseño nuevo» (solo en el clásico) y lo quitado a petición del usuario el 30/11/2026
+  // (el filtro «Enviable a rúbrica» y los botones «Informe» y «Exportar CSV», que están en la pestaña «Informes»)
+  const QUITADOS = ['dnProbar', 'informe', 'csv', 'fx_EnviableARubrica'];
+  const faltan = invClasico.filter(x => !invNuevo.includes(x) && !QUITADOS.includes(x));
+  const quitadosNoEstan = ['informe', 'csv', 'fx_EnviableARubrica'].filter(x => invClasico.includes(x)).every(x => !invNuevo.includes(x));
+  if (!quitadosNoEstan) console.log('Error: siguen a la vista los filtros o botones quitados');
   console.log('inventario: el clásico enseña', invClasico.length, 'cosas; en el nuevo faltan', faltan.length ? JSON.stringify(faltan) : 'ninguna');
   if (faltan.length) console.log('Error: al diseño nuevo le falta lo consolidado: ' + faltan.join(', '));
+  // Menú lateral (la otra versión): «⇆ Menú lateral» y vuelta; se recuerda
+  await p.click('#dnProbar'); await p.waitForTimeout(300); await p.click('#dnMenuCambio'); await p.waitForTimeout(300);
+  const lateral = await p.evaluate(() => { const m = document.getElementById('dnLat'), r = m.getBoundingClientRect(); return { clase: document.documentElement.classList.contains('dnLateral'), ancho: Math.round(r.width), izq: Math.round(r.left), lista: Math.round(document.getElementById('lista').getBoundingClientRect().left) }; });
+  if (process.env.CAPTURA_DN) await p.screenshot({ path: process.env.CAPTURA_DN + '-lateral.png' });
+  const invLateral = await inventario(), faltanLat = invClasico.filter(x => !invLateral.includes(x) && !QUITADOS.includes(x)), memLat = await p.evaluate(M => localStorage.getItem(M + 'dnMenu'), MEM);
+  await p.click('#dnMenuCambio'); await p.waitForTimeout(300); const arriba = await p.evaluate(() => !document.documentElement.classList.contains('dnLateral'));
+  console.log('menú lateral:', JSON.stringify(lateral), '| inventario', faltanLat.length ? 'faltan ' + faltanLat.join(',') : 'completo', '| se recuerda', memLat, '| vuelve arriba', arriba);
+  if (!lateral.clase || lateral.ancho !== 200 || lateral.izq !== 0 || lateral.lista < 200 || faltanLat.length || memLat !== '"lateral"' || !arriba) console.log('Error: menú lateral');
+  await p.click('#dnClasico'); await p.waitForTimeout(300);
   // «Diseño clásico» y vuelta (ya estamos en el clásico)
   const clasico = !(await p.$('#dnLat')) && await p.$eval('body > header .tit', h => getComputedStyle(h.parentNode).display !== 'none'), boton = !!(await p.$('#dnProbar'));
   const recordado = await p.evaluate(M => localStorage.getItem(M + 'diseno'), MEM);
