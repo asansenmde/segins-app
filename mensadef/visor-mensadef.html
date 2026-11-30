@@ -536,7 +536,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-11-30 · 1';
+  var VERSION = '2026-11-30 · 2';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3579,8 +3579,16 @@
       }); }, Promise.resolve()).then(function () { b.disabled = false; pintarTabla(); pintarKpis(); $('dnRepasoMsg').textContent = '✔ ' + hechos + ' marcados como leídos en MENSADEF' + (mal ? ' · ' + mal + ' no se pudieron' : '') + '.'; });
     });
   }
+  // 30/11/2026 (usuario): en el desplegable «Estado», «Entregado» se ve como «Entradas» y «Registrado» como «Salidas» (solo el
+  // nombre: el valor y el filtro no cambian)
+  function nombresEstado() {
+    var sel = $('fEstado'); if (!sel) return;
+    Array.prototype.forEach.call(sel.options, function (o) { var t = o.textContent;
+      if (/^\s*entregad[oa]s?\b/i.test(t)) o.textContent = t.replace(/^\s*entregad[oa]s?/i, 'Entradas'); else if (/^\s*registrad[oa]s?\b/i.test(t)) o.textContent = t.replace(/^\s*registrad[oa]s?/i, 'Salidas'); });
+  }
   function pintarFiltrando() {
     var c = $('dnFiltrando'); if (!c) return;
+    nombresEstado();
     var f = [], txt = function (id) { var e = $(id); return e && e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].textContent : e ? e.value : ''; };
     if ($('buscar').value.trim()) f.push(['buscar', 'Buscar «' + $('buscar').value.trim() + '»']);
     if (kpiSel && KPIS[kpiSel]) f.push(['kpi', KPIS[kpiSel].t]);
