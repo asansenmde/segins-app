@@ -385,5 +385,5 @@ autoría.
     30/11/2026: SENDERO 2026-11-30 · 1 (pruebas): su CABECERA de siempre entera en el diseño nuevo; el menú solo con las secciones,
       «⇆ Menú lateral / Menú arriba» para comparar las dos versiones (se recuerda) y «↺ Clásico». Fuera en el diseño nuevo: filtro
       «Enviable a rúbrica» y botones «Informe» y «Exportar CSV» (están en «Informes»; siguen funcionando desde allí). El inventario
-      los admite como quitados a petición. PENDIENTE DE ACLARAR con el usuario: «los estados del desplegable: Entregado → ENTRADAS,
-      Registrado → SALIDA» (qué desplegable y si es cambiar el nombre o filtrar por bandeja).
+      los admite como quitados a petición. Aclarado: en el desplegable «Estado», solo el nombre: «Entregado» → «Entradas» y
+      «Registrado» → «Salidas» (SENDERO 2026-11-30 · 2, diseño nuevo).

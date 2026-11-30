@@ -38,6 +38,9 @@ const bandeja = (cel, es, pag, tam) => {
     if (cel === G1 && es === '1' && /0{11}2$/.test(e.IdMensaje)) e.Sref = 'Contestación a su escrito RE-001-E-26-05320937';   // (una ENTRADA que la cita: con la lógica de 25/11 no cuenta)
     if (cel === G2 && es === '2' && /0{11}1$/.test(e.IdMensaje)) e.Sref = 'Contestación a su escrito RE-001-E-26-05320937';   // nuestra contestación (salida)
     if (cel === G2 && es === '2' && /0{11}2$/.test(e.IdMensaje)) e.Sref = 'Su escrito RE-1';   // salida que contesta a RE-1
+    // 30/11/2026: estados «Entregado» y «Registrado» (en el diseño nuevo, el desplegable los llama «Entradas» y «Salidas»)
+    if (cel === G1 && es === '1' && /0{10}(20|21)$/.test(e.IdMensaje)) e.EstadoMensaje = 'Entregado';
+    if (cel === G1 && es === '1' && /0{10}22$/.test(e.IdMensaje)) e.EstadoMensaje = 'Registrado';
     if (cel === G2 && es === '2' && /0{11}0$/.test(e.IdMensaje)) { e.Sref = 'Su escrito RE-001-E-26-05320937'; e.NumeroRegistroSalida = 'RE-001-S-26-09990000'; e.Asunto = 'Salida que contesta'; }   // salida: su «Su referencia» es una ENTRADA nuestra
     if (cel === G1 && es === '1' && /0{10}12$/.test(e.IdMensaje)) e.Sref = 'S/REF RE-001-E-26 ESTADILLO MENSUAL';
     if (cel === G1 && es === '1' && /0{11}6$/.test(e.IdMensaje)) e.Sref = '550/PC/OS-RE-001-S-26-04675075 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES'); });
@@ -176,6 +179,11 @@ if (process.env.DISENO === 'nuevo') {
   const autoria = await p.$eval('body > header', h => h.offsetParent !== undefined && getComputedStyle(h.querySelector('.tit').parentNode).display !== 'none' ? h.textContent : ''), usuario = await p.textContent('body > header'), sinSaludo = await p.$eval('#hero', e => !e.offsetParent);
   const aLaVista = await p.evaluate(() => ['lista', 'filtros', 'desde'].every(id => !!document.getElementById(id).offsetParent));
   const sinFiltros = await p.textContent('#dnFiltrando');
+  const opcEstado = await p.$$eval('#fEstado option', l => l.map(o => o.textContent));
+  await p.selectOption('#fEstado', { label: opcEstado.find(t => /^Entradas/.test(t)) || '' }).catch(() => 0); await p.waitForTimeout(300);
+  const filasEntradas = await p.$$eval('#lista tbody tr[data-i]', l => l.length), chipEstado = await p.textContent('#dnFiltrando'); await p.selectOption('#fEstado', ''); await p.waitForTimeout(300);
+  console.log('estado: desplegable', JSON.stringify(opcEstado.filter(t => /Entrad|Salid|Entreg|Registr/.test(t))), '| «Entradas» filtra', filasEntradas, '| línea:', /Estado: Entradas/.test(chipEstado));
+  if (!opcEstado.some(t => /^Entradas/.test(t)) || !opcEstado.some(t => /^Salidas/.test(t)) || opcEstado.some(t => /Entregad|Registrad/.test(t)) || filasEntradas !== 2 || !/Estado: Entradas/.test(chipEstado)) console.log('Error: nombres del estado');
   // Pulsar un mensaje: la ficha se abre al lado, sin cambiar de sección
   await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);
   const sigue = await p.$eval('#dnNav a.on', a => a.dataset.dn), fichaAlLado = await p.evaluate(() => !!document.getElementById('detalle').offsetParent && !!document.getElementById('lista').offsetParent);
