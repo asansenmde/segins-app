@@ -6414,7 +6414,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-30 · 3';
+  var VERSION = '2026-11-30 · 4';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6434,7 +6434,7 @@ var Cipher = {
   // «sin novedad» de cada unidad cubierta por un contrato.
   var ES = { BO: 'BORRADOR', DV: 'DEVUELTO A LA UNIDAD', AB: 'ABIERTO', RP: 'REPARADO', EL: 'ELEVADO A IGE', CE: 'CERRADO', SN: 'SIN NOVEDAD' };
   var ORDEN_ES = [[ES.CE, 10], [ES.SN, 11], [ES.EL, 5], [ES.RP, 3], [ES.AB, 1]];
-  var TIPOS = ['AVERÍA', 'MANTENIMIENTO CORRECTIVO', 'MANTENIMIENTO PREVENTIVO', 'REVISIÓN SEMESTRAL', 'PROYECTO NUEVO / AMPLIACIÓN', 'OTROS'];
+  var TIPOS = ['AVERÍA', 'MANTENIMIENTO CORRECTIVO', 'NECESIDAD / PETICIÓN A LA EMPRESA', 'MANTENIMIENTO PREVENTIVO', 'REVISIÓN SEMESTRAL', 'PROYECTO NUEVO / AMPLIACIÓN', 'OTROS'];
   var TIPOS_PLAZO = ['AVERÍA', 'MANTENIMIENTO CORRECTIVO'];       // los que se miden con los plazos de respuesta y solución
   var TIPOS_REVISION = ['MANTENIMIENTO PREVENTIVO', 'REVISIÓN SEMESTRAL'];
   var SISTEMAS = ['CCTV / VIDEOVIGILANCIA', 'DETECCIÓN DE INTRUSIÓN', 'CONTROL DE ACCESOS', 'DETECCIÓN DE INCENDIOS', 'PROTECCIÓN PERIMETRAL', 'CENTRAL RECEPTORA / CECOM', 'COMUNICACIONES / RED', 'ALIMENTACIÓN / SAI', 'OTROS'];
@@ -6524,13 +6524,13 @@ var Cipher = {
     ['ELEMENTOS', 'Text', 'Equipo y ubicación'], ['DESCRIPCION', 'Note', 'Descripción de la avería o del trabajo'],
     // Empresa, contrato y tiempos
     ['EMPRESA', 'Text', 'Empresa'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['CONTRATO', 'Text', 'Contrato'], ['PARTEEMPRESA', 'Text', 'Nº de parte de la empresa'],
-    ['FECHAAVERIA', 'DateTime', 'Inicio de la avería'], ['FECHAAVISO', 'DateTime', 'Aviso a la empresa'], ['MEDIOAVISO', 'Text', 'Medio del aviso'], ['FECHALLEGADA', 'DateTime', 'Respuesta de la empresa (llegada del técnico)'],
+    ['FECHAAVERIA', 'DateTime', 'Inicio de la avería'], ['FECHAAVISO', 'DateTime', 'Aviso a la empresa'], ['MEDIOAVISO', 'Text', 'Medio del aviso'], ['FECHAENTERADO', 'DateTime', 'Enterado de la empresa'], ['ENTERADOPOR', 'Text', 'Enterado: quién en la empresa'], ['FECHALLEGADA', 'DateTime', 'Respuesta de la empresa (llegada del técnico)'],
     ['FECHASOLUCION', 'DateTime', 'Reparación'], ['TECNICO', 'Text', 'Técnico de la empresa'], ['ACCION', 'Text', 'Acción realizada'], ['MATERIAL', 'Note', 'Material empleado'],
     ['FECHAREVISION', 'DateTime', 'Fecha de la revisión'], ['CONFORMIDAD', 'Text', 'Conformidad de la unidad'], ['OBSUNIDAD', 'Note', 'Observaciones de la unidad'],
     // Valoración y seguimiento
     ['VALORACIONSUIGE', 'Text', 'Valoración SUIGE'], ['OBSSUIGE', 'Note', 'Observaciones SUIGE'],
     ['NIVELRECL', 'Number', 'Nivel de reclamación'], ['FECHARECL', 'DateTime', 'Última reclamación'], ['RECLAMACIONES', 'Note', 'Reclamaciones a la empresa'],
-    ['RESPUESTAEMPRESA', 'Note', 'Respuestas de la empresa'], ['FECHARESPEMPRESA', 'DateTime', 'Última respuesta de la empresa'],
+    ['RESPUESTAEMPRESA', 'Note', 'Respuestas de la empresa'], ['COMUNICACIONES', 'Note', 'Comunicaciones con la empresa'], ['FECHARESPEMPRESA', 'DateTime', 'Última respuesta de la empresa'],
     ['FECHAELEVADO', 'DateTime', 'Elevado a IGE el'], ['MOTIVOELEVADO', 'Note', 'Motivo de la elevación'], ['INFORMEIGE', 'Text', 'Actuación IGE'], ['OBSIGE', 'Note', 'Observaciones IGE'],
     ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
     ['PENALIZACION', 'Text', 'Propuesta de penalización'], ['IMPORTEPENAL', 'Number', 'Importe propuesto (€)'], ['FECHACIERRE', 'DateTime', 'Cerrado el'],
@@ -6542,7 +6542,7 @@ var Cipher = {
     ['INICIO', 'DateTime', 'Inicio'], ['FIN', 'DateTime', 'Fin'], ['HRESPUESTA', 'Number', 'Plazo de respuesta (horas)'], ['HSOLUCION', 'Number', 'Plazo de solución (horas)'],
     ['HRESPCRITICA', 'Number', 'Respuesta en avería crítica (horas)'], ['HSOLCRITICA', 'Number', 'Solución en avería crítica (horas)'], ['MESESREVISION', 'Number', 'Revisión preventiva cada (meses)'],
     ['CORREOEMPRESA', 'Text', 'Correo de la empresa (avisos y reclamaciones)'], ['CONTACTOEMPRESA', 'Text', 'Persona de contacto'], ['TELEFONOEMPRESA', 'Text', 'Teléfono 24 h'],
-    ['PENALIZACIONES', 'Note', 'Cláusulas de penalización'], ['IMPORTEHORA', 'Number', 'Penalización por hora de retraso (€)'], ['RESPONSABLE', 'Text', 'Responsable del contrato'], ['ACTIVO', 'Text', 'Activo (SI/NO)']];
+    ['PENALIZACIONES', 'Note', 'Cláusulas de penalización'], ['IMPORTEHORA', 'Number', 'Penalización por hora de retraso (€)'], ['RESPONSABLE', 'Text', 'Responsable del contrato'], ['HENTERADO', 'Number', 'Plazo de enterado de la empresa (horas)'], ['CORREOSCOPIA', 'Text', 'Copia de las comunicaciones (responsables del contrato)'], ['ACTIVO', 'Text', 'Activo (SI/NO)']];
   var xmlColumna = function (c) {
     return '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : c[1] === 'User' ? ' UserSelectionMode="PeopleOnly"' : '') + ' />';
   };
@@ -6633,7 +6633,7 @@ var Cipher = {
       elementos: it.ELEMENTOS || '', descripcion: it.DESCRIPCION || '',
       empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), contratoTxt: it.CONTRATO || '', parteEmp: it.PARTEEMPRESA || '',
       fAveria: it.FECHAAVERIA || '', fAviso: it.FECHAAVISO || '', medioAviso: it.MEDIOAVISO || '', fLlegada: it.FECHALLEGADA || '', fSolucion: it.FECHASOLUCION || '',
-      tecnico: it.TECNICO || '', accionHecha: it.ACCION || '', material: it.MATERIAL || '', fRevision: it.FECHAREVISION || '', conformidad: it.CONFORMIDAD || '', obsUnidad: it.OBSUNIDAD || '',
+      tecnico: it.TECNICO || '', fEnterado: it.FECHAENTERADO || '', enteradoPor: it.ENTERADOPOR || '', comunicaciones: it.COMUNICACIONES || '', accionHecha: it.ACCION || '', material: it.MATERIAL || '', fRevision: it.FECHAREVISION || '', conformidad: it.CONFORMIDAD || '', obsUnidad: it.OBSUNIDAD || '',
       valSuige: it.VALORACIONSUIGE || '', obsSuige: it.OBSSUIGE || '',
       nivel: Number(it.NIVELRECL) || 0, fRecl: it.FECHARECL || '', reclamaciones: it.RECLAMACIONES || '', respEmpresa: it.RESPUESTAEMPRESA || '', fRespEmp: it.FECHARESPEMPRESA || '',
       fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', infIge: it.INFORMEIGE || '', obsIge: it.OBSIGE || '', infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '',
@@ -6656,7 +6656,7 @@ var Cipher = {
     return { id: x.Id, nombre: x.Title || '', tipo: String(x.TIPOCONTRATO || 'CONTRATO BASADO').toUpperCase(), marcoId: numero(x.MARCOID), empresa: x.EMPRESA || '', exp: x.EXPEDIENTE || '',
       suige: normSuige(x.SUIGES) || '', unidades: partirLista(x.UNIDADES), sistemas: x.SISTEMAS || '', inicio: x.INICIO || '', fin: x.FIN || '',
       hResp: numero(x.HRESPUESTA), hSol: numero(x.HSOLUCION), hRespC: numero(x.HRESPCRITICA), hSolC: numero(x.HSOLCRITICA), meses: numero(x.MESESREVISION),
-      correo: x.CORREOEMPRESA || '', contacto: x.CONTACTOEMPRESA || '', tel: x.TELEFONOEMPRESA || '', penal: x.PENALIZACIONES || '', eurHora: numero(x.IMPORTEHORA),
+      correo: x.CORREOEMPRESA || '', hEnt: numero(x.HENTERADO), copia: x.CORREOSCOPIA || '', contacto: x.CONTACTOEMPRESA || '', tel: x.TELEFONOEMPRESA || '', penal: x.PENALIZACIONES || '', eurHora: numero(x.IMPORTEHORA),
       responsable: x.RESPONSABLE || '', activo: String(x.ACTIVO || 'SI').trim().toUpperCase() !== 'NO' };
   }
   function cargarContratos() {
@@ -6677,7 +6677,7 @@ var Cipher = {
     var m = c && c.marcoId ? contratoDe(c.marcoId) : null;
     var g = function (k, def) { return c && c[k] != null && c[k] !== '' ? c[k] : m && m[k] != null && m[k] !== '' ? m[k] : def; };
     return { resp: g('hResp', null), sol: g('hSol', null), respC: g('hRespC', null), solC: g('hSolC', null), meses: g('meses', 6), eurHora: g('eurHora', null),
-      correo: g('correo', ''), contacto: g('contacto', ''), tel: g('tel', ''), penal: g('penal', ''), marco: m };
+      correo: g('correo', ''), ent: g('hEnt', null), copia: g('copia', ''), contacto: g('contacto', ''), tel: g('tel', ''), penal: g('penal', ''), marco: m };
   }
   var vigente = function (c, fecha) { var d = fecha ? new Date(fecha) : new Date(); return c.activo && (!c.inicio || new Date(c.inicio) <= d) && (!c.fin || new Date(c.fin) >= new Date(d.getTime() - 864e5)); };
   // Contratos basados que cubren una unidad (de su SUIGE: todas sus unidades o las que figuran en el contrato)
@@ -6764,18 +6764,19 @@ var Cipher = {
     var hR = crit && p.respC != null ? p.respC : p.resp, hS = crit && p.solC != null ? p.solC : p.sol, ini = t.fAviso || t.fAveria;
     var r = { contrato: c, p: p, hR: hR, hS: hS, tR: horasPlazo(ini, t.fLlegada), tS: horasPlazo(ini, t.fSolucion), resp: !!t.fLlegada, sol: !!t.fSolucion,
       caido: t.servicio === 'SIN SERVICIO' ? horasEntre(t.fAveria || ini, t.fSolucion) : 0, aplica: conPlazos(t) && fase(t) > 0 && fase(t) !== 11 };
+    r.hE = p.ent; r.tE = t.fAviso ? horasPlazo(t.fAviso, t.fEnterado) : null; r.fueraE = r.hE != null && r.tE != null && r.tE > r.hE;
     if (!r.aplica || !ini) { r.estado = 'gris'; r.excR = r.excS = 0; return r; }
     if (r.tR != null && hR != null && !t.fLlegada && t.fSolucion) r.tR = r.tS;   // reparada sin anotar la llegada: cuenta como respuesta
     r.excR = hR != null && r.tR != null ? Math.max(0, r.tR - hR) : 0;
     r.excS = hS != null && r.tS != null ? Math.max(0, r.tS - hS) : 0;
     r.fueraR = hR != null && r.tR != null && r.tR > hR; r.fueraS = hS != null && r.tS != null && r.tS > hS;
     var u = (Number(cfg.ambar) || 75) / 100, enCurso = !t.fSolucion, cerca = (hS != null && enCurso && r.tS >= hS * u) || (hR != null && !t.fLlegada && enCurso && r.tR >= hR * u);
-    r.estado = hR == null && hS == null ? 'gris' : r.fueraR || r.fueraS ? 'rojo' : cerca ? 'ambar' : 'verde';
+    r.estado = hR == null && hS == null ? 'gris' : r.fueraR || r.fueraS || r.fueraE ? 'rojo' : cerca ? 'ambar' : 'verde';
     r.horasRetraso = cfg.penal === 'mayor' ? Math.max(r.excR, r.excS) : r.excR + r.excS;
     r.penal = p.eurHora ? Math.round(r.horasRetraso * p.eurHora) : null;
     return r;
   }
-  var fmtH = function (h) { if (h == null) return '—'; if (h < 48) return String(Math.round(h * 10) / 10).replace('.', ',') + ' h'; return Math.floor(h / 24) + ' d ' + Math.round(h % 24) + ' h'; };
+  var fmtH = function (h) { if (h == null) return '—'; if (h <= 72) return String(Math.round(h * 10) / 10).replace('.', ',') + ' h'; var r = Math.round(h % 24); return Math.floor(h / 24) + ' d' + (r ? ' ' + r + ' h' : ''); };
   var SEMAFORO = { verde: ['🟢', 'En plazo', 'f5'], ambar: ['🟠', 'A punto de vencer', 'f1'], rojo: ['🔴', 'Fuera de plazo', 'f6'], gris: ['⚪', 'Sin plazo', 'f0'] };
   var badgeSla = function (t) { var s = sla(t); if (!s.aplica) return ''; var x = SEMAFORO[s.estado]; return '<span class="badge ' + x[2] + '" title="Respuesta ' + fmtH(s.tR) + ' de ' + fmtH(s.hR) + ' · solución ' + fmtH(s.tS) + ' de ' + fmtH(s.hS) + '">' + x[0] + ' ' + x[1] + '</span>'; };
   // Averías que se repiten: 3 o más en el mismo sistema de la misma unidad en 90 días
@@ -6907,7 +6908,7 @@ var Cipher = {
     var crear = listaInfo ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 100, Title: pref.lista, Description: 'Partes de MESEINS (Unidad → empresa → SUIGE → IGE si se eleva)' }, 'No tienes permiso para crear listas en el sitio');
     crear.then(function () { return leerColumnasPartes(); }).then(function () { return crearColumnasEn(urlLista(), faltanCols); })
       .then(function () { return ponerEnVista(urlLista(), COLUMNAS.filter(function (c) { return c[1] !== 'Note' && c[0] !== 'ModificadoPorTEXTO'; }).map(function (c) { return c[0]; })); })
-      .then(function () { return cargar(); }).then(function () { toast('Lista de partes preparada'); })
+      .then(function () { tiposCol = null; return cargar(); }).then(function () { toast('Lista de partes preparada'); })
       .catch(function (e) { boton.disabled = false; if (m) m.innerHTML = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; });
   }
 
@@ -6945,6 +6946,8 @@ var Cipher = {
     return { borrador: items.filter(function (t) { return fase(t) === 0 && esMio(t); }),
       unidad: items.filter(function (t) { return fase(t) === 1 && (esMio(t) || (esGestor && !misSuiges.length && !esIge)); }),
       validar: items.filter(pSuigeVal), reclamar: items.filter(function (t) { return porReclamar(t) && (esMiSuige(t) || esGestor); }),
+      comunicar: items.filter(function (t) { return abierto(t) && fase(t) !== 5 && !t.fAviso && (esMio(t) || esMiSuige(t)); }),
+      enterado: items.filter(function (t) { return abierto(t) && t.fAviso && !t.fEnterado && horasEntre(t.fAviso) > (sla(t).hE != null ? sla(t).hE : 4) && (esMio(t) || esMiSuige(t)); }),
       ige: items.filter(pIge) };
   };
   var nPend = function () { var p = pendientes(), s = {}; Object.keys(p).forEach(function (k) { p[k].forEach(function (t) { s[t.id] = 1; }); }); return Object.keys(s).length; };
@@ -7045,6 +7048,8 @@ var Cipher = {
     return '<p class="muted small" style="margin-top:12px">Partes que esperan una acción tuya según tu papel: primero los críticos y después los más antiguos. En rojo, los que llevan más de 7 días en la misma fase.</p>' +
       (!algun && !p.borrador.length && !p.unidad.length ? '<div class="card vacio">No tienes partes pendientes. Si eres de una unidad, da el parte con «＋ Nuevo parte».</div>' : '') +
       bloque('Mis borradores y devueltos: completar y enviar', p.borrador, '', p.borrador.length) +
+      bloque('Sin comunicar a la empresa: comunicar la avería desde la plataforma', p.comunicar, '', p.comunicar.length) +
+      bloque('Comunicados sin el enterado de la empresa: reiterar o registrar el enterado', p.enterado, '', p.enterado.length) +
       bloque('Abiertos: anotar la llegada del técnico y la reparación', p.unidad, '', p.unidad.length) +
       bloque('SUIGE (' + misSuiges.join(', ') + '): fuera de plazo sin reclamar · reclamar a la empresa', p.reclamar, 'Ningún parte de tus contratos está fuera de plazo sin reclamar.', misSuiges.length || esGestor) +
       bloque('SUIGE: validar la reparación y cerrar', p.validar, 'Nada pendiente de validar.', misSuiges.length) +
@@ -7111,15 +7116,17 @@ var Cipher = {
       caido: Math.round(S.reduce(function (s, x) { return s + (x[1].caido || 0); }, 0)), fuera: S.filter(function (x) { return x[1].estado === 'rojo'; }).length,
       recl: c(function (t) { return t.nivel > 0; }), req: c(function (t) { return t.nivel >= 2; }), aperc: c(function (t) { return t.nivel >= 3; }), elev: c(function (t) { return !!t.fElevado; }),
       penalEst: S.reduce(function (s, x) { return s + (x[1].penal || 0); }, 0), penalProp: ts.reduce(function (s, t) { return s + (t.penal === 'SI' && t.importe ? t.importe : 0); }, 0),
+      entEval: S.filter(function (x) { return x[1].hE != null && x[1].tE != null && (x[0].fEnterado || x[1].fueraE); }).length, entOk: S.filter(function (x) { return x[1].hE != null && x[1].tE != null && (x[0].fEnterado || x[1].fueraE) && !x[1].fueraE; }).length,
+      tEmed: media(S.filter(function (x) { return x[0].fEnterado; }).map(function (x) { return x[1].tE; })), sinCom: S.filter(function (x) { return abierto(x[0]) && !x[0].fAviso; }).length,
       repet: c(reincidente), noConf: c(function (t) { return t.conformidad === 'NO CONFORME'; }) };
   }
-  var CAB_STATS = ['Grupo', 'Partes', 'Abiertos', 'Cerrados', 'Averías', 'Críticas', 'Respuesta en plazo', 'Solución en plazo', 'Respuesta media', 'Solución media', 'Horas sin servicio', 'Fuera de plazo', 'Reclamados', 'Requerimientos', 'Con apercibimiento', 'Elevados a IGE', 'Penalización estimada (€)', 'Penalización propuesta (€)', 'Averías que se repiten', 'No conformes'];
+  var CAB_STATS = ['Grupo', 'Partes', 'Abiertos', 'Cerrados', 'Averías', 'Críticas', 'Respuesta en plazo', 'Solución en plazo', 'Respuesta media', 'Solución media', 'Horas sin servicio', 'Fuera de plazo', 'Reclamados', 'Requerimientos', 'Con apercibimiento', 'Elevados a IGE', 'Penalización estimada (€)', 'Penalización propuesta (€)', 'Averías que se repiten', 'No conformes', 'Enterado en plazo', 'Enterado medio', 'Abiertos sin comunicar'];
   var eur = function (v) { return v ? Math.round(v).toLocaleString('es-ES') : '0'; };
-  var filaStats = function (nom, s) { return [nom, s.n, s.abiertos, s.cerrados, s.averias, s.crit, pctF(s.respOk, s.respEval), pctF(s.solOk, s.solEval), fmtH(s.tRmed), fmtH(s.tSmed), s.caido, s.fuera, s.recl, s.req, s.aperc, s.elev, eur(s.penalEst), eur(s.penalProp), s.repet, s.noConf]; };
+  var filaStats = function (nom, s) { return [nom, s.n, s.abiertos, s.cerrados, s.averias, s.crit, pctF(s.respOk, s.respEval), pctF(s.solOk, s.solEval), fmtH(s.tRmed), fmtH(s.tSmed), s.caido, s.fuera, s.recl, s.req, s.aperc, s.elev, eur(s.penalEst), eur(s.penalProp), s.repet, s.noConf, pctF(s.entOk, s.entEval), fmtH(s.tEmed), s.sinCom]; };
   function tablaStats(titulo, grupos, total) {
     return '<div class="card"><h3>' + esc(titulo) + '</h3><div style="overflow-x:auto"><table class="t"><tr>' + CAB_STATS.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
       (grupos.map(function (g) { return '<tr>' + filaStats(g[0], statsM(g[1])).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
-        (total.length ? '<tr style="font-weight:bold">' + filaStats('TOTAL', statsM(total)).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>' : '') || '<tr><td colspan="20" class="muted">Sin partes en el año.</td></tr>') + '</table></div></div>';
+        (total.length ? '<tr style="font-weight:bold">' + filaStats('TOTAL', statsM(total)).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>' : '') || '<tr><td colspan="23" class="muted">Sin partes en el año.</td></tr>') + '</table></div></div>';
   }
   var agrupaPor = function (ts, fn) { var g = {}; ts.forEach(function (t) { var k = fn(t) || '(sin dato)'; (g[k] = g[k] || []).push(t); }); return Object.keys(g).sort().map(function (k) { return [k, g[k]]; }); };
   function vistaEstadisticas() {
@@ -7188,10 +7195,10 @@ var Cipher = {
       var p = plazosDe(c), ts = items.filter(function (t) { return t.contratoId === c.id && conPlazos(t) && fase(t) > 0; }), s = statsM(ts);
       return '<div class="card"><div class="tit"><b>' + esc(c.nombre || c.exp) + '</b> <span class="badge ' + (esMarco(c) ? 'f4' : 'rol') + '">' + esc(esMarco(c) ? 'ACUERDO MARCO' : 'CONTRATO BASADO' + (c.suige ? ' · ' + c.suige : '')) + '</span>' + (vigente(c) ? '' : ' <span class="badge f6">NO VIGENTE</span>') + '</div>' +
         '<div class="small">' + esc([c.empresa, c.exp ? 'exp. ' + c.exp : '', c.inicio || c.fin ? fCorta(fechaSP(c.inicio)) + ' – ' + fCorta(fechaSP(c.fin)) : '', p.marco ? 'depende de ' + (p.marco.nombre || p.marco.exp) : ''].filter(Boolean).join(' · ')) + '</div>' +
-        '<div class="small">Plazos: respuesta <b>' + fmtH(p.resp) + '</b> · solución <b>' + fmtH(p.sol) + '</b> · crítica ' + fmtH(p.respC) + ' / ' + fmtH(p.solC) + ' · revisión cada ' + (p.meses || '—') + ' meses' + (p.eurHora ? ' · ' + eur(p.eurHora) + ' €/h de retraso' : '') + '</div>' +
+        '<div class="small">Plazos: enterado <b>' + fmtH(p.ent) + '</b> · respuesta <b>' + fmtH(p.resp) + '</b> · solución <b>' + fmtH(p.sol) + '</b> · crítica ' + fmtH(p.respC) + ' / ' + fmtH(p.solC) + ' · revisión cada ' + (p.meses || '—') + ' meses' + (p.eurHora ? ' · ' + eur(p.eurHora) + ' €/h de retraso' : '') + '</div>' +
         '<div class="small muted">' + esc([p.correo ? '✉ ' + p.correo : '✉ sin correo de la empresa', p.contacto, p.tel ? '☎ ' + p.tel : '', c.unidades.length ? c.unidades.length + ' unidades' : c.suige ? 'todas las unidades de ' + c.suige : ''].filter(Boolean).join(' · ')) + '</div>' +
         (ts.length ? '<div class="small">Averías: ' + s.averias + ' · respuesta en plazo ' + pctF(s.respOk, s.respEval) + ' · solución en plazo ' + pctF(s.solOk, s.solEval) + ' · reclamadas ' + s.recl + ' · penalización estimada ' + eur(s.penalEst) + ' €</div>' : '') +
-        (puedeCont(c) ? '<div class="acciones"><button data-conteditar="' + c.id + '">✎ Editar</button></div>' : '') + '</div>';
+        '<div class="acciones"><button data-infcont="' + c.id + '">📑 Informe de valoración</button>' + (puedeCont(c) ? '<button data-conteditar="' + c.id + '">✎ Editar</button>' : '') + '</div></div>';
     };
     var ord = contratos.slice().sort(function (a, b) { return (esMarco(b) - esMarco(a)) || (a.suige + a.nombre).localeCompare(b.suige + b.nombre, 'es'); });
     return cab + '<div class="sec"><span>Contratos</span><span>' + contratos.length + '</span></div>' + (ord.map(fila).join('') || '<div class="card vacio">Aún no hay contratos registrados.</div>');
@@ -7208,9 +7215,9 @@ var Cipher = {
       inp('INICIO', 'Inicio', fechaSP(v('inicio')), 'date') + inp('FIN', 'Fin', fechaSP(v('fin')), 'date') +
       inp('HRESPUESTA', 'Plazo de respuesta (h)', v('hResp'), 'number') + inp('HSOLUCION', 'Plazo de solución (h)', v('hSol'), 'number') +
       inp('HRESPCRITICA', 'Respuesta en avería crítica (h)', v('hRespC'), 'number') + inp('HSOLCRITICA', 'Solución en avería crítica (h)', v('hSolC'), 'number') +
-      inp('MESESREVISION', 'Revisión preventiva cada (meses)', c ? v('meses') : 6, 'number') + inp('IMPORTEHORA', 'Penalización por hora de retraso (€)', v('eurHora'), 'number') +
+      inp('HENTERADO', 'Plazo de enterado de la empresa (h)', v('hEnt'), 'number') + inp('MESESREVISION', 'Revisión preventiva cada (meses)', c ? v('meses') : 6, 'number') + inp('IMPORTEHORA', 'Penalización por hora de retraso (€)', v('eurHora'), 'number') +
       inp('CORREOEMPRESA', 'Correo de la empresa (avisos y reclamaciones)', v('correo'), 'text', 'servicio.tecnico@empresa.es; jefe.contrato@empresa.es') + inp('CONTACTOEMPRESA', 'Persona de contacto', v('contacto')) +
-      inp('TELEFONOEMPRESA', 'Teléfono 24 h', v('tel')) + inp('RESPONSABLE', 'Responsable del contrato (nuestro)', v('responsable')) +
+      inp('TELEFONOEMPRESA', 'Teléfono 24 h', v('tel')) + inp('CORREOSCOPIA', 'Copia de las comunicaciones (correos de los responsables del contrato)', v('copia'), 'text', 'jefe.negociado@et.mde.es; …') + inp('RESPONSABLE', 'Responsable del contrato (nuestro)', v('responsable')) +
       '<div><label class="lbl">Activo</label><select name="ACTIVO">' + opsHtml(['SI', 'NO'], c ? (c.activo ? 'SI' : 'NO') : 'SI', 'Elegir…') + '</select></div></div>' +
       '<label class="lbl">Unidades cubiertas (una por línea; vacío = todas las de la SUIGE)</label><textarea name="UNIDADES">' + esc(c ? c.unidades.join('\n') : '') + '</textarea>' +
       '<label class="lbl">Sistemas cubiertos</label><textarea name="SISTEMAS">' + esc(v('sistemas')) + '</textarea>' +
@@ -7226,7 +7233,7 @@ var Cipher = {
     var id = Number(boton.dataset.contguardar) || null;
     var c = { __metadata: { type: contInfo.ListItemEntityTypeFullName }, Title: val('Title') || val('EXPEDIENTE'), TIPOCONTRATO: val('TIPOCONTRATO'), MARCOID: num('MARCOID'), EMPRESA: val('EMPRESA'), EXPEDIENTE: val('EXPEDIENTE'),
       SUIGES: val('SUIGES'), UNIDADES: partirLista(val('UNIDADES')).join('\n'), SISTEMAS: val('SISTEMAS'), INICIO: aISO(val('INICIO')), FIN: aISO(val('FIN')),
-      HRESPUESTA: num('HRESPUESTA'), HSOLUCION: num('HSOLUCION'), HRESPCRITICA: num('HRESPCRITICA'), HSOLCRITICA: num('HSOLCRITICA'), MESESREVISION: num('MESESREVISION'),
+      HRESPUESTA: num('HRESPUESTA'), HSOLUCION: num('HSOLUCION'), HRESPCRITICA: num('HRESPCRITICA'), HSOLCRITICA: num('HSOLCRITICA'), MESESREVISION: num('MESESREVISION'), HENTERADO: num('HENTERADO'), CORREOSCOPIA: val('CORREOSCOPIA'),
       CORREOEMPRESA: val('CORREOEMPRESA'), CONTACTOEMPRESA: val('CONTACTOEMPRESA'), TELEFONOEMPRESA: val('TELEFONOEMPRESA'), PENALIZACIONES: val('PENALIZACIONES'), IMPORTEHORA: num('IMPORTEHORA'),
       RESPONSABLE: val('RESPONSABLE'), ACTIVO: val('ACTIVO') || 'SI' };
     contFaltan.forEach(function (x) { delete c[x[0]]; });
@@ -7478,7 +7485,7 @@ var Cipher = {
       if (!to.length) { to = cc; cc = []; }
       var filas = [['Nº de parte', String(t.id)], ['Unidad', (t.cadena || []).filter(Boolean).join(' - ') || t.unidad], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Criticidad', t.criticidad],
         ['Situación del sistema', t.servicio], ['Equipo y ubicación', t.elementos], ['Empresa', t.empresa], ['Contrato', nombreCont(s.contrato) || t.contratoTxt], ['Nº de parte de la empresa', t.parteEmp],
-        ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso)],
+        ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso)], ['Enterado de la empresa', fhTxt(t.fEnterado)],
         ['Respuesta', s.aplica ? fmtH(s.tR) + (s.hR != null ? ' (plazo ' + fmtH(s.hR) + ')' : '') + (t.fLlegada ? '' : ' y sin acudir') : ''],
         ['Solución', s.aplica ? fmtH(s.tS) + (s.hS != null ? ' (plazo ' + fmtH(s.hS) + ')' : '') + (t.fSolucion ? '' : ' y sin reparar') : ''],
         ['Plazo del contrato', s.aplica ? SEMAFORO[s.estado][1] : ''], ['Reclamación', t.nivel ? nivelTxt + ' (' + fhTxt(t.fRecl) + ')' : ''],
@@ -7765,6 +7772,8 @@ var Cipher = {
     var x = {};
     Object.keys(c).forEach(function (k) {
       var v = c[k], t = tipoDe(k);
+      // Columna que aún no existe en la lista (versión anterior sin actualizar): no se envía, para no perder el resto
+      if (k !== '__metadata' && !t && tiposCol && Object.keys(tiposCol).length && !/^(Title|ObservacionesDelExpediente|ModificadoPorTEXTO)$/.test(k)) return;
       if (k === '__metadata' || !t) { x[k] = v; return; }
       var obj = v && typeof v === 'object' && Array.isArray(v.results);
       if (esMulti(t)) x[k] = obj ? v : { results: v == null || v === '' ? [] : [v] };
@@ -7846,7 +7855,7 @@ var Cipher = {
       '<label class="lbl req">Descripción</label><textarea name="DESCRIPCION" placeholder="Qué falla o qué trabajo se hace">' + esc(texto(v('descripcion'))) + '</textarea>' +
       '<div class="fsec">Fechas y horas (los tiempos los calcula la aplicación)</div><div class="grid">' +
       '<div><label class="lbl req">Inicio de la avería</label><input type="datetime-local" name="FECHAAVERIA" value="' + esc(fhLocal(v('fAveria'))) + '"></div>' +
-      '<div><label class="lbl req">Aviso a la empresa</label><input type="datetime-local" name="FECHAAVISO" value="' + esc(fhLocal(v('fAviso'))) + '"></div>' +
+      '<div><label class="lbl">Aviso a la empresa (si ya la avisaste por teléfono; si no, déjalo vacío y se comunica desde aquí)</label><input type="datetime-local" name="FECHAAVISO" value="' + esc(fhLocal(v('fAviso'))) + '"></div>' +
       '<div><label class="lbl">Medio del aviso</label><select name="MEDIOAVISO">' + opsHtml(MEDIOS_AVISO, v('medioAviso')) + '</select></div>' +
       '<div><label class="lbl">Llegada del técnico (respuesta)</label><input type="datetime-local" name="FECHALLEGADA" value="' + esc(fhLocal(v('fLlegada'))) + '"></div>' +
       '<div><label class="lbl">Reparación (si ya está)</label><input type="datetime-local" name="FECHASOLUCION" value="' + esc(fhLocal(v('fSolucion'))) + '"></div>' +
@@ -7910,7 +7919,6 @@ var Cipher = {
         else {
           [['CONTRATOID', 'contrato (o «Sin contrato registrado»)'], ['EMPRESA', 'empresa'], ['TIPOPARTE', 'tipo'], ['SISTEMA', 'sistema'], ['CRITICIDAD', 'criticidad'], ['SERVICIO', 'situación del sistema'], ['DESCRIPCION', 'descripción'], ['FECHAAVERIA', 'inicio de la avería']]
             .forEach(function (x) { if (!val(x[0])) faltan.push(x[1]); });
-          if (TIPOS_PLAZO.indexOf(val('TIPOPARTE')) >= 0 && !val('FECHAAVISO')) faltan.push('cuándo se avisó a la empresa (desde ahí se cuentan los plazos)');
           if (val('FECHASOLUCION') && (!val('ACCION') || !val('CONFORMIDAD'))) faltan.push('acción realizada y conformidad (el parte ya está reparado)');
           if (TIPOS_REVISION.indexOf(val('TIPOPARTE')) >= 0 && !val('FECHAREVISION') && !val('FECHASOLUCION')) faltan.push('fecha de la revisión');
         }
@@ -7950,7 +7958,7 @@ var Cipher = {
           var nuevo = aParte(Object.assign({ Id: id, ResponsableDeLaInformacion: resp ? { Id: resp.Id, Title: resp.Title, EMail: resp.Email } : null, Author: { Id: yo.Id, Title: yo.Title, EMail: yo.Email } }, c));
           return (enviar && !sn && pref.correo ? avisoDe(reparado ? 'reparado' : 'abierto', nuevo, '').then(enviarCorreo) : Promise.resolve(null)).then(function (r) {
             return anotarAviso(id, r).then(cargar).then(function () {
-              var m = '<div class="' + (claseCorreo(r) === 'aviso' || fallos.length ? 'aviso' : 'okmsg') + '">✓ ' + (enviar ? (sn ? 'Estadillo «sin novedad» registrado.' : reparado ? 'Parte enviado: ' + esc(suige) + ' debe validarlo.' : 'Parte abierto: ' + esc(suige) + ' informada; los plazos corren desde el aviso a la empresa.') : 'Borrador guardado.') + msgCorreo(r) +
+              var m = '<div class="' + (claseCorreo(r) === 'aviso' || fallos.length ? 'aviso' : 'okmsg') + '">✓ ' + (enviar ? (sn ? 'Estadillo «sin novedad» registrado.' : reparado ? 'Parte enviado: ' + esc(suige) + ' debe validarlo.' : (val('FECHAAVISO') ? 'Parte abierto: ' + esc(suige) + ' informada; los plazos corren desde el aviso a la empresa.' : 'Parte abierto y ' + esc(suige) + ' informada. <b>Ahora comunica la avería a la empresa</b> con el botón «Comunicar la avería a la empresa» (los plazos corren desde ese momento).')) : 'Borrador guardado.') + msgCorreo(r) +
                 (fallos.length ? ' No se pudieron subir: ' + esc(fallos.join(', ')) + '.' : archivos.length ? ' Adjuntos subidos: ' + archivos.length + '.' : '') + '</div>';
               enCurso = false;
               if (items.some(function (x) { return x.id === Number(id); })) abrir(Number(id), m); else { $('#dlg').close(); aviso('✓ ' + (enviar ? 'Parte enviado' : 'Borrador guardado') + ' (nº ' + id + ')'); }
@@ -8024,15 +8032,15 @@ var Cipher = {
       txtF(['Descripción', t.descripcion]) +
       (fase(t) !== 11 ? '<div class="sec"><span>Empresa, contrato y tiempos</span></div>' +
         [['Empresa', t.empresa], ['Contrato', nombreCont(s.contrato) || t.contratoTxt || 'sin contrato registrado'], ['Nº de parte de la empresa', t.parteEmp], ['Contacto de la empresa', [p.contacto, p.tel ? '☎ ' + p.tel : '', p.correo ? '✉ ' + p.correo : ''].filter(Boolean).join(' · ')],
-          ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], ['Llegada del técnico', fhTxt(t.fLlegada) + (t.tecnico ? ' · ' + t.tecnico : '')], ['Reparación', fhTxt(t.fSolucion)],
+          ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], ['Enterado de la empresa', fhTxt(t.fEnterado) + (t.enteradoPor ? ' · ' + t.enteradoPor : '')], ['Llegada del técnico', fhTxt(t.fLlegada) + (t.tecnico ? ' · ' + t.tecnico : '')], ['Reparación', fhTxt(t.fSolucion)],
           ['Fecha de la revisión', t.fRevision ? fCorta(fechaSP(t.fRevision)) : '']].map(fila).join('') +
-        barra('Tiempo de respuesta', s.tR, s.hR, !!t.fLlegada || !!t.fSolucion) + barra('Tiempo de solución', s.tS, s.hS, !!t.fSolucion) +
+        (t.fAviso ? barra('Tiempo de enterado', s.tE, s.hE, !!t.fEnterado) : '') + barra('Tiempo de respuesta', s.tR, s.hR, !!t.fLlegada || !!t.fSolucion) + barra('Tiempo de solución', s.tS, s.hS, !!t.fSolucion) +
         (s.caido ? fila(['Horas sin servicio', fmtH(s.caido)]) : '') + (s.penal ? fila(['Penalización estimada (contrato)', eur(s.penal) + ' € (' + fmtH(s.horasRetraso) + ' de retraso' + (cfg.penal === 'mayor' ? ', el mayor' : '') + ')']) : '') +
         (t.fSolucion ? '<div class="sec"><span>Reparación</span></div>' + [['Acción realizada', t.accionHecha], ['Conformidad de la unidad', t.conformidad]].map(fila).join('') + txtF(['Material empleado', t.material]) : '') : '') +
       txtF(['Observaciones de la unidad', t.obsUnidad]) +
       '<div class="sec"><span>Documentos adjuntos</span></div><div id="detAdj"><p class="muted small">Cargando…</p></div>' +
       '<div class="acciones">' + (pBorrador(t) ? '<button class="prim" data-editar="' + t.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-fichaimp="' + t.id + '">🖨 Imprimir ficha / PDF</button></div>' +
-      '</div><div><div class="sec" style="margin-top:0"><span>Seguimiento, reclamaciones y valoración</span></div>' + valoraciones(t) + '<div id="detRecl">' + panelReclamaciones(t, null) + '</div><div id="detHist"></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
+      '</div><div><div class="sec" style="margin-top:0"><span>Seguimiento, reclamaciones y valoración</span></div>' + valoraciones(t) + panelComunicacion(t) + '<div id="detRecl">' + panelReclamaciones(t, null) + '</div>' + cronologia(t) + '<div id="detHist"></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
     leerElemento(t.id, ['ObservacionesDelExpediente']).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
@@ -8078,7 +8086,72 @@ var Cipher = {
       'Avisada la empresa: ' + fhTxt(t.fAviso || t.fAveria), 'Respuesta: ' + (t.fLlegada ? fmtH(s.tR) : 'sin acudir (' + fmtH(s.tR) + ')') + (s.hR != null ? ' · plazo contractual ' + fmtH(s.hR) : ''),
       'Solución: ' + (t.fSolucion ? fmtH(s.tS) : 'sin reparar (' + fmtH(s.tS) + ')') + (s.hS != null ? ' · plazo contractual ' + fmtH(s.hS) : ''), '', rc.texto, '',
       'Se requiere respuesta en el plazo de ' + rc.plazo + ' horas.' + (rc.nivel >= 3 ? ' Se le apercibe de la aplicación de las penalizaciones previstas en el contrato.' : ''), '', rc.por].join('\n');
-    return 'mailto:' + encodeURIComponent(p.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
+    return 'mailto:' + encodeURIComponent(p.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?' + ccEmpresa(t) + 'subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
+  }
+  // ---------- Comunicación con la empresa (30/11/2026): la plataforma es el origen de todo ----------
+  // La avería se comunica a la empresa desde aquí (correo preparado en Outlook, con copia a los responsables del contrato
+  // basado); la empresa contesta con su enterado y su parte, que se registran aquí. Todo queda en COMUNICACIONES.
+  var pComunicar = function (t) { return abierto(t) && (esMio(t) || esGestor || esMiSuige(t) || (fase(t) === 5 && esIge)); };
+  function ccEmpresa(t) {
+    var p = sla(t).p, cc = partirLista(String(p.copia || '').replace(/,/g, ';')).concat(correosResp(t.suige || '')).filter(function (x, i, a) { return /@/.test(x) && a.indexOf(x) === i; });
+    return cc.length ? 'cc=' + cc.map(function (x) { return encodeURIComponent(x).replace(/%40/g, '@'); }).join(';') + '&' : '';
+  }
+  function mailtoComunicacion(t) {
+    var s = sla(t), p = s.p, c = s.contrato, reit = !!t.fAviso;
+    var asunto = (reit ? 'REITERACIÓN · ' : '') + (t.criticidad === 'CRÍTICA' ? 'URGENTE · ' : '') + 'COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + ' · MESEINS Nº ' + t.id + ' · ' + t.unidad + (c && c.exp ? ' · Exp. ' + c.exp : '');
+    var cuerpo = [(reit ? 'Se reitera la comunicación enviada el ' + fhTxt(t.fAviso) + ', de la que no consta su enterado.' : 'Se comunica la siguiente incidencia en los medios electrónicos de seguridad:'), '',
+      'Referencia: MESEINS Nº ' + t.id, 'Contrato: ' + (nombreCont(c) || t.contratoTxt || '—'), 'Unidad: ' + t.cadena.filter(Boolean).join(' - '), 'Tipo: ' + t.tipo, 'Sistema: ' + t.sistema + (t.elementos ? ' (' + t.elementos + ')' : ''),
+      'Criticidad: ' + t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : ''), 'Inicio: ' + fhTxt(t.fAveria), 'Descripción: ' + texto(t.descripcion), '',
+      (s.hR != null || s.hS != null ? 'Plazos del contrato: ' + [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + '.' : ''),
+      'Rogamos respondan a este correo con el ENTERADO y su nº de parte, e indiquen la hora prevista de llegada del técnico.', '', 'Contacto en la unidad: ' + (t.resp ? t.resp.Title : t.respParte), yo.Title].join('\n');
+    return 'mailto:' + encodeURIComponent(p.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?' + ccEmpresa(t) + 'subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
+  }
+  var lineaCom = function (dir, txt) { return fHora(new Date()) + ' · ' + dir + ' · ' + txt + ' · ' + yo.Title; };
+  // Al pulsar el botón del correo: queda registrada la hora de la comunicación (y el aviso, si aún no lo había)
+  function registrarComunicacion(t) {
+    var c = { COMUNICACIONES: (t.comunicaciones ? t.comunicaciones + '\n' : '') + lineaCom('SALIDA', (t.fAviso ? 'REITERACIÓN DE LA COMUNICACIÓN' : 'COMUNICACIÓN DE LA AVERÍA') + ' (correo a ' + (sla(t).p.correo || 'la empresa') + ' preparado en Outlook)') };
+    if (!t.fAviso) { c.FECHAAVISO = new Date().toISOString(); c.MEDIOAVISO = 'CORREO DESDE MESEINS'; }
+    guardarCambios(t, c, t.fAviso ? 'COMUNICACIÓN REITERADA A LA EMPRESA' : 'AVERÍA COMUNICADA A LA EMPRESA DESDE MESEINS').then(cargar)
+      .then(function () { abrir(t.id, '<div class="okmsg">✓ Comunicación registrada a las ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + '. Envía el correo que se ha abierto en Outlook. Cuando la empresa conteste, registra su enterado y su nº de parte.</div>'); })
+      .catch(function (e) { msgAcc('error', 'No se pudo registrar la comunicación: ' + esc(e.message || e)); });
+  }
+  function panelComunicacion(t) {
+    if (fase(t) === 0 || fase(t) === 11) return '';
+    var s = sla(t), p = s.p, puede = pComunicar(t), sinEnt = t.fAviso && !t.fEnterado;
+    var h = '<div class="panel' + (puede && (!t.fAviso || (sinEnt && horasEntre(t.fAviso) > (s.hE != null ? s.hE : 4))) ? ' turno' : '') + '"><h3>📡 Comunicación con ' + esc(t.empresa || 'la empresa') + '</h3>' +
+      '<p class="small">' + (t.fAviso ? '✔ Comunicada el ' + esc(fhTxt(t.fAviso)) + (t.medioAviso ? ' (' + esc(t.medioAviso.toLowerCase()) + ')' : '') : '<span class="txt-bad">✕ Aún no se ha comunicado a la empresa.</span>') +
+      (t.fEnterado ? ' · ✔ Enterado el ' + esc(fhTxt(t.fEnterado)) + (t.enteradoPor ? ' (' + esc(t.enteradoPor) + ')' : '') + ' · ' + fmtH(s.tE) + (s.hE != null ? ' de ' + fmtH(s.hE) : '') : t.fAviso ? ' · <span class="txt-bad">sin enterado de la empresa (' + fmtH(horasEntre(t.fAviso)) + ')</span>' : '') + '</p>';
+    if (puede) {
+      h += (p.correo ? '<div class="acciones"><a class="btn' + (t.fAviso ? '' : ' prim') + '" href="' + esc(mailtoComunicacion(t)) + '" data-comunicar="' + t.id + '">' + (t.fAviso ? (sinEnt ? '✉ Reiterar la comunicación a la empresa' : '✉ Escribir a la empresa') : '✉ Comunicar la avería a la empresa (Outlook)') + '</a></div>' +
+        '<p class="small muted">Correo a ' + esc(p.correo) + ' con copia a los responsables del contrato' + (p.contacto ? '; contacto: ' + esc(p.contacto) : '') + (p.tel ? '; ☎ 24 h: ' + esc(p.tel) : '') + '. Al pulsarlo queda registrada la hora.</p>' :
+        '<p class="small txt-bad">El contrato no tiene el correo de la empresa: complétalo en «Contratos»' + (p.tel ? ' o avisa al ☎ ' + esc(p.tel) + ' y anota la hora en «Aviso a la empresa»' : '') + '.</p>') +
+        '<details' + (t.fAviso && !t.fEnterado ? ' open' : '') + '><summary class="small" style="cursor:pointer"><b>Registrar lo que comunica la empresa</b> (enterado, su parte, respuestas)</summary><div class="grid">' +
+        '<div><label class="lbl">Qué comunica</label><select id="vComTipo">' + opsHtml(['ENTERADO', 'PARTE DE LA EMPRESA', 'PREVISIÓN DE LLEGADA', 'RESPUESTA A RECLAMACIÓN', 'OTRA COMUNICACIÓN'], t.fEnterado ? 'PARTE DE LA EMPRESA' : 'ENTERADO') + '</select></div>' +
+        '<div><label class="lbl">Fecha y hora</label><input type="datetime-local" id="vComFecha" value="' + esc(fhLocal(new Date().toISOString())) + '"></div>' +
+        '<div><label class="lbl">Nº de parte de la empresa</label><input id="vComParte" value="' + esc(t.parteEmp) + '"></div>' +
+        '<div><label class="lbl">Quién (persona de la empresa)</label><input id="vComQuien"></div></div>' +
+        '<label class="lbl">Texto (opcional)</label><textarea id="vComTxt" style="min-height:3em"></textarea><label class="lbl">Su correo o parte (opcional: .msg, .pdf…)</label><input type="file" id="comAdj" multiple>' +
+        '<div class="acciones"><button data-acc="comEmpresa">📥 Registrar la comunicación de la empresa</button></div></details>';
+    }
+    return h + '</div>';
+  }
+  // Cronología del parte: todo lo que ha pasado, en orden, con el tiempo desde el aviso a la empresa
+  var deFH = function (x) { var m = String(x || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})/); return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]) : null; };
+  function eventos(t) {
+    var ev = [[t.fAveria, 'Inicio de la avería'], [t.fAviso, 'Comunicada a la empresa' + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], [t.fEnterado, 'Enterado de la empresa' + (t.enteradoPor ? ' · ' + t.enteradoPor : '')],
+      [t.fLlegada, 'Llegada del técnico' + (t.tecnico ? ' · ' + t.tecnico : '')], [t.fSolucion, 'Reparada' + (t.accionHecha ? ' · ' + t.accionHecha.toLowerCase() : '')], [t.fElevado, 'Elevado a IGE'], [t.fCierre, 'Cerrado' + (t.valSuige ? ' · ' + t.valSuige.toLowerCase() : '')]]
+      .filter(function (e) { return e[0]; }).map(function (e) { return [new Date(e[0]), e[1]]; });
+    leerReclamaciones(t).forEach(function (r) { var d = deFH(r.fecha); if (d) ev.push([d, NIVELES[r.nivel] + ' a la empresa']); });
+    String(t.comunicaciones || '').split('\n').forEach(function (l) { var d = deFH(l), m = l.match(/ · (ENTRADA|SALIDA) · (.*) · [^·]*$/); if (d && m && !/COMUNICACIÓN DE LA AVERÍA/.test(m[2])) ev.push([d, (m[1] === 'ENTRADA' ? '📥 ' : '📤 ') + m[2]]); });
+    return ev.filter(function (e) { return !isNaN(e[0]); }).sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function cronologia(t) {
+    if (fase(t) === 0 || fase(t) === 11) return '';
+    var ev = eventos(t), base = t.fAviso ? new Date(t.fAviso) : null;
+    if (ev.length < 2) return '';
+    return '<div class="panel"><h3>🕒 Cronología</h3><table class="t small">' + ev.map(function (e) {
+      return '<tr><td style="white-space:nowrap">' + esc(fhTxt(e[0].toISOString())) + '</td><td>' + esc(e[1]) + '</td><td class="muted" style="white-space:nowrap">' + (base && e[0] >= base ? '+' + fmtH(horasPlazo(base.toISOString(), e[0].toISOString())) : '') + '</td></tr>';
+    }).join('') + '</table><p class="small muted">Tiempos desde la comunicación a la empresa, en ' + esc(txtComputo()) + '.</p></div>';
   }
   function panelReclamaciones(t, adj) {
     if (fase(t) === 0 || fase(t) === 11) return '';
@@ -8273,13 +8346,24 @@ var Cipher = {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, chk = function (id) { var el = $('#' + id); return !!(el && el.checked); };
     var c = {}, nota = null, correo = null, txt = '', ok = '', ficheros = [];
     var exige = function (x, m) { if (!x) { msgAcc('error', m); throw 0; } };
-    var PERMITIDO = { unidadActualizar: pUnidad, unidadReparado: pUnidad, reclamar: pReclamar, respEmpresa: pReclamar, elevar: pElevar, suigeCerrar: pSuigeVal, suigeDevolver: pDevolver,
+    var PERMITIDO = { comEmpresa: pComunicar, unidadActualizar: pUnidad, unidadReparado: pUnidad, reclamar: pReclamar, respEmpresa: pReclamar, elevar: pElevar, suigeCerrar: pSuigeVal, suigeDevolver: pDevolver,
       igeCerrar: pIge, igeDevolver: pIge, diacuNota: pDiacu, reabrir: pReabrir, anotar: function (x) { return puedeAnotar(x) || esMio(x); }, recordar: function (x) { return puedeAnotar(x) || esMio(x); } };
     if (!PERMITIDO[a] || !PERMITIDO[a](t)) { msgAcc('error', 'No te corresponde esta acción en la fase actual del parte.'); return; }
     var ficherosDe = function (id) { var el = $('#' + id); return el ? Array.prototype.slice.call(el.files || []) : []; };
     var ahora = new Date().toISOString(), fut = function (x) { return x && new Date(x) > new Date(Date.now() + 36e5); };
     try {
-      if (a === 'unidadActualizar') {
+      if (a === 'comEmpresa') {
+        var ct = v('vComTipo') || 'OTRA COMUNICACIÓN', cf = aISO(v('vComFecha')) || ahora;
+        exige(!fut(v('vComFecha')), 'La fecha está en el futuro.');
+        exige(!t.fAviso || new Date(cf) >= new Date(new Date(t.fAviso).getTime() - 6e4) || ct !== 'ENTERADO', 'El enterado no puede ser anterior a la comunicación (' + fhTxt(t.fAviso) + ').');
+        exige(ct !== 'PARTE DE LA EMPRESA' || v('vComParte'), 'Escribe el nº de parte de la empresa.');
+        txt = v('vComTxt'); ficheros = ficherosDe('comAdj');
+        c.COMUNICACIONES = (t.comunicaciones ? t.comunicaciones + '\n' : '') + fHora(cf) + ' · ENTRADA · ' + ct + (v('vComParte') ? ' (parte ' + v('vComParte') + ')' : '') + (v('vComQuien') ? ' · ' + v('vComQuien') : '') + (txt ? ': ' + txt.replace(/\n+/g, ' ') : '') + ' · ' + yo.Title;
+        if (v('vComParte')) c.PARTEEMPRESA = v('vComParte');
+        if (ct === 'ENTERADO' || !t.fEnterado) { if (!t.fEnterado) { c.FECHAENTERADO = cf; c.ENTERADOPOR = v('vComQuien'); } }
+        if (ct === 'RESPUESTA A RECLAMACIÓN') { c.RESPUESTAEMPRESA = (t.respEmpresa ? t.respEmpresa + '\n' : '') + fHora(cf) + ' · ' + (txt || 'respuesta').replace(/\n+/g, ' '); c.FECHARESPEMPRESA = cf; }
+        nota = 'COMUNICACIÓN DE ' + (t.empresa || 'LA EMPRESA') + ': ' + ct + (v('vComParte') ? ' · parte ' + v('vComParte') : '') + (txt ? ' · ' + txt : ''); ok = 'Comunicación de la empresa registrada (' + ct.toLowerCase() + ').';
+      } else if (a === 'unidadActualizar') {
         exige(!v('vLlegada') || !t.fAviso || new Date(v('vLlegada')) >= new Date(t.fAviso), 'La llegada del técnico no puede ser anterior al aviso a la empresa (' + fhTxt(t.fAviso) + ').');
         exige(!fut(v('vLlegada')), 'La llegada del técnico está en el futuro.');
         Object.assign(c, { PARTEEMPRESA: v('vParteEmp'), FECHALLEGADA: aISO(v('vLlegada')), TECNICO: v('vTecnico'), SERVICIO: v('vServicio') || t.servicio });
@@ -8355,7 +8439,7 @@ var Cipher = {
       ELEMENTOS: t.elementos, DESCRIPCION: t.descripcion, EMPRESA: t.empresa, CONTRATOID: t.contratoId, CONTRATO: t.contratoTxt, PARTEEMPRESA: t.parteEmp, FECHAAVERIA: t.fAveria, FECHAAVISO: t.fAviso,
       MEDIOAVISO: t.medioAviso, FECHALLEGADA: t.fLlegada, FECHASOLUCION: t.fSolucion, TECNICO: t.tecnico, ACCION: t.accionHecha, MATERIAL: t.material, FECHAREVISION: t.fRevision, CONFORMIDAD: t.conformidad,
       OBSUNIDAD: t.obsUnidad, VALORACIONSUIGE: t.valSuige, OBSSUIGE: t.obsSuige, NIVELRECL: t.nivel, FECHARECL: t.fRecl, RECLAMACIONES: t.reclamaciones, RESPUESTAEMPRESA: t.respEmpresa, FECHARESPEMPRESA: t.fRespEmp,
-      FECHAELEVADO: t.fElevado, MOTIVOELEVADO: t.motivoElev, INFORMEIGE: t.infIge, OBSIGE: t.obsIge, INFORMEDIACU: t.infDiacu, OBSDIACU: t.obsDiacu, PENALIZACION: t.penal, IMPORTEPENAL: t.importe, FECHACIERRE: t.fCierre, Attachments: t.adjuntos };
+      FECHAELEVADO: t.fElevado, MOTIVOELEVADO: t.motivoElev, INFORMEIGE: t.infIge, OBSIGE: t.obsIge, FECHAENTERADO: t.fEnterado, ENTERADOPOR: t.enteradoPor, COMUNICACIONES: t.comunicaciones, INFORMEDIACU: t.infDiacu, OBSDIACU: t.obsDiacu, PENALIZACION: t.penal, IMPORTEPENAL: t.importe, FECHACIERRE: t.fCierre, Attachments: t.adjuntos };
   }
   function descargar(nombre, contenido, tipo) {
     var url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
@@ -8392,11 +8476,12 @@ var Cipher = {
     return [['PARTE', [['Nº de parte', String(t.id)], ['Unidad (cadena de mando)', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Criticidad', t.criticidad],
         ['Situación del sistema', t.servicio], ['Equipo y ubicación', t.elementos], ['Descripción', texto(t.descripcion)], ['Responsable de la información', t.resp ? t.resp.Title : t.respParte], ['Situación', faseTxt(t)]]],
       ['EMPRESA, CONTRATO Y TIEMPOS', [['Empresa', t.empresa], ['Contrato', nombreCont(s.contrato) || t.contratoTxt], ['Nº de parte de la empresa', t.parteEmp], ['Inicio de la avería', fhTxt(t.fAveria)],
-        ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], ['Llegada del técnico', fhTxt(t.fLlegada) + (t.tecnico ? ' · ' + t.tecnico : '')], ['Reparación', fhTxt(t.fSolucion)],
-        ['Tiempo de respuesta', s.aplica ? fmtH(s.tR) + (s.hR != null ? ' (plazo ' + fmtH(s.hR) + (s.fueraR ? ', excedido en ' + fmtH(s.excR) : '') + ')' : '') : ''],
+        ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], ['Enterado de la empresa', fhTxt(t.fEnterado) + (t.enteradoPor ? ' · ' + t.enteradoPor : '')], ['Llegada del técnico', fhTxt(t.fLlegada) + (t.tecnico ? ' · ' + t.tecnico : '')], ['Reparación', fhTxt(t.fSolucion)],
+        ['Tiempo de enterado', t.fAviso && s.tE != null ? fmtH(s.tE) + (s.hE != null ? ' (plazo ' + fmtH(s.hE) + ')' : '') : ''], ['Tiempo de respuesta', s.aplica ? fmtH(s.tR) + (s.hR != null ? ' (plazo ' + fmtH(s.hR) + (s.fueraR ? ', excedido en ' + fmtH(s.excR) : '') + ')' : '') : ''],
         ['Tiempo de solución', s.aplica ? fmtH(s.tS) + (s.hS != null ? ' (plazo ' + fmtH(s.hS) + (s.fueraS ? ', excedido en ' + fmtH(s.excS) : '') + ')' : '') : ''],
         ['Plazo del contrato', s.aplica ? SEMAFORO[s.estado][1] : ''], ['Horas sin servicio', s.caido ? fmtH(s.caido) : ''], ['Penalización estimada', s.penal ? eur(s.penal) + ' €' : ''],
         ['Acción realizada', t.accionHecha], ['Material empleado', texto(t.material)], ['Fecha de la revisión', t.fRevision ? fCorta(fechaSP(t.fRevision)) : ''], ['Conformidad de la unidad', t.conformidad], ['Observaciones de la unidad', texto(t.obsUnidad)]]],
+      ['COMUNICACIONES Y CRONOLOGÍA', [['Comunicaciones con la empresa', texto(t.comunicaciones)], ['Cronología', eventos(t).map(function (e) { return fhTxt(e[0].toISOString()) + ' · ' + e[1]; }).join('\n')]]],
       ['RECLAMACIONES Y VALORACIÓN', [['Reclamaciones a la empresa', texto(t.reclamaciones)], ['Respuestas de la empresa', texto(t.respEmpresa)], ['Valoración SUIGE', [t.valSuige, texto(t.obsSuige)].filter(Boolean).join(' · ')],
         ['Elevado a IGE', t.fElevado ? fhTxt(t.fElevado) + ' · ' + texto(t.motivoElev) : ''], ['Actuación IGE', [t.infIge, texto(t.obsIge)].filter(Boolean).join(' · ')], ['Informe DIACU', [t.infDiacu, texto(t.obsDiacu)].filter(Boolean).join(' · ')],
         ['Propuesta de penalización', t.penal === 'SI' ? 'SÍ' + (t.importe ? ' · ' + eur(t.importe) + ' €' : '') : ''], ['Cerrado el', t.fCierre ? fhTxt(t.fCierre) : '']]]];
@@ -8411,7 +8496,7 @@ var Cipher = {
   }
   // ---------- Informe detallado (como el de Incidentes): agrupar, apartados, gráficos, imprimir / PDF y CSV ----------
   var INF_DIM = [['empresa', 'Empresa'], ['contrato', 'Contrato'], ['suige', 'SUIGE'], ['unidad', 'Unidad'], ['sistema', 'Sistema'], ['tipo', 'Tipo'], ['criticidad', 'Criticidad'], ['anio', 'Año'], ['mes', 'Mes'], ['fase', 'Situación'], ['', 'Sin agrupar (solo totales)']];
-  var INF_SEC = [['resumen', 'Resumen general (indicadores)', true], ['comparativa', 'Comparativa por grupo', true], ['evolucion', 'Evolución mensual', true],
+  var INF_SEC = [['resumen', 'Resumen general (indicadores)', true], ['valoracion', 'Valoración del contrato, conclusiones y recomendaciones', true], ['comparativa', 'Comparativa por grupo', true], ['evolucion', 'Evolución mensual', true],
     ['graficos', 'Gráficos: plazos, sistemas y tipos', true], ['incumplimientos', 'Incumplimientos: partes fuera de plazo', true], ['reclamaciones', 'Reclamaciones, elevaciones y penalizaciones', true],
     ['relacion', 'Relación de partes', true], ['detalle', 'Detalle de cada parte', false], ['historial', 'Historial del parte en el detalle', false]];
   var dimMin = function (d) { return /^[A-ZÁÉÍÓÚ]+$/.test(d) ? d : d.charAt(0).toLowerCase() + d.slice(1); };
@@ -8420,13 +8505,15 @@ var Cipher = {
     if (c.anio === undefined) c.anio = String(new Date().getFullYear());
     if (c.suige === undefined) c.suige = '';
     if (c.empresa === undefined) c.empresa = '';
+    if (c.contrato === undefined) c.contrato = '';
+    if (c.sec && c.sec.valoracion === undefined) c.sec.valoracion = true;
     if (c.agr === undefined) c.agr = 'empresa';
     if (!c.sec) { c.sec = {}; INF_SEC.forEach(function (s) { c.sec[s[0]] = s[2]; }); }
     pref.inf = c; return c;
   };
   function tsInforme(c) {
     c = c || infCfg();
-    return items.filter(function (t) { return fase(t) > 0 && fase(t) !== 11 && (!c.anio || String(t.anio) === c.anio) && (!c.suige || t.suige === c.suige) && (!c.empresa || t.empresa === c.empresa); })
+    return items.filter(function (t) { return fase(t) > 0 && fase(t) !== 11 && (!c.anio || String(t.anio) === c.anio) && (!c.suige || t.suige === c.suige) && (!c.empresa || t.empresa === c.empresa) && (!c.contrato || String(t.contratoId) === String(c.contrato) || (contratoDe(t.contratoId) && String(contratoDe(t.contratoId).marcoId) === String(c.contrato))); })
       .sort(function (a, b) { return String(a.empresa).localeCompare(String(b.empresa)) || a.id - b.id; });
   }
   function grupoInf(t, k) {
@@ -8456,7 +8543,44 @@ var Cipher = {
   var COL_SLA = [['verde', 'En plazo', '#2e7d32'], ['ambar', 'A punto de vencer', '#d99a00'], ['rojo', 'Fuera de plazo', '#b71c1c'], ['gris', 'Sin plazo', '#8a94a3']];
   var apilada = function (ts) { var av = ts.filter(conPlazos), tot = av.length; if (!tot) return ''; return '<span class="apil">' + COL_SLA.map(function (c) { var n = av.filter(function (t) { return sla(t).estado === c[0]; }).length; return n ? '<span title="' + c[1] + ': ' + n + '" style="width:' + (n * 100 / tot) + '%;background:' + c[2] + '"></span>' : ''; }).join('') + '</span>'; };
   var leyendaSla = '<p class="nota ley">' + COL_SLA.map(function (c) { return '<span style="background:' + c[2] + '"></span>' + c[1]; }).join('') + '</p>';
-  function descInf(c) { return [c.empresa ? c.empresa : 'todas las empresas', c.suige ? 'SUIGE ' + c.suige : 'todas las SUIGE', c.anio ? c.anio : 'todos los años'].join(' · '); }
+  // Valoración por empresa: índice de cumplimiento (media de los % en plazo de enterado, respuesta y solución) y nota
+  var NOTAS = [[90, 'SATISFACTORIO', '#2e7d32'], [75, 'ACEPTABLE', '#1d4f91'], [50, 'MEJORABLE', '#d99a00'], [0, 'DEFICIENTE', '#b71c1c']];
+  function notaDe(st) {
+    var ps = [pctN(st.entOk, st.entEval), pctN(st.respOk, st.respEval), pctN(st.solOk, st.solEval)].filter(function (x) { return x != null; });
+    if (!ps.length) return null;
+    var idx = Math.round(ps.reduce(function (a, b) { return a + b; }, 0) / ps.length * 10) / 10;
+    var n = NOTAS.find(function (x) { return idx >= x[0]; });
+    return { idx: idx, nota: n[1], color: n[2] };
+  }
+  function valoracionHtml(ts) {
+    var grupos = agrupaPor(ts.filter(conPlazos), function (t) { return t.empresa; });
+    if (!grupos.length) return '<p class="nota">No hay averías con plazos en el periodo.</p>';
+    return grupos.map(function (g) {
+      var st = statsM(g[1]), n = notaDe(st), av = g[1], conc = [], rec = [];
+      var porSis = cuenta(av, function (t) { return t.sistema; }).sort(function (a, b) { return b[1] - a[1]; });
+      var rep = av.filter(reincidente).map(function (t) { return t.unidad + ' (' + t.sistema.toLowerCase() + ')'; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+      var rev = revisionesVencidas().filter(function (r) { return r.contrato && r.contrato.empresa === g[0]; });
+      conc.push(st.averias + ' averías' + (st.crit ? ' (' + st.crit + ' críticas)' : '') + '; enterado en plazo ' + pctF(st.entOk, st.entEval) + ' (medio ' + fmtH(st.tEmed) + '), respuesta en plazo ' + pctF(st.respOk, st.respEval) + ' (media ' + fmtH(st.tRmed) + '), solución en plazo ' + pctF(st.solOk, st.solEval) + ' (media ' + fmtH(st.tSmed) + ').');
+      if (st.caido) conc.push(st.caido + ' horas de sistemas sin servicio.');
+      if (porSis.length) conc.push('Sistema con más averías: ' + porSis[0][0].toLowerCase() + ' (' + porSis[0][1] + ').');
+      if (rep.length) conc.push('Averías que se repiten en: ' + rep.join(', ') + '.');
+      if (st.recl) conc.push(st.recl + ' partes reclamados (' + st.req + ' con requerimiento formal, ' + st.aperc + ' con apercibimiento) y ' + st.elev + ' elevados a IGE.');
+      if (st.noConf) conc.push(st.noConf + ' reparaciones no conformes para la unidad.');
+      if (rev.length) conc.push(rev.length + ' unidades con la revisión preventiva vencida.');
+      if (st.penalEst || st.penalProp) conc.push('Penalización estimada según contrato: ' + eur(st.penalEst) + ' €; propuesta: ' + eur(st.penalProp) + ' €.');
+      if (!n) rec.push('Sin plazos en el contrato: completar los plazos en «Contratos» para poder valorar el cumplimiento.');
+      else if (n.nota === 'DEFICIENTE') rec.push('Proponer la aplicación de las penalizaciones del contrato y valorar no prorrogarlo; elevar a IGE (acuerdo marco).');
+      else if (n.nota === 'MEJORABLE') rec.push('Requerir a la empresa un plan de mejora con plazos y hacer seguimiento mensual de su cumplimiento.');
+      else if (n.nota === 'ACEPTABLE') rec.push('Seguimiento ordinario; reclamar los incumplimientos puntuales.');
+      else rec.push('La empresa cumple: mantener el seguimiento ordinario.');
+      if (rep.length) rec.push('Pedir a la empresa un análisis de causa de las averías repetidas y la sustitución de los equipos afectados.');
+      if (rev.length) rec.push('Exigir las revisiones preventivas pendientes.');
+      if (st.sinCom) rec.push(st.sinCom + ' partes abiertos sin comunicar a la empresa: comunicarlos desde la plataforma.');
+      return '<div class="ficha"><h4>' + esc(g[0]) + (n ? ' · <span style="color:' + n.color + '">' + n.nota + '</span> <span class="nota">(índice de cumplimiento ' + String(n.idx).replace('.', ',') + ' %)</span>' : ' · <span class="nota">sin plazos</span>') + '</h4>' +
+        '<b class="nota">Conclusiones</b><ul>' + conc.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><b class="nota">Recomendaciones</b><ul>' + rec.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    }).join('') + '<p class="nota">Nota: ≥ 90 % satisfactorio · ≥ 75 % aceptable · ≥ 50 % mejorable · &lt; 50 % deficiente (media de los porcentajes en plazo de enterado, respuesta y solución).</p>';
+  }
+  function descInf(c) { return [c.contrato && contratoDe(Number(c.contrato)) ? nombreCont(contratoDe(Number(c.contrato))) : '', c.empresa ? c.empresa : 'todas las empresas', c.suige ? 'SUIGE ' + c.suige : 'todas las SUIGE', c.anio ? c.anio : 'todos los años'].filter(Boolean).join(' · '); }
   function informeHtml(ts, c, hist) {
     var S = c.sec, T = statsM(ts), dim = (INF_DIM.find(function (d) { return d[0] === c.agr; }) || ['', ''])[1];
     var h = ESTILO_INF + '<div class="inf"><p class="nota">Criterios: partes enviados (sin borradores ni estadillos «sin novedad») · ' + esc(descInf(c)) + ' · ' + ts.length + ' parte' + (ts.length === 1 ? '' : 's') + '. Tiempos en ' + txtComputo() + ' desde el aviso a la empresa, contra los plazos de cada contrato.</p>';
@@ -8467,6 +8591,7 @@ var Cipher = {
       '<div class="r">Fuera de plazo<b>' + T.fuera + '</b>averías</div><div class="r">Horas sin servicio<b>' + T.caido + '</b>sistemas caídos</div>' +
       '<div class="m">Reclamados<b>' + T.recl + '</b>' + T.req + ' requerimientos · ' + T.aperc + ' con apercibimiento</div><div class="m">Elevados a IGE<b>' + T.elev + '</b></div>' +
       '<div class="r">Penalización estimada<b>' + eur(T.penalEst) + ' €</b>según contrato · propuesta ' + eur(T.penalProp) + ' €</div><div class="a">Averías que se repiten<b>' + T.repet + '</b>' + cfg.repN + '+ en ' + cfg.repDias + ' días</div></div>';
+    if (S.valoracion) h += tit('Valoración, conclusiones y recomendaciones') + valoracionHtml(ts);
     var cab = function (pri) { return '<table><tr><th>' + esc(pri) + '</th><th>Partes</th><th>Averías</th><th>Plazo</th><th>Resp. en plazo</th><th>Sol. en plazo</th><th>Resp. media</th><th>Sol. media</th><th>Fuera</th><th>Sin servicio (h)</th><th>Reclam.</th><th>Elev.</th><th>Penal. est. (€)</th></tr>'; };
     var fila = function (nom, l, tot) {
       var st = statsM(l);
@@ -8507,7 +8632,7 @@ var Cipher = {
     var c = infCfg(), ts = tsInforme(c);
     return '<div class="card"><h3 style="margin-top:0">📑 Informe detallado</h3><p class="small muted">Elige el año, la empresa, la SUIGE, cómo agrupar y qué apartados incluir. Lo que ves abajo es lo que se imprime (o se guarda en PDF desde la ventana de impresión): sirve de soporte para reclamar, penalizar o no renovar.</p>' +
       '<div class="grid"><div><label class="lbl">Año</label>' + sel('iAnio', valoresDe('anio').map(String), c.anio, 'Todos') + '</div><div><label class="lbl">Empresa</label>' + sel('iEmpresa', valoresDe('empresa'), c.empresa, 'Todas') + '</div>' +
-      '<div><label class="lbl">SUIGE</label>' + sel('iSuige', SUIGES, c.suige, 'Todas') + '</div><div><label class="lbl">Agrupar por</label><select id="iAgr">' + INF_DIM.map(function (d) { return '<option value="' + d[0] + '"' + (c.agr === d[0] ? ' selected' : '') + '>' + esc(d[1]) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div><label class="lbl">SUIGE</label>' + sel('iSuige', SUIGES, c.suige, 'Todas') + '</div><div><label class="lbl">Contrato</label>' + sel('iContrato', contratos.map(function (k) { return [String(k.id), (esMarco(k) ? 'Acuerdo marco: ' : '') + nombreCont(k)]; }), c.contrato, 'Todos') + '</div><div><label class="lbl">Agrupar por</label><select id="iAgr">' + INF_DIM.map(function (d) { return '<option value="' + d[0] + '"' + (c.agr === d[0] ? ' selected' : '') + '>' + esc(d[1]) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="small" style="columns:2;margin:8px 0">' + INF_SEC.map(function (s) { return '<label class="check" style="display:block"><input type="checkbox" data-isec="' + s[0] + '"' + (c.sec[s[0]] ? ' checked' : '') + '> ' + esc(s[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="acciones"><button class="prim" data-iimp="1">🖨 Imprimir informe / PDF</button><button data-icsv="1">📊 Excel del informe (CSV)</button></div></div>' +
       '<div class="card" style="overflow-x:auto">' + informeHtml(ts, c, null) + '</div>';
@@ -8537,14 +8662,14 @@ var Cipher = {
   var CSV_CAB = ['Nº', 'SUIGE', 'Cadena de mando', 'Unidad', 'Año', 'Mes', 'Tipo', 'Sistema', 'Criticidad', 'Situación del sistema', 'Equipo y ubicación', 'Descripción', 'Empresa', 'Contrato', 'Nº de parte de la empresa',
     'Inicio de la avería', 'Aviso a la empresa', 'Medio del aviso', 'Llegada del técnico', 'Reparación', 'Respuesta (h)', 'Plazo de respuesta (h)', 'Solución (h)', 'Plazo de solución (h)', 'Plazo del contrato', 'Horas sin servicio',
     'Penalización estimada (€)', 'Técnico', 'Acción', 'Material', 'Fecha de la revisión', 'Conformidad', 'Valoración SUIGE', 'Nivel de reclamación', 'Reclamaciones', 'Respuestas de la empresa', 'Elevado a IGE', 'Actuación IGE',
-    'Informe DIACU', 'Penalización propuesta', 'Importe propuesto (€)', 'Cerrado el', 'Días de tramitación', 'Situación', 'Responsable', 'Alta'];
+    'Informe DIACU', 'Penalización propuesta', 'Importe propuesto (€)', 'Cerrado el', 'Días de tramitación', 'Situación', 'Responsable', 'Alta', 'Enterado de la empresa', 'Enterado (h)', 'Plazo de enterado (h)', 'Comunicaciones con la empresa'];
   var r1 = function (h) { return h == null ? '' : String(Math.round(h * 10) / 10).replace('.', ','); };
   var filaCsv = function (t) {
     var s = sla(t);
     return [t.id, t.suige, t.cadena.filter(Boolean).join(' - '), t.unidad, t.anio, t.mes, t.tipo, t.sistema, t.criticidad, t.servicio, t.elementos, texto(t.descripcion), t.empresa, nombreCont(s.contrato) || t.contratoTxt, t.parteEmp,
       fhTxt(t.fAveria), fhTxt(t.fAviso), t.medioAviso, fhTxt(t.fLlegada), fhTxt(t.fSolucion), s.aplica ? r1(s.tR) : '', r1(s.hR), s.aplica ? r1(s.tS) : '', r1(s.hS), s.aplica ? SEMAFORO[s.estado][1] : '', s.caido ? r1(s.caido) : '',
       s.penal || '', t.tecnico, t.accionHecha, texto(t.material), t.fRevision ? fCorta(fechaSP(t.fRevision)) : '', t.conformidad, t.valSuige, t.nivel ? NIVELES[Math.min(3, t.nivel)] : '', texto(t.reclamaciones), texto(t.respEmpresa),
-      t.fElevado ? fhTxt(t.fElevado) : '', t.infIge, t.infDiacu, t.penal, t.importe == null ? '' : t.importe, t.fCierre ? fhTxt(t.fCierre) : '', diasTramite(t), faseTxt(t), t.resp ? t.resp.Title : t.respParte, fHora(t.creado)];
+      t.fElevado ? fhTxt(t.fElevado) : '', t.infIge, t.infDiacu, t.penal, t.importe == null ? '' : t.importe, t.fCierre ? fhTxt(t.fCierre) : '', diasTramite(t), faseTxt(t), t.resp ? t.resp.Title : t.respParte, fHora(t.creado), fhTxt(t.fEnterado), s.tE != null ? r1(s.tE) : '', r1(s.hE), texto(t.comunicaciones)];
   };
   // ---------- Control de acceso: solicitudes y alta en el grupo ----------
   // Tiene acceso quien esté en un grupo de papel (SEGURIDAD_SUIGE…, SEGURIDAD_IGE), en el grupo de unidades de la aplicación
@@ -9272,6 +9397,10 @@ var Cipher = {
     if (el.closest('[data-contcancelar]')) { contEdit = null; render(); return; }
     if (el.closest('[data-contguardar]')) { guardarContrato(el.closest('[data-contguardar]')); return; }
     if (el.closest('[data-estcsv]')) { csvEstadillo(); return; }
+    var com = el.closest('[data-comunicar]');
+    if (com) { var tc = items.find(function (x) { return x.id === Number(com.dataset.comunicar); }); if (tc) registrarComunicacion(tc); return; }
+    var ic = el.closest('[data-infcont]');
+    if (ic) { var ci = infCfg(); ci.contrato = ic.dataset.infcont; ci.empresa = ''; ci.anio = ''; ci.agr = 'unidad'; ci.sec.valoracion = true; pref.vista = 'informe'; guardarPref(); render(); window.scrollTo(0, 0); return; }
     if (el.closest('[data-reintentaraux]')) { aux = null; estAux = null; formulario(null); return; }
     if (el.closest('[data-cfgguardar]') && esAdmin) { guardarConfig(el.closest('[data-cfgguardar]'), false); return; }
     if (el.closest('[data-cfgdefecto]') && esAdmin) { guardarConfig(el.closest('[data-cfgdefecto]'), true); return; }
@@ -9319,7 +9448,7 @@ var Cipher = {
     var el = e.target;
     var f = { fFase: 'fase', fSuige: 'suige', fAnio: 'anio', fEmpresa: 'empresa', fTipo: 'tipo', fPlazo: 'plazo' }[el.id];
     if (f) { pref.f[f] = el.value; guardarPref(); render(); return; }
-    var fiI = { iAnio: 'anio', iSuige: 'suige', iEmpresa: 'empresa', iAgr: 'agr' }[el.id];
+    var fiI = { iAnio: 'anio', iSuige: 'suige', iEmpresa: 'empresa', iContrato: 'contrato', iAgr: 'agr' }[el.id];
     if (fiI) { infCfg()[fiI] = el.value; guardarPref(); render(); return; }
     if (el.dataset && el.dataset.isec) { infCfg().sec[el.dataset.isec] = el.checked; guardarPref(); render(); return; }
     if (el.id === 'eAnio') { pref.est.anio = el.value; guardarPref(); render(); return; }

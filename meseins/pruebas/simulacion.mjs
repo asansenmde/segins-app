@@ -187,7 +187,7 @@ async function escenario(verbose) {
   await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
   const cs = contratosL();
   ok(cs.length === 2 && cs[1].MARCOID === cs[0].Id && cs[1].SUIGES === 'SUIGESUR' && cs[0].HRESPCRITICA === 4, tag + 'registra el acuerdo marco (IGE) y el contrato basado de SUIGESUR que depende de él', JSON.stringify(cs.map(x => [x.Title, x.MARCOID, x.SUIGES])));
-  ok(/respuesta 8 h · solución 48 h/.test(await texto(p).then(x => x.replace(/,0/g, ''))) || /Plazos: respuesta/.test(await texto(p)), tag + 'el basado sin plazos toma los del acuerdo marco');
+  ok(/respuesta 8 h · solución 48 h/.test(await p.innerText('#vista')), tag + 'el basado sin plazos toma los del acuerdo marco', (await p.innerText('#vista')).match(/Plazos[^\n]*/g));
   await tab(p, 'accesos'); await p.waitForTimeout(1500);
   const ta = (await p.innerText('#vista')).replace(/\s+/g, ' ');
   ok(/Crear el grupo «DIACU_MESEINS»/.test(ta) && /Listas de la aplicación/.test(ta) && /MESEINS CONTRATOS/.test(ta) && /Ocultar la biblioteca/.test(ta) && !/SINTSEG/.test(ta), tag + 'Accesos: grupo DIACU_MESEINS, ocultar biblioteca y listas (también la de contratos), sin SINTSEG', ta.slice(0, 400));
@@ -196,6 +196,20 @@ async function escenario(verbose) {
   GRUPOS.DIACU_MESEINS.push(31);
   ok(errs.length === 0, tag + 'sin errores de página (administrador)', errs.join(' | '));
   await c.close();
+
+  // 1b. Paso de la versión anterior: la lista sin las columnas nuevas. «Crearlas» solo añade las que faltan
+  LP.campos = LP.campos.filter(f => !['FECHAENTERADO', 'ENTERADOPOR', 'COMUNICACIONES'].includes(f.InternalName)); LC.campos = LC.campos.filter(f => !['HENTERADO', 'CORREOSCOPIA'].includes(f.InternalName));
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  ok(/le faltan 3 columnas/.test(await texto(p)), tag + 'versión anterior: avisa de las 3 columnas nuevas que faltan en la lista de partes');
+  const nAntes = LP.campos.length; await p.click('[data-preparar]'); await p.waitForTimeout(2500);
+  ok(LP.campos.length === nAntes + 3 && LP.campos.some(f => f.InternalName === 'COMUNICACIONES'), tag + '«Crearlas» añade solo las que faltan', LP.campos.length - nAntes);
+  await tab(p, 'contratos'); await p.waitForTimeout(800);
+  ok(/Faltan 2 columnas/.test(await texto(p)), tag + 'y en la lista de contratos, las 2 nuevas');
+  await p.click('[data-contcrear]'); await p.waitForTimeout(2000);
+  ok(LC.campos.some(f => f.InternalName === 'HENTERADO') && LC.campos.some(f => f.InternalName === 'CORREOSCOPIA') && LC.items.length === 2, tag + 'crea las columnas nuevas de contratos sin tocar los contratos');
+  await c.close();
+  // Los plazos de enterado y la copia se rellenan ahora en el acuerdo marco
+  LC.items[0].HENTERADO = 2; LC.items[0].CORREOSCOPIA = 'jefe.contrato@et.mde.es';
 
   // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
@@ -213,8 +227,6 @@ async function escenario(verbose) {
   await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'CRÍTICA'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
   await p.fill('[name=ELEMENTOS]', 'Cámaras del perímetro norte'); await p.fill('[name=DESCRIPCION]', 'No graba ninguna cámara del perímetro');
   await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 31 * 36e5)); await p.selectOption('[name=MEDIOAVISO]', 'TELÉFONO');
-  await p.click('#fEnviar'); await p.waitForTimeout(600);
-  ok(/avisó a la empresa/.test(await p.textContent('#fError')) && partes().length === 0, tag + 'sin la hora del aviso a la empresa no deja enviar (desde ahí corren los plazos)');
   await p.fill('[name=FECHAAVISO]', loc(Date.now() + 5 * 36e5)); await p.click('#fEnviar'); await p.waitForTimeout(600);
   ok(/futuro/.test(await p.textContent('#fError')), tag + 'no admite fechas en el futuro');
   await p.fill('[name=FECHAAVISO]', loc(Date.now() - 30 * 36e5)); correos.length = 0; await p.click('#fEnviar'); await p.waitForTimeout(3000);
@@ -222,6 +234,23 @@ async function escenario(verbose) {
   ok(p1() && p1().ESTADO === 'ABIERTO' && p1().CONTRATOID === cs[1].Id && p1().EMPRESA === 'SECURITAS' && p1().SUIGES === 'SUIGESUR' && p1().CRITICIDAD === 'CRÍTICA', tag + 'parte ABIERTO con su contrato, empresa y SUIGE', JSON.stringify(p1() && [p1().ESTADO, p1().CONTRATOID, p1().EMPRESA]));
   ok(correos.some(m => /PARTE ABIERTO/.test(m.asunto) && /sur1|rsur/.test(m.to.join(' '))), tag + 'aviso a la SUIGE (grupo y responsables de Incidentes)', JSON.stringify(correos.map(m => [m.asunto, m.to])));
   ok(/Fuera de plazo/.test(await texto(p)), tag + 'el parte sale ya fuera de plazo (30 h de 24 h en avería crítica)');
+  // 2b. Otra avería sin aviso previo: se comunica a la empresa desde la plataforma y se registra su enterado
+  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.waitForTimeout(300);
+  await p.selectOption('[name=SISTEMA]', 'CONTROL DE ACCESOS'); await p.selectOption('[name=SERVICIO]', 'SERVICIO DEGRADADO');
+  await p.fill('[name=DESCRIPCION]', 'El torno de la puerta principal no lee las tarjetas'); await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 1 * 36e5));
+  await p.click('#fEnviar'); await p.waitForTimeout(3000);
+  const p2 = () => partes().find(x => x.NOMBRE3N === 'BASE SUR DOS' && x.TIPOPARTE === 'AVERÍA');
+  ok(p2() && p2().ESTADO === 'ABIERTO' && !p2().FECHAAVISO && !!(await p.$('[data-comunicar]')), tag + 'sin aviso previo, el parte se abre y ofrece «Comunicar la avería a la empresa»');
+  const hc = decodeURIComponent(await p.$eval('[data-comunicar]', a => a.getAttribute('href')));
+  ok(/^mailto:tecnico@empresa\.es\?cc=jefe\.contrato@et\.mde\.es/.test(hc) && /MESEINS Nº \d+/.test(hc) && /ENTERADO y su nº de parte/.test(hc) && /enterado 2 h/.test(hc), tag + 'correo a la empresa con copia a los responsables del contrato, referencia, plazos y petición de enterado', hc.slice(0, 260));
+  await p.evaluate(() => { const a = document.querySelector('[data-comunicar]'); a.removeAttribute('href'); a.click(); }); await p.waitForTimeout(2500);
+  ok(!!p2().FECHAAVISO && p2().MEDIOAVISO === 'CORREO DESDE MESEINS' && /SALIDA · COMUNICACIÓN DE LA AVERÍA/.test(p2().COMUNICACIONES), tag + 'al pulsarlo queda registrada la hora de la comunicación', p2().COMUNICACIONES);
+  await p.selectOption('#vComTipo', 'ENTERADO'); await p.fill('#vComParte', 'SEC-900'); await p.fill('#vComQuien', 'Centro de servicio');
+  await p.click('[data-acc=comEmpresa]'); await p.waitForTimeout(2500);
+  ok(!!p2().FECHAENTERADO && p2().PARTEEMPRESA === 'SEC-900' && p2().ENTERADOPOR === 'Centro de servicio' && /ENTRADA · ENTERADO \(parte SEC-900\)/.test(p2().COMUNICACIONES), tag + 'registra el enterado de la empresa con su nº de parte', p2().COMUNICACIONES);
+  const cr = await p.textContent('#dlg');
+  ok(/Cronología/.test(cr) && /Comunicada a la empresa/.test(cr) && /Enterado de la empresa/.test(cr) && /Tiempo de enterado/.test(cr), tag + 'la ficha muestra la cronología y el tiempo de enterado');
   ok(errs.length === 0, tag + 'sin errores de página (unidad)', errs.join(' | '));
   await c.close();
 
@@ -235,7 +264,7 @@ async function escenario(verbose) {
   ok(p1().NIVELRECL === 1 && /NIVEL 1 · RECLAMACIÓN · plazo 48 h · por NEGOCIADO SUR/.test(p1().RECLAMACIONES), tag + 'reclamación registrada (nivel 1) en el expediente', p1().RECLAMACIONES);
   ok(correos.some(m => /RECLAMACIÓN A SECURITAS/.test(m.asunto) && m.to.includes('i:0#.w|et\\jefex')), tag + 'la unidad queda avisada de la reclamación', JSON.stringify(correos.map(m => m.asunto)));
   const href = await p.$eval('[data-mailto="1"]', a => a.getAttribute('href'));
-  ok(/^mailto:tecnico@empresa\.es\?subject=/.test(href) && /AM-2026|CB-SUR-2026/.test(decodeURIComponent(href)) && /plazo contractual 24 h/.test(decodeURIComponent(href)), tag + 'prepara el correo a la empresa (Outlook) con el contrato y los plazos', decodeURIComponent(href).slice(0, 300));
+  ok(/^mailto:tecnico@empresa\.es\?cc=jefe\.contrato@et\.mde\.es;rsur@et\.mde\.es&subject=/.test(href) && /AM-2026|CB-SUR-2026/.test(decodeURIComponent(href)) && /plazo contractual 24 h/.test(decodeURIComponent(href)), tag + 'prepara el correo a la empresa (Outlook) con el contrato y los plazos', decodeURIComponent(href).slice(0, 300));
   await p.selectOption('#vNivel', '2'); await p.fill('#vRecl', 'Se requiere la reparación inmediata del CCTV perimetral.'); await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
   ok(p1().NIVELRECL === 2 && !!(await p.$('[data-firmaroficio="2"]')), tag + 'requerimiento formal (nivel 2) con botón para firmar el oficio con AutoFirma');
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1800 }); await p.screenshot({ path: process.env.FOTOS + 'ficha.png' }); }
@@ -303,6 +332,7 @@ async function escenario(verbose) {
   await tab(p, 'estadisticas'); const tst = await texto(p);
   ok(/Por empresa/.test(tst) && /SECURITAS/.test(tst) && /Penalización estimada/.test(tst) && /Respuesta en plazo/.test(tst), tag + 'estadísticas de cumplimiento por empresa, contrato y SUIGE');
   await tab(p, 'informe'); const ti = await texto(p);
+  ok(/Valoración, conclusiones y recomendaciones/.test(ti) && /(SATISFACTORIO|ACEPTABLE|MEJORABLE|DEFICIENTE)/.test(ti) && /Recomendaciones/.test(ti), tag + 'informe: valoración de la empresa con nota, conclusiones y recomendaciones');
   ok(/Comparativa por empresa/.test(ti) && /Incumplimientos/.test(ti) && /Reclamaciones, elevaciones y penalizaciones/.test(ti), tag + 'informe detallado por empresa con incumplimientos y reclamaciones');
   const csvI = (await descarga(p, () => p.click('[data-icsv]'))).toString('utf8');
   ok(/INFORME DE MESEINS/.test(csvI) && /SEC-778/.test(csvI) && /RECLAMACIÓN/.test(csvI), tag + 'Excel (CSV) del informe con los partes y sus reclamaciones');

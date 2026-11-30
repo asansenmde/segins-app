@@ -117,3 +117,26 @@ Control de acceso con solicitud, DIACU propio, ocultar biblioteca y listas, resp
 Si el formulario no puede leer M1N, M2N o M3N, el aviso dice el motivo que da Colabora y ofrece «↻ Reintentar». Prueba
 la lista por su título y por su dirección (`/Lists/M1N`…), y el fallo no se queda guardado: lo reintenta al abrir otra vez el
 formulario.
+
+## 2026-11-30 · 4: la plataforma, origen de la comunicación con la empresa
+
+Antes, la unidad avisaba a la empresa por correo y ponía en copia a los responsables del contrato basado. Ahora todo nace aquí:
+
+- **Comunicar la avería a la empresa.** Al enviar el parte sin aviso previo, la ficha ofrece «✉ Comunicar la avería a la
+  empresa». Prepara en Outlook el correo a la dirección del contrato, con copia a los responsables del contrato basado (campo
+  nuevo del contrato y responsables de la SUIGE). Lleva la referencia MESEINS Nº, los datos, los plazos y la petición de
+  enterado y nº de parte. Al pulsarlo queda registrada la hora del aviso; desde ahí corren los plazos. Si ya se avisó por
+  teléfono, se escribe la hora en el formulario.
+- **Lo que comunica la empresa:** enterado, su parte, previsión de llegada, respuesta a reclamación u otra comunicación. Se
+  guarda con la fecha, la persona y el adjunto (su correo o su parte). Si no hay enterado, «Reiterar la comunicación».
+- **Bitácora `COMUNICACIONES`** (entradas y salidas) y **cronología** del parte, con el tiempo desde el aviso en cada paso.
+- **Plazo de enterado** en el contrato (`HENTERADO`). Cuenta en el semáforo, en las estadísticas y en los informes.
+- **Pendientes:** «Sin comunicar a la empresa» y «Comunicados sin el enterado de la empresa».
+- **Informe de valoración**, también desde cada contrato con «📑 Informe de valoración». Para cada empresa da un índice de
+  cumplimiento (media de los porcentajes en plazo de enterado, respuesta y solución) y una nota: satisfactorio ≥ 90 %,
+  aceptable ≥ 75 %, mejorable ≥ 50 % y deficiente por debajo. Añade conclusiones (sistemas, averías repetidas,
+  reclamaciones, revisiones vencidas, penalizaciones) y recomendaciones automáticas.
+- Tipo nuevo: «NECESIDAD / PETICIÓN A LA EMPRESA».
+- Columnas nuevas: `FECHAENTERADO`, `ENTERADOPOR` y `COMUNICACIONES` en partes; `HENTERADO` y `CORREOSCOPIA` en contratos.
+  Al subir esta versión, «Crearlas» en el panel y en Contratos (solo añade las que faltan). Mientras tanto, lo demás se guarda
+  sin esas columnas.

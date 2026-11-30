@@ -117,3 +117,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
     basados (plazos y correo de la empresa);
   - decidir en Ajustes › Configuración de MESEINS (versión 2026-11-30 · 2): cómputo de plazos (naturales, laborables u horario
     laboral, con festivos), penalización (suma o la mayor), avisos, estadillo obligatorio y si se importan los partes antiguos.
+- **30/11/2026 · MESEINS 2026-11-30 · 4**: comunicación de la avería a la empresa desde la plataforma (Outlook con copia a los
+  responsables del contrato), enterado y comunicaciones de la empresa, cronología, plazo de enterado e informe de valoración
+  con nota y recomendaciones. **Pendiente del usuario:**
+  - subir la copia y pulsar «Crearlas» (3 columnas en partes y 2 en contratos);
+  - en cada contrato, poner el plazo de enterado y los correos de copia de los responsables.
