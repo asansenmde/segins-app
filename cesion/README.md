@@ -97,3 +97,9 @@ empezar de cero.
   «Quién puede ver los miembros del grupo»: Todos).
 - **2026-11-30 · 2**: quien no gestiona el sitio ya no intenta dar de alta en el sitio a un destinatario desconocido (Colabora
   le respondía 401 y salía también la ventana de contraseña); se le envía por su dirección y el envío robusto sigue.
+
+## Cambios del 01/12/2026 (versión 2026-12-01 · 1)
+
+- **Obligatorio para enviar**: marcar que **la unidad ha extraído y guardado una copia de las imágenes** solicitadas, custodiada
+  hasta su entrega (`IMAGENESGUARDADAS`, `FECHAGUARDADO`). Sale en la ficha, la impresión, los avisos y el Excel.
+- Al subir esta versión, el administrador pulsa «Crearlas» (2 columnas nuevas). Mientras tanto, lo demás se guarda sin ellas.

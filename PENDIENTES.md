@@ -132,3 +132,5 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   - revisar en Ajustes los motivos y las prioridades.
 - **Pendiente (Claude):** añadir «Responsables de los avisos por escalón» a VSA y Pérdidas (como CECONSEG, con los de
   Incidentes por defecto).
+- **01/12/2026 · Cesión 2026-12-01 · 1**: casilla obligatoria «la unidad ha guardado una copia de las imágenes para su entrega».
+  Pendiente del usuario: subir la copia y pulsar «Crearlas» (2 columnas).

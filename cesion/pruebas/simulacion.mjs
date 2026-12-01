@@ -185,11 +185,13 @@ async function escenario(verbose) {
   ok(/fecha en que se sobrescribe/.test(await p.textContent('#fError')) && /cuándo las visionaron/.test(await p.textContent('#fError')) && solicitudes().length === 0, tag + 'pide la fecha en que se sobrescribe y cuándo las visionaron las FCS');
   await p.fill('[name=FECHAVISIONADO]', '2026-11-21T09:00'); await p.fill('[name=FECHASOBRESCRITURA]', manana());
   await p.click('#fEnviar'); await p.waitForTimeout(800);
+  ok(/guardado una copia de las imágenes/.test(await p.textContent('#fError')), tag + 'exige marcar que la unidad ha guardado las imágenes para su entrega');
   ok(/copia de la solicitud de la policía/.test(await p.textContent('#fError')) && /Dirección General de Coordinación y Estudios/.test(await p.textContent('#fError')) && solicitudes().length === 0, tag + 'sin la copia de la solicitud de la policía ni la comunicación a la DGCE no deja enviar');
-  await p.setInputFiles('[name=solicitudPolicia]', { name: 'oficio GC 123.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prueba') }); await p.check('[name=COMUNICADODGCE]');
+  await p.setInputFiles('[name=solicitudPolicia]', { name: 'oficio GC 123.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prueba') }); await p.check('[name=COMUNICADODGCE]'); await p.check('[name=IMAGENESGUARDADAS]');
   await p.fill('[name=FECHASOBRESCRITURA]', manana());
   correos.length = 0; await p.click('#fEnviar'); await p.waitForTimeout(2500);
   const s1 = () => solicitudes()[0];
+  ok(s1() && s1().IMAGENESGUARDADAS === 'SI' && !!s1().FECHAGUARDADO, tag + 'guarda que la unidad tiene las imágenes guardadas para su entrega, con la fecha');
   ok(s1() && s1().COMUNICADODGCE === 'SI' && !!s1().FECHACOMUNICADODGCE && (lista('CESION DE IMAGENES').adj || {})[1] && lista('CESION DE IMAGENES').adj[1].includes('SOLICITUD-POLICIA - oficio GC 123.pdf'), tag + 'guarda la comunicación a la DGCE y sube la copia de la solicitud de la policía', JSON.stringify([s1() && s1().COMUNICADODGCE, (lista('CESION DE IMAGENES').adj || {})[1]]));
   ok(s1() && s1().VISIONADASFCS === 'SI' && s1().VISIONADOPOR === 'Agente TIP 999' && /^2026-11-21/.test(s1().FECHAVISIONADO), tag + 'guarda que las FCS ya visionaron las imágenes, cuándo y quién', JSON.stringify([s1() && s1().VISIONADASFCS, s1() && s1().FECHAVISIONADO]));
   ok(s1() && s1().ESTADO === 'REMITIDO A SUIGE' && s1().SUIGES === 'SUIGESUR' && s1().URGENTE === 'SI' && s1().CUERPOSOLICITANTE === 'GUARDIA CIVIL' && /^2026-11-20/.test(s1().IMAGENESDESDE), tag + 'solicitud enviada: REMITIDO A SUIGE con sus datos', JSON.stringify(s1()));
