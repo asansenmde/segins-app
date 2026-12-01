@@ -181,3 +181,12 @@ En **Ajustes** (Control total), «🗄️ Pasar a histórico»: elegir año y me
 de reciclaje de Colabora). Por defecto solo los expedientes cerrados; la casilla «Incluir también los abiertos» es para
 empezar de cero.
 
+## Responsables de los avisos por escalón (01/12/2026, versión 2026-12-01 · 1)
+
+Como en Incidentes, CECONSEG y Cesión, cada escalón (SUIGE, DIACU, IGE) avisa a su grupo y a sus **responsables fijos**:
+
+- los de la lista propia de la aplicación («VSA RESPONSABLES», se crea en Ajustes solo si hace falta);
+- si un escalón no tiene responsables propios, los de Incidentes.
+
+Desde Ajustes se pueden editar y hay un botón para enviar una prueba a cada escalón. La lista sale también en «Listas de la
+aplicación» para ocultarla.

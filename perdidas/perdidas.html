@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-26 · 2';
+  var VERSION = '2026-12-01 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Pérdida de documentación · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -427,6 +427,7 @@
     web = location.origin + pref.sitio.replace(/\/+$/, '');
     var grupoIds = []; omitidas = []; sencilla = false; errLista = null;
     return Promise.all([
+      cargarResponsables(),
       api(web + '/_api/web/currentuser?$select=Id,Title,Email,LoginName').then(function (u) { yo = { Id: u.Id, Title: u.Title, Email: u.Email || '', LoginName: u.LoginName || '' }; $('#quien').textContent = '👤 ' + u.Title; $('#quien').hidden = false; }),
       api(web + '/_api/web/currentuser/groups?$select=Id,Title').then(function (d) {
         var gs = lista(d.value);
@@ -861,6 +862,135 @@
   }
   var cacheGrupos = {};
   // Correos de los integrantes de los grupos. Anota en «sinVer» los grupos que no dejan ver sus integrantes o están vacíos.
+  // ---------- Responsables de los avisos por escalón (01/12/2026, como CECONSEG y Cesión) ----------
+  // Cada escalón (SUIGE, DIACU, IGE) avisa a su grupo y a sus responsables fijos: los de la lista propia de la aplicación y,
+  // si un escalón no tiene, los de Incidentes (mismo sitio). Se gestionan en Ajustes (Control total).
+  var guardarCuenta = function (correo, login) { if (correo && login && /\|/.test(String(login))) cuentaCache[String(correo).toLowerCase()] = login; };
+  var RESP_LISTA = 'PERDIDAS RESPONSABLES';
+  // 25/11/2026 (petición del usuario): si un escalón no tiene responsables propios, se usan los de Incidentes (mismo sitio)
+  var RESP_INC = 'INCIDENTES RESPONSABLES', respInc = [];
+  var ESCALONES = [['SUIGESUR', 'SUIGE Sur'], ['SUIGENOR', 'SUIGE Norte'], ['SUIGECAN', 'SUIGE Canarias'], ['SUIGEPIR', 'SUIGE Pirenaica'], ['SECOORCEN', 'Secretaría de Coordinación Centro'],
+    ['DIIN', 'DIIN'], ['DIAPER', 'DIAPER'], ['JEFATURA DE IGE', 'Jefatura de IGE'], ['DIACU', 'DIACU (consulta)'], ['IGE', 'IGE']];
+  var urlResp = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(RESP_LISTA) + "')"; };
+  var respInfo = null, respFilas = [], respError = '', respEdit = '', respCampo = null;
+  var grupoEsc = function (e) { return e === 'DIACU' ? GRUPO_CORREO.diacu : e === 'IGE' ? GRUPO_CORREO.ige : GRUPO_CORREO.suige(e); };
+  // 20/11/2026: también la CUENTA de cada responsable (Responsables/Name), para que el aviso vaya a su cuenta aunque
+  // quien tramita (una unidad) no pueda buscarla en el directorio. Si el servidor no la da, se lee como antes.
+  function leerFilasResp(url) {
+    var sel = '/items?$top=500&$select=Id,Title,Correos,Responsables/Id,Responsables/Title,Responsables/EMail';
+    return todas(url + sel + ',Responsables/Name&$expand=Responsables').catch(function () { return todas(url + sel + '&$expand=Responsables'); }).then(function (l) {
+      return l.map(function (x) {
+        return { id: x.Id, esc: String(x.Title || '').trim().toUpperCase(), personas: lista(x.Responsables).map(function (u) { guardarCuenta(u.EMail, u.Name); apuntarPersona({ Id: u.Id, Title: u.Title, Email: u.EMail }); return { Id: u.Id, Title: u.Title, Email: u.EMail || '' }; }),
+          correos: String(x.Correos || '').split(/[;,\s]+/).filter(function (c) { return /@/.test(c); }) };
+      });
+    });
+  }
+  function cargarResponsables() {
+    var urlInc = web + "/_api/web/lists/getbytitle('" + encodeURIComponent(RESP_INC) + "')";
+    var inc = leerFilasResp(urlInc).then(function (f) { respInc = f; }, function () { respInc = []; });
+    var propia = api(urlResp() + '?$select=Id,ListItemEntityTypeFullName').then(function (l) { respInfo = l; return leerFilasResp(urlResp()); })
+      .then(function (f) { respError = ''; respFilas = f; })
+      .catch(function (e) { if (e && e.status === 404) respInfo = null; else respError = (e && e.message) || String(e); respFilas = []; });
+    return Promise.all([inc, propia]);
+  }
+  var conGente = function (f) { return f && (f.personas.length || f.correos.length); };
+  var filaPropia = function (e) { e = String(e || '').toUpperCase(); return respFilas.find(function (f) { return f.esc === e; }); };
+  // La propia si tiene a alguien; si no, la de Incidentes (marcada «heredada»)
+  var filaResp = function (e) {
+    var p = filaPropia(e); if (conGente(p)) return p;
+    e = String(e || '').toUpperCase(); if ((e === 'DIACU' && diacuPropio)) return p; var i = respInc.find(function (f) { return f.esc === e; });
+    return conGente(i) ? Object.assign({}, i, { heredada: true }) : p;
+  };
+  var correosResp = function (e) { var f = filaResp(e); return f ? f.personas.map(function (u) { return u.Email; }).concat(f.correos).filter(Boolean) : []; };
+  // Destino de un aviso: { g: grupos, e: escalón } → integrantes visibles del grupo + responsables del escalón
+  // 26/11/2026: de dónde sale cada destinatario (miembro de un grupo de Colabora o responsable del escalón), para que el
+  // historial y «✉ Probar» lo digan y no haya dudas de por qué le llega a alguien
+  var origenDe = {};
+  var apuntarOrigen = function (l, txt) { l.forEach(function (x) { var k = String(x).toLowerCase(); origenDe[k] = origenDe[k] && origenDe[k].indexOf(txt) < 0 ? origenDe[k] + ' y ' + txt : origenDe[k] || txt; }); };
+  var conOrigen = function (l) { return l.map(function (x) { var o = origenDe[String(x).toLowerCase()]; return x + (o ? ' (' + o + ')' : ''); }); };
+  function correosDestino(d, sinVer) {
+    if (!d || Array.isArray(d)) return correosDeGrupos(d || [], sinVer);
+    var noVistos = [];
+    return correosDeGrupos(d.g, noVistos).then(function (c) {
+      var r = correosResp(d.e), fr = filaResp(d.e);
+      apuntarOrigen(r, 'responsable ' + d.e + (fr && fr.heredada ? ' en Incidentes' : ''));
+      if (!c.length && !r.length && sinVer) noVistos.concat(d.g.length ? [] : ['responsables de ' + d.e]).forEach(function (n) { if (sinVer.indexOf(n) < 0) sinVer.push(n); });
+      return c.concat(r);
+    });
+  }
+  function vistaResponsables() {
+    var cab = '<div class="card"><h3 style="margin-top:0">✉ Responsables de los avisos por escalón</h3>' +
+      '<p class="small">Cada aviso llega a los integrantes del grupo del escalón (SEGURIDAD_…) <b>y además a sus responsables</b>. Pon al menos uno por SUIGE: ' +
+      'los integrantes de un grupo solo se leen si quien tramita puede verlos, y las unidades que notifican no suelen poder (por eso no llegaban las solicitudes a la SUIGE).</p>';
+    cab += '<p class="small">Si un escalón no tiene responsables aquí, se usan los de <b>Incidentes</b> («' + esc(RESP_INC) + '», ' + (respInc.length ? respInc.filter(conGente).length + ' escalones con responsables' : 'no encontrada o vacía') + '), marcados «de Incidentes». ' +
+      'Si en esta aplicación lo lleva otra persona, ponla aquí y manda la de aquí.</p>';
+    if (!respInfo) return cab + (respError ? '<div class="error">No se pudo leer la lista «' + esc(RESP_LISTA) + '»: ' + esc(respError) + '</div>' :
+      '<p class="small">✕ Falta la lista «' + esc(RESP_LISTA) + '». Mientras no exista, los avisos llegan a los grupos y a los responsables de Incidentes. Créala solo si alguna SUIGE tiene responsables distintos para la la pérdida de documentación.</p>' +
+      '<div class="acciones"><button class="prim" data-respcrear="1">Crear la lista</button></div><div id="respMsg"></div>') + '</div>';
+    var escs = ESCALONES.slice();
+    items.forEach(function (t) { if (t.suige && !escs.some(function (x) { return x[0] === t.suige; })) escs.splice(escs.length - 2, 0, [t.suige, t.suige]); });
+    var filas = escs.map(function (x) {
+      var f = filaResp(x[0]), gente = f ? f.personas.map(function (u) { return u.Title; }).concat(f.correos) : [];
+      if (respEdit === x[0]) return '<tr><td><b>' + esc(x[0]) + '</b><br><span class="small muted">' + esc(x[1]) + '</span></td><td colspan="3">' +
+        '<label class="lbl">Responsables</label><div id="respPersonas"></div>' +
+        '<label class="lbl">Otras direcciones (separadas por «;»)</label><input id="respCorreos" value="' + esc(f ? f.correos.join('; ') : '') + '">' +
+        '<div class="acciones"><button class="prim" data-respguardar="' + esc(x[0]) + '">Guardar</button><button data-respcancelar="1">Cancelar</button></div><div id="respMsg"></div></td></tr>';
+      return '<tr><td><b>' + esc(x[0]) + '</b><br><span class="small muted">' + esc(x[1]) + '</span></td><td class="small">' + esc(grupoEsc(x[0]).join(', ')) + '</td>' +
+        '<td>' + (gente.length ? esc(gente.join(', ')) + (f.heredada ? ' <span class="badge f0" title="No hay responsables propios en esta aplicación: se usan los de Incidentes">de Incidentes</span>' : '') : '<span class="txt-bad small">Sin responsable</span>') + '</td>' +
+        '<td style="white-space:nowrap"><button data-respeditar="' + esc(x[0]) + '">✎</button> <button data-respprobar="' + esc(x[0]) + '" title="Enviar un aviso de prueba a quien lo recibiría">✉ Probar</button></td></tr>';
+    }).join('');
+    return cab + '<table class="t"><tr><th>Escalón</th><th>Grupo</th><th>Responsables</th><th></th></tr>' + filas + '</table><div id="respPrueba"></div>' +
+      '<p class="small muted">«✉ Probar» envía un aviso de prueba con tu cuenta. Para ver lo que pasa cuando tramita una unidad, pide a alguien de una unidad que lo pruebe desde su sesión.</p></div>';
+  }
+  function crearListaResp(boton) {
+    var msg = function (t) { var el = $('#respMsg'); if (el) el.innerHTML = t; };
+    boton.disabled = true; msg('<p class="small muted">Creando la lista…</p>');
+    var campo = function (xml) { return enviarSP(urlResp() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: xml, Options: 8 } }, 'No tienes permiso para crear columnas'); };
+    enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 100, Title: RESP_LISTA, Description: 'Responsables de los avisos de Pérdida de documentación por escalón (SUIGE, DIACU, IGE)' }, 'No tienes permiso para crear listas en el sitio')
+      .then(function () { return campo('<Field Type="UserMulti" Name="Responsables" StaticName="Responsables" DisplayName="Responsables" UserSelectionMode="PeopleOnly" Mult="TRUE" />'); })
+      .then(function () { return campo('<Field Type="Note" Name="Correos" StaticName="Correos" DisplayName="Otras direcciones" NumLines="3" RichText="FALSE" />'); })
+      .then(cargarResponsables).then(render)
+      .catch(function (e) { boton.disabled = false; msg('<div class="error">No se pudo crear: ' + esc(e.message || e) + '</div>'); });
+  }
+  function guardarResp(boton) {
+    var e = boton.dataset.respguardar, f = filaPropia(e), msg = function (t) { var el = $('#respMsg'); if (el) el.innerHTML = t; };
+    var gente = respCampo ? respCampo.valor() : [], correos = $('#respCorreos').value.split(/[;,\s]+/).filter(function (c) { return /@/.test(c); });
+    var malos = $('#respCorreos').value.split(/[;,\s]+/).filter(function (c) { return c && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c); });
+    if (malos.length) return msg('<div class="error">Revisa estas direcciones: ' + esc(malos.join(', ')) + '</div>');
+    boton.disabled = true;
+    var cuerpo = { __metadata: { type: respInfo.ListItemEntityTypeFullName }, Title: e, ResponsablesId: { results: gente.map(function (u) { return u.Id; }) }, Correos: correos.join('; ') };
+    (f ? enviarSP(urlResp() + '/items(' + f.id + ')', cuerpo, 'No tienes permiso para modificar la lista ' + RESP_LISTA, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      : enviarSP(urlResp() + '/items', cuerpo, 'No tienes permiso para escribir en la lista ' + RESP_LISTA))
+      .then(function () { respEdit = ''; respCampo = null; return cargarResponsables(); }).then(function () { render(); aviso('✓ Responsables de ' + e + ' guardados'); })
+      .catch(function (er) { boton.disabled = false; msg('<div class="error">No se pudo guardar: ' + esc(er.message || er) + '</div>'); });
+  }
+  function probarResp(boton) {
+    var e = boton.dataset.respprobar, el = $('#respPrueba'), sinVer = [];
+    boton.disabled = true; el.innerHTML = '<p class="small muted">Enviando la prueba de ' + esc(e) + '…</p>';
+    correosDestino({ g: grupoEsc(e), e: e }, sinVer).then(function (to) {
+      to = limpia(to);
+      if (!to.length) { boton.disabled = false; el.innerHTML = '<div class="error">' + esc(e) + ': nadie recibiría el aviso. Pon un responsable.</div>'; return; }
+      var filas = [['Escalón', e], ['Enviado por', yo.Title]];
+      return enviarCorreo({ to: to, cc: [], bcc: [], sinVer: sinVer, asunto: 'PRUEBA · AVISOS DE PÉRDIDA DE DOCUMENTACIÓN · ' + e, html: htmlCorreo('PRUEBA DE LOS AVISOS DE ' + e + '. NO ES UN PARTE.', filas, enlacePagina()),
+        texto: 'USO OFICIAL\n\nPRUEBA DE LOS AVISOS DE ' + e + '. NO ES UN PARTE.' }).then(function (r) {
+        boton.disabled = false;
+        el.innerHTML = '<div class="' + claseCorreo(r) + '">' + esc(e) + ': ' + (r.ok ? '✓ prueba enviada. ' : '') + 'Destinatarios: ' + esc(conOrigen(to).join(', ')) + '. ' + msgCorreo(r) + '</div>';
+      });
+    }).catch(function (er) { boton.disabled = false; el.innerHTML = '<div class="error">' + esc(er.message || er) + '</div>'; });
+  }
+
+  var _vaSinResp = vistaAjustes;
+  vistaAjustes = function () { return _vaSinResp.apply(this, arguments) + (esAdmin && cargadoEn ? '<div id="respCaja">' + vistaResponsables() + '</div>' : ''); };
+  var _renderSinResp = render;
+  render = function () { _renderSinResp.apply(this, arguments); if ($('#respPersonas')) { var fr = filaResp(respEdit); respCampo = campoPersonas($('#respPersonas'), fr ? fr.personas : []); if (!usuariosSitio) cargarUsuarios(); } };
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    if (el.closest('[data-respcrear]')) { crearListaResp(el.closest('[data-respcrear]')); return; }
+    if (el.closest('[data-respeditar]')) { respEdit = el.closest('[data-respeditar]').dataset.respeditar; render(); return; }
+    if (el.closest('[data-respcancelar]')) { respEdit = ''; respCampo = null; render(); return; }
+    if (el.closest('[data-respguardar]')) { guardarResp(el.closest('[data-respguardar]')); return; }
+    if (el.closest('[data-respprobar]')) { probarResp(el.closest('[data-respprobar]')); }
+  });
   function correosDeGrupos(nombres, sinVer) {
     return Promise.all(nombres.map(function (n) {
       if (cacheGrupos[n]) return Promise.resolve(cacheGrupos[n]);
@@ -874,7 +1004,7 @@
   // Avisos de cada paso. Los destinatarios salen de los grupos de Colabora (SUIGE de la unidad, SEGURIDAD_IGE) y de la unidad
   // (responsable y quien la dio de alta). Nunca llevan datos personales del usuario (nombre, NIF).
   function avisoDe(tipo, t, txt) {
-    var dest = { suige: GRUPO_CORREO.suige(t.suige), ige: GRUPO_CORREO.ige };
+    var dest = { suige: { g: GRUPO_CORREO.suige(t.suige), e: t.suige || 'IGE' }, ige: { g: GRUPO_CORREO.ige, e: 'IGE' } };
     var arg = t.suige || 'SUIGE';
     var unidad = [t.resp && t.resp.Email, t.autor && t.autor.Email];
     var P = {
@@ -888,7 +1018,7 @@
     }[tipo];
     if (tipo === 'recordar') { var f = fase(t); if (f === 0) P.gente = unidad; else P.a = f === 1 ? dest.suige : dest.ige; }
     var sinVer = [];
-    return Promise.all([correosDeGrupos(P.a, sinVer), correosDeGrupos(P.cc, sinVer)]).then(function (r) {
+    return Promise.all([correosDestino(P.a, sinVer), correosDestino(P.cc, sinVer)]).then(function (r) {
       [t.resp, t.autor].forEach(apuntarPersona);
       var to = limpia(r[0]), cc = limpia(r[1].concat(P.gente)).filter(function (x) { return to.indexOf(x) < 0; });
       if (!to.length) { to = cc; cc = []; }
@@ -1991,7 +2121,7 @@
   // Ocultar no cambia permisos ni datos: la aplicación sigue funcionando y la lista se abre con su dirección directa.
   var listasProp;
   function leerListasPropias() {
-    var nombres = ([pref.lista, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+    var nombres = ([pref.lista, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     return Promise.all(nombres.map(function (n) {
       return api(web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')?$select=Id,Title,Hidden,RootFolder/ServerRelativeUrl&$expand=RootFolder").then(function (l) { return l; }, function () { return null; });
     })).then(function (r) { listasProp = r.filter(Boolean); }, function () { listasProp = []; });
