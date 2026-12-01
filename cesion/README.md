@@ -103,3 +103,16 @@ empezar de cero.
 - **Obligatorio para enviar**: marcar que **la unidad ha extraído y guardado una copia de las imágenes** solicitadas, custodiada
   hasta su entrega (`IMAGENESGUARDADAS`, `FECHAGUARDADO`). Sale en la ficha, la impresión, los avisos y el Excel.
 - Al subir esta versión, el administrador pulsa «Crearlas» (2 columnas nuevas). Mientras tanto, lo demás se guarda sin ellas.
+
+## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 2)
+
+Hay una lista común del sitio, **«USUARIOS UNIDADES»**, con cada persona y su unidad o unidades de M3N. Es la misma para
+Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS. Se activa en **Accesos › Preparación › «Activar: crear la lista»**.
+Desde ese momento, quien solo es de unidad (sin papel de SUIGE, DIACU, IGE ni gestor):
+
+- da de alta **solo en sus unidades**: el formulario solo las ofrece y, si tiene una, la deja elegida;
+- **ve todo lo de sus unidades**, lo haya dado de alta quien sea, además de lo suyo;
+- **sin unidad asignada no puede dar de alta**.
+
+Las unidades se asignan en **Accesos › Unidad de cada usuario** (tabla con quien está sin unidad) o al **aprobar** la
+solicitud de acceso; se propone la unidad que escribió el solicitante. Mientras la lista no exista, todo sigue como antes.

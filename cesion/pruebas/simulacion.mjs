@@ -20,10 +20,12 @@ const GENTE = {
   30: { Id: 30, Title: 'ANALISTA IGE', EMail: 'ige1@et.mde.es', Name: 'i:0#.w|et\\ige1' },
   40: { Id: 40, Title: 'SIN ACCESO', EMail: 'nadie@et.mde.es', Name: 'i:0#.w|et\\nadie' },
   50: { Id: 50, Title: 'ANALISTA SINTSEG', EMail: 'sint1@et.mde.es', Name: 'i:0#.w|et\\sint1' },
+  12: { Id: 12, Title: 'COMPAÑERO X', EMail: 'compx@et.mde.es', Name: 'i:0#.w|et\\compx' },
+  13: { Id: 13, Title: 'SIN UNIDAD', EMail: 'sinuni@et.mde.es', Name: 'i:0#.w|et\\sinuni' },
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
 const OCULTOS = new Set(), CLAVE = [];
-const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], CESION_UNIDADES: [10, 11] };
+const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], CESION_UNIDADES: [10, 11, 12, 13] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
 
@@ -325,6 +327,32 @@ async function escenario(verbose) {
   ok(/Decisión de IGE/.test(fi4) && !/Propuesta IGE a SINTSEG/.test(fi4) && /no consultado/.test(fi4), tag + 'la ficha dice «Decisión de IGE» (no «Propuesta IGE a SINTSEG») y SINTSEG no consultado');
   ok(errs.length === 0, tag + 'sin errores de página (rechazo de IGE)', errs.join(' | '));
   await c.close();
+
+  // 7b. Unidad de cada usuario: el administrador activa la lista común y asigna unidades
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  ok(/Unidad de cada usuario: sin activar/.test(await texto(p)), tag + 'Accesos: «Unidad de cada usuario» sin activar mientras no exista la lista común');
+  await p.click('[data-uucrear]'); await p.waitForTimeout(2500);
+  const LU = lista('USUARIOS UNIDADES');
+  ok(LU && LU.campos.some(f => f.InternalName === 'UNIDADESM3N') && /4 personas de CESION_UNIDADES sin unidad/.test(await texto(p)), tag + 'crea la lista común USUARIOS UNIDADES y avisa de quién está sin unidad', LU && LU.campos.map(f => f.InternalName).join(','));
+  for (const id of [10, 12]) { await p.click('[data-uuedit="' + id + '"]'); await p.waitForTimeout(500); await p.selectOption('.uuSel', ['1']); await p.click('[data-uuguardar="' + id + '"]'); await p.waitForTimeout(1200); }
+  ok(LU.items.length === 2 && LU.items.every(x => x.UNIDADESM3N === '1' && /ACUARTELAMIENTO X/.test(x.NOMBRESM3N)), tag + 'asigna su unidad (M3N) a dos personas de la misma unidad', JSON.stringify(LU.items));
+  ok(errs.length === 0, tag + 'sin errores de página (unidades, administrador)', errs.join(' | '));
+  await c.close();
+  // Un compañero de la misma unidad ve todo lo de la unidad y solo puede dar de alta en ella
+  const deX = solicitudes().filter(x => x.MANDO3N === 1).length;
+  ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
+  ok(deX > 0 && new RegExp('^' + deX + ' solicitudes').test((await p.textContent('#estadoCarga')).trim()) && /todo lo de tu unidad \(ACUARTELAMIENTO X\)/.test(await texto(p)), tag + 'el compañero ve todo lo de su unidad (' + deX + '), aunque lo diera de alta otro', await p.textContent('#estadoCarga'));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar/.test(x)));
+  ok(m3o.length === 1 && m3o[0] === 'ACUARTELAMIENTO X' && await p.$eval('[name=m3]', x => x.value) === '1', tag + 'el formulario solo ofrece su unidad (y la deja elegida)', m3o.join(','));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 13, { verbose }));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  ok(/No tienes unidad asignada/.test(await p.textContent('#fError')) && await p.$eval('#fEnviar', x => x.disabled), tag + 'sin unidad asignada no puede dar de alta');
+  ok(errs.length === 0, tag + 'sin errores de página (unidades)', errs.join(' | '));
+  await c.close();
+  delete L['USUARIOS UNIDADES'];
 
   // 8. Pasar a histórico (Control total): ver, exportar (ZIP con Excel y registro) y borrar con confirmación
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
