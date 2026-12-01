@@ -186,3 +186,14 @@ Pestaña **🧾 Necesidades** con su lista `MESEINS NECESIDADES` (se crea desde 
   - ficha imprimible;
   - en Ajustes, los catálogos de motivos y prioridades y los días de respuesta;
   - «Pasar a histórico» con un selector «Lista»: partes o necesidades.
+
+## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 3)
+
+Funciona igual que en Cesión, con la lista común del sitio «USUARIOS UNIDADES», que se activa en Accesos. Quien solo es de
+unidad:
+
+- da partes y pide necesidades **solo en sus unidades**;
+- **ve todo lo de ellas**: partes, necesidades y estadillo;
+- puede llevar el seguimiento de la reparación y la comunicación con la empresa de los partes de su unidad, aunque los haya
+  dado un compañero;
+- **sin unidad asignada no puede dar partes ni pedir necesidades**.

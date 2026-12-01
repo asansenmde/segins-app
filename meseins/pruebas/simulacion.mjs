@@ -20,10 +20,12 @@ const GENTE = {
   30: { Id: 30, Title: 'ANALISTA IGE', EMail: 'ige1@et.mde.es', Name: 'i:0#.w|et\\ige1' },
   40: { Id: 40, Title: 'SIN ACCESO', EMail: 'nadie@et.mde.es', Name: 'i:0#.w|et\\nadie' },
   31: { Id: 31, Title: 'ANALISTA DIACU', EMail: 'diacu1@et.mde.es', Name: 'i:0#.w|et\\diacu1' },
+  12: { Id: 12, Title: 'COMPAÑERO X', EMail: 'compx@et.mde.es', Name: 'i:0#.w|et\\compx' },
+  13: { Id: 13, Title: 'SIN UNIDAD', EMail: 'sinuni@et.mde.es', Name: 'i:0#.w|et\\sinuni' },
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
 const OCULTOS = new Set(), CLAVE = [];
-const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], MESEINS_UNIDADES: [10, 11] };
+const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], MESEINS_UNIDADES: [10, 11, 12, 13] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
 
@@ -413,6 +415,30 @@ async function escenario(verbose) {
   ok(/INFORME DE MESEINS/.test(csvI) && /SEC-778/.test(csvI) && /RECLAMACIÓN/.test(csvI), tag + 'Excel (CSV) del informe con los partes y sus reclamaciones');
   ok(errs.length === 0, tag + 'sin errores de página (informe)', errs.join(' | '));
   await c.close();
+
+  // 7b. Unidad de cada usuario (lista común): el compañero ve todo lo de su unidad; sin unidad no da de alta
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  await p.click('[data-uucrear]'); await p.waitForTimeout(2500);
+  for (const id of [10, 12]) { await p.click('[data-uuedit="' + id + '"]'); await p.waitForTimeout(500); await p.selectOption('.uuSel', ['1']); await p.click('[data-uuguardar="' + id + '"]'); await p.waitForTimeout(1200); }
+  ok(lista('USUARIOS UNIDADES').items.length === 2, tag + 'unidades asignadas en la lista común');
+  await c.close();
+  const deX = partes().filter(x => x.MANDO3N === 1).length, necX = lista('MESEINS NECESIDADES').items.filter(x => x.MANDO3N === 1).length;
+  ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
+  ok(new RegExp('^' + deX + ' partes').test((await p.textContent('#estadoCarga')).trim()), tag + 'el compañero ve los partes de su unidad (' + deX + ')', await p.textContent('#estadoCarga'));
+  await tab(p, 'necesidades'); ok((await p.$$('[data-nid]')).length === necX, tag + 'y las necesidades de su unidad (' + necX + ')');
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x)));
+  ok(m3o.length === 1 && m3o[0] === 'ACUARTELAMIENTO X', tag + 'el parte solo se puede dar en su unidad', m3o.join(','));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 13, { verbose }));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  ok(/No tienes unidad asignada/.test(await p.textContent('#fError')) && await p.$eval('#fEnviar', x => x.disabled), tag + 'sin unidad asignada no puede dar el parte');
+  await cerrarDlg(p); await tab(p, 'necesidades'); await p.click('[data-necnueva]'); await p.waitForTimeout(1500);
+  ok(/No tienes unidad asignada/.test(await p.textContent('#nError')), tag + 'ni pedir necesidades');
+  ok(errs.length === 0, tag + 'sin errores de página (unidades)', errs.join(' | '));
+  await c.close();
+  L['USUARIOS UNIDADES'] = undefined;
 
   // 8. Pasar a histórico (administrador)
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
