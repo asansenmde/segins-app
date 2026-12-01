@@ -91,3 +91,13 @@ En **Ajustes** (Control total), «🗄️ Pasar a histórico»: elegir año y me
 de reciclaje de Colabora). Por defecto solo los expedientes cerrados; la casilla «Incluir también los abiertos» es para
 empezar de cero.
 
+## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 1)
+
+Funciona igual que en Cesión, con la lista común del sitio «USUARIOS UNIDADES», que se activa en Accesos. Quien solo es de
+unidad:
+
+- da partes **solo en sus unidades**, siempre dentro de las obligadas;
+- **ve todo lo de ellas**;
+- **sin unidad asignada no puede dar partes**.
+
+Las unidades se asignan en Accesos o al aprobar la solicitud de acceso.

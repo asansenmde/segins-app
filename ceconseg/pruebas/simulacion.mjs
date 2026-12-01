@@ -18,9 +18,11 @@ const GENTE = {
   21: { Id: 21, Title: 'NEGOCIADO NORTE', EMail: 'nor1@et.mde.es', Name: 'i:0#.w|et\\nor1' },
   30: { Id: 30, Title: 'ANALISTA IGE', EMail: 'ige1@et.mde.es', Name: 'i:0#.w|et\\ige1' },
   40: { Id: 40, Title: 'SIN ACCESO', EMail: 'nadie@et.mde.es', Name: 'i:0#.w|et\\nadie' },
+  12: { Id: 12, Title: 'COMPAÑERO X', EMail: 'compx@et.mde.es', Name: 'i:0#.w|et\\compx' },
+  13: { Id: 13, Title: 'SIN UNIDAD', EMail: 'sinuni@et.mde.es', Name: 'i:0#.w|et\\sinuni' },
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
-const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], CECONSEG_UNIDADES: [10, 11] };
+const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], CECONSEG_UNIDADES: [10, 11, 12, 13] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
 
@@ -312,6 +314,28 @@ async function escenario(verbose) {
   ok(/\bIGE\b/.test(r30) && !/\bDIACU\b/.test(r30), tag + 'con el grupo creado, SEGURIDAD_IGE ya solo es IGE', r30);
   await c.close();
   delete GRUPOS.DIACU_CECONSEG;
+
+  // 6b. Unidad de cada usuario (lista común): el compañero ve todo lo de su unidad; sin unidad no da de alta
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  await p.click('[data-uucrear]'); await p.waitForTimeout(2500);
+  const uni = partes()[0].MANDO3N, nomUni = partes()[0].NOMBRE3N;
+  for (const id of [10, 12]) { await p.click('[data-uuedit="' + id + '"]'); await p.waitForTimeout(500); await p.selectOption('.uuSel', [String(uni)]); await p.click('[data-uuguardar="' + id + '"]'); await p.waitForTimeout(1200); }
+  ok(lista('USUARIOS UNIDADES').items.length === 2, tag + 'unidades asignadas en la lista común');
+  await c.close();
+  const deX = partes().filter(x => x.MANDO3N === uni).length;
+  ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
+  ok(new RegExp('^' + deX + ' partes').test((await p.textContent('#estadoCarga')).trim()), tag + 'el compañero ve los partes de su unidad (' + deX + ')', await p.textContent('#estadoCarga'));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x)));
+  ok(m3o.length === 1 && m3o[0] === nomUni, tag + 'el parte solo se puede dar en su unidad', m3o.join(','));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 13, { verbose }));
+  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  ok(/No tienes unidad asignada/.test(await p.textContent('#fError')) && await p.$eval('#fEnviar', x => x.disabled), tag + 'sin unidad asignada no puede dar el parte');
+  ok(errs.length === 0, tag + 'sin errores de página (unidades)', errs.join(' | '));
+  await c.close();
+  L['USUARIOS UNIDADES'] = undefined;
 
   // 7. Sin acceso: formulario de solicitud
   ({ b: c, p, errs } = await abrir(b, 40, { verbose }));

@@ -228,7 +228,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-26 · 1';
+  var VERSION = '2026-12-01 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Operadores CECONSEG · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -495,7 +495,7 @@
         if (l.EffectiveBasePermissions) { puedeAlta = (low & 0x2) !== 0; puedeEditar = (low & 0x4) !== 0; }
         if (!esAdmin) pref.correo = true;
       }, function (e) { listaInfo = null; errLista = e; })
-    ]).then(leerGrupoDiacu).then(function () {
+    ]).then(cargarMisUnidades).then(leerGrupoDiacu).then(function () {
       misSuiges = []; esDiacu = false; esIge = false;
       misGrupos.forEach(function (gr) {
         var x = String(gr).trim(), m = x.match(ROLES.suige);
@@ -540,13 +540,14 @@
     var sel = selecion(), url = urlLista() + '/items?$top=500&$select=' + sel.join(',') + '&$expand=' + expandir();
     if (verTodo()) return todas(url);
     var c = ['(AuthorId eq ' + yo.Id + ')'];
+    if (uuInfo) misUnidades.forEach(function (u) { c.push('(MANDO3N eq ' + u.id + ')'); });   // todo lo de mis unidades
     if (!colsLista || colsLista.indexOf('ResponsableDeLaInformacion') >= 0) c.push('(ResponsableDeLaInformacionId eq ' + yo.Id + ')');
     misSuiges.forEach(function (s) { c.push("(SUIGES eq '" + s.replace(/'/g, "''") + "')"); if (s === 'SECOORCEN') c.push("(SUIGES eq 'SECORCEN')"); });
     return todas(url + '&$filter=' + encodeURIComponent(c.join(' or '))).catch(function (e) {
       if (e.status !== 400) throw e;
       // Respaldo: solo Id, autor, responsable y SUIGE para saber cuáles me corresponden; después se piden por su número
-      return todas(urlLista() + '/items?$top=5000&$select=Id,AuthorId,ResponsableDeLaInformacionId,SUIGES' + (colsLista && colsLista.indexOf('NOMBRE2N') < 0 ? '' : ',NOMBRE2N')).then(function (ls) {
-        var ids = ls.filter(function (x) { return x.AuthorId === yo.Id || x.ResponsableDeLaInformacionId === yo.Id || misSuiges.indexOf(normSuige(x.NOMBRE2N) || normSuige(x.SUIGES)) >= 0; }).map(function (x) { return x.Id; });
+      return todas(urlLista() + '/items?$top=5000&$select=Id,AuthorId,ResponsableDeLaInformacionId,SUIGES,MANDO3N' + (colsLista && colsLista.indexOf('NOMBRE2N') < 0 ? '' : ',NOMBRE2N')).then(function (ls) {
+        var ids = ls.filter(function (x) { return (uuInfo && misUnidades.some(function (u) { return u.id === Number(x.MANDO3N); })) || x.AuthorId === yo.Id || x.ResponsableDeLaInformacionId === yo.Id || misSuiges.indexOf(normSuige(x.NOMBRE2N) || normSuige(x.SUIGES)) >= 0; }).map(function (x) { return x.Id; });
         var trozos = []; for (var i = 0; i < ids.length; i += 40) trozos.push(ids.slice(i, i + 40));
         return Promise.all(trozos.map(function (tr) { return todas(url + '&$filter=' + encodeURIComponent(tr.map(function (id) { return '(Id eq ' + id + ')'; }).join(' or '))); }))
           .then(function (rs) { return [].concat.apply([], rs); });
@@ -555,7 +556,7 @@
   }
   function alcanceTxt() {
     if (verTodo()) return 'Ves todos los partes porque eres de ' + (esDiacu && esIge ? 'DIACU e IGE' : esDiacu ? 'DIACU' : 'IGE') + '.';
-    return 'Ves los partes de ' + (misSuiges.length ? (misSuiges.length > 1 ? 'tus SUIGE (' : 'tu SUIGE (') + misSuiges.join(', ') + ') y ' : '') + 'los que has dado de alta o de los que eres responsable.';
+    return 'Ves los partes de ' + (misSuiges.length ? (misSuiges.length > 1 ? 'tus SUIGE (' : 'tu SUIGE (') + misSuiges.join(', ') + ') y ' : '') + (uuInfo && misUnidades.length ? 'todo lo de tu unidad (' + misUnidades.map(function (u) { return u.nombre || u.id; }).join(', ') + ') y ' : '') + 'los que has dado de alta o de los que eres responsable.' + (soloUnidad() && !misUnidades.length ? ' No tienes unidad asignada: no puedes dar de alta hasta que el administrador te la asigne.' : '');
   }
   // Primera vez: crear la lista de partes con sus columnas (quien puede crear listas en el sitio)
   function pantallaPreparar() {
@@ -1474,9 +1475,9 @@
     // Solo las unidades obligadas (Ajustes) y los mandos que tienen alguna; si no se ha marcado ninguna, todas.
     // Un parte ya existente de una unidad que dejó de estar obligada conserva la suya.
     var oblig = (unidadesOblig || []).filter(function (u) { return u.activa; }).map(function (u) { return Number(u.m3); });
-    var vale3 = function (x) { return !oblig.length || oblig.indexOf(Number(x.Id)) >= 0 || String(x.Id) === String(ini[2]); };
+    var vale3 = function (x) { return (!oblig.length || oblig.indexOf(Number(x.Id)) >= 0 || String(x.Id) === String(ini[2])) && uuPermite(x.Id); };
     var hijos3 = function (id) { return A.m3.filter(function (x) { return (x.M2NId === undefined || Number(x.M2NId) === Number(id)) && vale3(x); }); };
-    var hijos2 = function (id) { return A.m2.filter(function (x) { return (x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id)) && (!oblig.length || String(x.Id) === String(ini[1]) || hijos3(x.Id).length); }); };
+    var hijos2 = function (id) { return A.m2.filter(function (x) { return (x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id)) && (!(oblig.length || soloUnidad()) || String(x.Id) === String(ini[1]) || hijos3(x.Id).length); }); };
     var llenar = function (s, l, v) { s.innerHTML = opsHtml(l.map(function (x) { return [String(x.Id), x.Title]; }), v == null ? '' : String(v)); s.disabled = !l.length; };
     var nombre = function (l, id) { var x = l.find(function (y) { return String(y.Id) === String(id); }); return x ? x.Title : ''; };
     var pintarCadena = function () {
@@ -1574,6 +1575,8 @@
         });
       }).catch(function (e) { enCurso = false; $('#fBorrador').disabled = $('#fEnviar').disabled = false; err('No se pudo guardar: ' + (e.message || e)); });
     };
+    if (soloUnidad() && !misUnidades.length) { $('#fBorrador').disabled = $('#fEnviar').disabled = true; $('#fError').innerHTML = '<div class="error">No tienes unidad asignada en la aplicación: no puedes dar de alta. Pide al administrador que te asigne tu unidad (Accesos › Unidad de cada usuario).</div>'; }
+    else if (soloUnidad() && misUnidades.length === 1 && !t) { var u3 = A.m3.find(function (x) { return Number(x.Id) === misUnidades[0].id; }); if (u3 && u3.M2NId !== undefined) { sM2.value = String(u3.M2NId); sM2.onchange(); sM3.value = String(u3.Id); sM3.onchange(); } }
     $('#fBorrador').onclick = function () { guardarParte(false); };
     $('#fEnviar').onclick = function () { guardarParte(true); };
   }
@@ -2163,7 +2166,7 @@
   // Ocultar no cambia permisos ni datos: la aplicación sigue funcionando y la lista se abre con su dirección directa.
   var listasProp;
   function leerListasPropias() {
-    var nombres = ([pref.lista, LISTA_UNIDADES, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+    var nombres = ([pref.lista, UU_LISTA, LISTA_UNIDADES, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     return Promise.all(nombres.map(function (n) {
       return api(web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')?$select=Id,Title,Hidden,RootFolder/ServerRelativeUrl&$expand=RootFolder").then(function (l) { return l; }, function () { return null; });
     })).then(function (r) { listasProp = r.filter(Boolean); }, function () { listasProp = []; });
@@ -2198,7 +2201,92 @@
       .then(function () { return leerBiblioteca(); }).then(function () { toast(ocultar ? 'Biblioteca oculta en «Contenido del sitio»' : 'Biblioteca visible de nuevo'); render(); })
       .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
   }
+  // ---------- Unidad de cada usuario (01/12/2026, petición del usuario) ----------
+  // Lista común del sitio «USUARIOS UNIDADES» (la misma para Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS): cada
+  // persona con su unidad o unidades de M3N. Cuando la lista existe, quien solo es de unidad (sin papel de SUIGE, DIACU, IGE
+  // ni gestor de la lista) da de alta solo en sus unidades y ve todo lo de ellas, lo haya hecho quien lo haya hecho; sin
+  // unidad asignada no puede dar de alta. Mientras la lista no exista, todo sigue como antes.
+  var UU_LISTA = 'USUARIOS UNIDADES';
+  var COLS_UU = [['Persona', 'User', 'Persona'], ['UNIDADESM3N', 'Note', 'Unidades (nº en M3N, separados por ;)'], ['NOMBRESM3N', 'Note', 'Unidades (nombres)'], ['ASIGNADOPOR', 'Text', 'Asignado por']];
+  var uuInfo = null, uuTodas = null, misUnidades = [], uuAux = null, uuEdit = null, uuMsg = '';
+  var urlUU = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(UU_LISTA) + "')"; };
+  var uuIds = function (x) { return String(x || '').split(/[;,\s]+/).filter(function (v) { return /^\d+$/.test(v); }).map(Number); };
+  var aUU = function (x) { return { id: x.Id, persona: x.Persona && x.Persona.Id ? { Id: x.Persona.Id, Title: x.Persona.Title || '', Email: x.Persona.EMail || '' } : { Id: x.PersonaId, Title: '', Email: '' }, ids: uuIds(x.UNIDADESM3N), nombres: String(x.NOMBRESM3N || '').split(/\s*;\s*/).filter(Boolean) }; };
+  var soloUnidad = function () { return !!uuInfo && !esAdmin && !esGestor && !misSuiges.length && !esDiacu && !esIge && !(typeof esSintseg !== 'undefined' && esSintseg); };
+  var uuPermite = function (id) { return !soloUnidad() || misUnidades.some(function (u) { return u.id === Number(id); }); };
+  function cargarMisUnidades() {
+    return api(urlUU() + '?$select=Id,ListItemEntityTypeFullName').then(function (l) {
+      uuInfo = l;
+      return todas(urlUU() + '/items?$top=50&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N&$filter=' + encodeURIComponent('PersonaId eq ' + yo.Id));
+    }).then(function (l) {
+      misUnidades = [];
+      (l || []).forEach(function (x) { var u = aUU(x); u.ids.forEach(function (id, i) { if (!misUnidades.some(function (z) { return z.id === id; })) misUnidades.push({ id: id, nombre: u.nombres[i] || '' }); }); });
+    }, function () { uuInfo = null; misUnidades = []; });
+  }
+  function cargarUUTodas() {
+    if (!uuInfo) { uuTodas = []; return Promise.resolve(); }
+    return Promise.all([todas(urlUU() + '/items?$top=2000&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N,Persona/Id,Persona/Title,Persona/EMail&$expand=Persona').catch(function () { return todas(urlUU() + '/items?$top=2000&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N'); }),
+      cargarAux().then(function (A) { uuAux = A; }, function () { uuAux = null; })]).then(function (r) { uuTodas = r[0].map(aUU); }, function () { uuTodas = []; });
+  }
+  var uuNombreUni = function (id) { var A = uuAux || { m2: [], m3: [] }, x = A.m3.find(function (y) { return Number(y.Id) === Number(id); }); if (!x) return 'unidad ' + id; var m2 = A.m2.find(function (y) { return Number(y.Id) === Number(x.M2NId); }); return (m2 ? m2.Title + ' › ' : '') + x.Title; };
+  function uuSelect(cls, sel, texto) {
+    var A = uuAux; if (!A || !A.m3.length) return '<p class="small muted">Leyendo las unidades de M3N…</p>';
+    var t = sinTildes(texto || '').trim(), m2 = function (x) { var y = A.m2.find(function (z) { return Number(z.Id) === Number(x.M2NId); }); return y ? y.Title : ''; };
+    var ls = A.m3.slice().sort(function (a, b) { return (m2(a) + a.Title).localeCompare(m2(b) + b.Title, 'es'); });
+    return '<select class="' + cls + '" multiple size="6" style="width:100%">' + ls.map(function (x) {
+      var on = (sel || []).indexOf(Number(x.Id)) >= 0 || (!sel && t && t.length > 3 && sinTildes(x.Title).trim() === t);
+      return '<option value="' + x.Id + '"' + (on ? ' selected' : '') + '>' + esc((m2(x) ? m2(x) + ' › ' : '') + x.Title) + '</option>';
+    }).join('') + '</select><p class="small muted">Ctrl + clic para elegir varias.</p>';
+  }
+  function guardarUU(per, ids) {
+    var fila = (uuTodas || []).find(function (u) { return u.persona.Id === per.Id; });
+    var c = { __metadata: { type: uuInfo.ListItemEntityTypeFullName }, Title: per.Title || '', PersonaId: per.Id, UNIDADESM3N: ids.join(';'), NOMBRESM3N: ids.map(uuNombreUni).map(function (n) { return n.split(' › ').pop(); }).join('; '), ASIGNADOPOR: yo.Title };
+    return (fila ? enviarSP(urlUU() + '/items(' + fila.id + ')', c, 'No tienes permiso para cambiar la lista ' + UU_LISTA, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }) : enviarSP(urlUU() + '/items', c, 'No tienes permiso para escribir en la lista ' + UU_LISTA))
+      .then(cargarUUTodas);
+  }
+  function crearListaUU(boton) {
+    if (!window.confirm('Se creará la lista común «' + UU_LISTA + '». Desde ese momento, las personas que solo son de unidad podrán dar de alta únicamente en las unidades que les asignes (y verán todo lo de ellas); mientras no tengan unidad asignada NO podrán dar de alta. Asigna antes las unidades de quienes ya tienen acceso. ¿Crearla?')) return;
+    boton.disabled = true;
+    (uuInfo ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 100, Title: UU_LISTA, Description: 'Unidad o unidades (M3N) de cada usuario: común a las aplicaciones del sitio' }, 'No tienes permiso para crear listas en el sitio'))
+      .then(function () { return todas(urlUU() + '/fields?$select=InternalName&$top=500'); })
+      .then(function (fs) { var n = fs.map(function (f) { return f.InternalName; }); return crearColumnasEn(urlUU(), COLS_UU.filter(function (c) { return n.indexOf(c[0]) < 0; })); })
+      .then(cargarMisUnidades).then(cargarUUTodas).then(function () { listasProp = undefined; toast('Lista ' + UU_LISTA + ' creada: asigna la unidad de cada usuario'); render(); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
+  }
+  function lineaUU() {
+    if (!uuInfo) return '<p class="small">🏠 Unidad de cada usuario: <b>sin activar</b> (las personas de unidad pueden elegir cualquier unidad y solo ven lo suyo). <button data-uucrear="1">Activar: crear la lista «' + esc(UU_LISTA) + '»</button></p>';
+    var sin = (accMiembros || []).filter(function (m) { return !(uuTodas || []).some(function (u) { return u.persona.Id === m.Id && u.ids.length; }); }).length;
+    return '<p class="small">' + (sin ? '⚠ ' : '✔ ') + 'Unidad de cada usuario activada (lista común «' + esc(UU_LISTA) + '»)' + (sin ? ': <b class="txt-bad">' + sin + ' persona' + (sin === 1 ? '' : 's') + ' de ' + esc(ACCESO.grupoBae) + ' sin unidad</b> (no pueden dar de alta). Asígnalas abajo.' : '.') + '</p>';
+  }
+  function vistaUU() {
+    if (!uuInfo) return '';
+    if (uuTodas === null) { cargarUUTodas().then(function () { if (pref.vista === 'accesos') render(); }); return '<div class="card"><p class="muted">Leyendo las unidades de los usuarios…</p></div>'; }
+    var gente = (accMiembros || []).map(function (m) { return { Id: m.Id, Title: m.Title, Email: m.Email || '' }; });
+    uuTodas.forEach(function (u) { if (!gente.some(function (g) { return g.Id === u.persona.Id; })) gente.push(u.persona); });
+    gente.sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); });
+    return '<div class="sec"><span>🏠 Unidad de cada usuario</span><span>' + gente.length + '</span></div><div class="card"><p class="small muted">Común a todas las aplicaciones del sitio. Quien solo es de unidad da de alta en sus unidades y ve todo lo de ellas; sin unidad no puede dar de alta.</p>' +
+      '<table class="t"><tr><th>Persona</th><th>Unidades</th><th></th></tr>' + gente.map(function (g) {
+        var u = uuTodas.find(function (x) { return x.persona.Id === g.Id; }), ids = u ? u.ids : [];
+        if (uuEdit === g.Id) return '<tr><td><b>' + esc(g.Title || 'Persona ' + g.Id) + '</b></td><td colspan="2">' + uuSelect('uuSel', ids) + '<div class="acciones"><button class="prim" data-uuguardar="' + g.Id + '" data-nombre="' + esc(g.Title) + '">💾 Guardar</button><button data-uucancelar="1">Cancelar</button></div></td></tr>';
+        return '<tr><td>' + esc(g.Title || 'Persona ' + g.Id) + '</td><td>' + (ids.length ? esc(ids.map(uuNombreUni).join(' · ')) : '<span class="txt-bad">Sin unidad</span>') + '</td><td><button data-uuedit="' + g.Id + '">' + (ids.length ? '✎ Cambiar' : '＋ Asignar') + '</button></td></tr>';
+      }).join('') + '</table>' + (uuMsg ? '<div class="aviso">' + uuMsg + '</div>' : '') + '</div>';
+  }
+  var _vaccSinUU = vistaAccesos;
+  vistaAccesos = function () { var h = _vaccSinUU.apply(this, arguments); return accEstado === 'ok' && esAdmin ? h + vistaUU() : h; };
+  document.addEventListener('click', function (e) {
+    var el = e.target, x;
+    if ((x = el.closest('[data-uucrear]'))) { crearListaUU(x); return; }
+    if ((x = el.closest('[data-uuedit]'))) { uuEdit = Number(x.dataset.uuedit); uuMsg = ''; if (!uuAux) cargarUUTodas().then(render); render(); return; }
+    if (el.closest('[data-uucancelar]')) { uuEdit = null; render(); return; }
+    if ((x = el.closest('[data-uuguardar]'))) {
+      var ids = Array.prototype.slice.call((x.closest('td').querySelector('.uuSel') || { selectedOptions: [] }).selectedOptions).map(function (o) { return Number(o.value); });
+      x.disabled = true;
+      guardarUU({ Id: Number(x.dataset.uuguardar), Title: x.dataset.nombre }, ids).then(function () { uuEdit = null; uuMsg = '✓ Guardado: ' + esc(x.dataset.nombre) + (ids.length ? ' → ' + esc(ids.map(uuNombreUni).join(' · ')) : ' (sin unidad)'); render(); })
+        .catch(function (er) { x.disabled = false; uuMsg = 'No se pudo guardar: ' + esc(er.message || er); render(); });
+    }
+  });
   function cargarAccesos() {
+    uuTodas = null; if (uuInfo) cargarUUTodas().then(function () { if (pref.vista === 'accesos') render(); });
     if (diacuPropio) todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_DIACU) + "')/users?$select=Id,Title").then(function (l) { diacuMiembros = l; }, function () { diacuMiembros = null; });
     accEstado = 'cargando';
     return Promise.all([
@@ -2267,7 +2355,7 @@
         ' <button class="prim" data-accabrir="1">Permitir que cualquiera solicite acceso</button>') + '</p>' : '') +
       '<p class="small">' + (accGrupos.indexOf(ACCESO.grupoBae) >= 0 ? '✔ Grupo «' + esc(ACCESO.grupoBae) + '» creado (' + (accMiembros ? accMiembros.length : 0) + ' personas).' :
         '✕ Falta el grupo «' + esc(ACCESO.grupoBae) + '» para las unidades que envían el parte CECONSEG. <button class="prim" data-acccreargrupo="1">Crear el grupo</button>') + '</p>' +
-      lineaDiacu() +
+      lineaDiacu() + lineaUU() +
       (accInfo ? '<p class="small">📋 ' + (accInfo.RootFolder && accInfo.RootFolder.ServerRelativeUrl ? '<a href="' + esc(location.origin + accInfo.RootFolder.ServerRelativeUrl) + '" target="_blank" rel="noopener">Abrir la lista «' + esc(ACCESO.lista) + '»</a> · ' : '') +
         '<a href="' + esc(web + '/_layouts/15/SubNew.aspx?List=' + encodeURIComponent('{' + String(accInfo.Id).replace(/[{}]/g, '') + '}') + '&Source=' + encodeURIComponent(location.href)) + '" target="_blank" rel="noopener">🔔 Avisarme por correo de cada solicitud nueva (alerta de SharePoint)</a>' +
         '<br><span class="muted">El aviso de la página va a tu CUENTA, que queda guardada en la descripción de la lista' + (cuentasAviso(accInfo.Description)[String(yo.Email || '').toLowerCase()] ? ' (✔ guardada)' : (ACCESO.avisarCorreos || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(yo.Email || '').toLowerCase()) < 0 ?
@@ -2292,6 +2380,7 @@
       var sug = grupoSugerido(s);
       return '<div class="card turno" data-sol="' + s.id + '">' + ficha(s) +
         '<div class="grid" style="margin-top:8px"><div><label class="lbl">Dar acceso en el grupo</label><select class="accGrupo">' + grupos.map(function (g) { return '<option' + (g === sug ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div>' +
+        (uuInfo ? '<div><label class="lbl">Su unidad (M3N), si es de unidad</label>' + uuSelect('accUni', null, s.unidad) + '</div>' : '') +
         '<div><label class="lbl">Observación al aprobar (opcional, se le envía)</label><input class="accTxt"></div></div>' +
         '<label class="lbl">Motivo del rechazo <span class="muted">(obligatorio para denegar; se le envía por correo y lo verá al entrar)</span></label><textarea class="accMotivo" rows="2"></textarea>' +
         '<div class="acciones"><button class="verde" data-accaprobar="' + s.id + '">✔ Aprobar y dar acceso</button><button class="peligro" data-accdenegar="' + s.id + '">✕ Denegar</button></div><div class="accMsg"></div></div>';
@@ -2316,6 +2405,9 @@
       return enviarSP(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(grupo.replace(/'/g, "''")) + "')/users", { __metadata: { type: 'SP.User' }, LoginName: u.LoginName }, 'No tienes permiso para añadir personas al grupo ' + grupo);
     }) : Promise.resolve();
     alta.then(function () {
+      var su = caja.querySelector('.accUni'), uids = su ? Array.prototype.slice.call(su.selectedOptions).map(function (o) { return Number(o.value); }) : [];
+      return aprobar && uids.length && uuInfo && s.sol ? guardarUU(s.sol, uids) : null;
+    }).then(function () {
       return enviarSP(urlAcc() + '/items(' + id + ')', { __metadata: { type: accInfo.ListItemEntityTypeFullName }, EstadoSolicitud: aprobar ? 'APROBADA' : 'DENEGADA', GrupoAsignado: aprobar ? grupo : '',
         Resolucion: txt, ResueltoPorId: yo.Id, FechaResolucion: new Date().toISOString() }, 'No tienes permiso para modificar la solicitud', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
     }).then(function () {
