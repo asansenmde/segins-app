@@ -153,3 +153,36 @@ En la ficha, dentro de «Comunicación con la empresa»:
 - **📤 Subir el PDF firmado por la empresa.** La empresa lo firma con AutoFirma sobre el mismo archivo. Se comprueba que trae
   las dos firmas y que es el PDF de la unidad con una firma añadida. Se guarda como
   `COMUNICACION-<nº>-firmada-UNIDAD-y-EMPRESA.pdf` y registra el enterado de la empresa.
+
+## 2026-12-01 · 2: Necesidades MESEINS
+
+Pestaña **🧾 Necesidades** con su lista `MESEINS NECESIDADES` (se crea desde la pestaña o desde Ajustes).
+
+- **La unidad pide sin datos clasificados.** Indica:
+  - la necesidad genérica (p. ej. «Medios MESEINS · ZAR · local de transmisiones»), el medio y la ubicación genérica;
+  - la cantidad, la prioridad que pide, una justificación breve y el importe estimado;
+  - y, obligatorio, la **referencia del mensaje remitido por vía confidencial**: nº de salida, fecha de salida y vía.
+
+  Solo se adjuntan documentos no clasificados; el formulario lo avisa.
+- **La SUIGE valora y responde.** Asigna la prioridad y elige la resolución:
+  - autorizada;
+  - autorizada en parte o con condiciones;
+  - pendiente de crédito;
+  - no autorizada por créditos;
+  - no corresponde.
+
+  Cuando no se autoriza del todo, elige un **motivo del catálogo** que se da de alta en Ajustes. Anota la referencia de su
+  respuesta por vía confidencial y puede devolver la necesidad a la unidad.
+- **Elevación a IGE.** Si la necesidad supera el crédito o la competencia de la SUIGE, la eleva a IGE, que resuelve. DIACU
+  queda informada y puede añadir su informe.
+- **Seguimiento hasta la ejecución.** Autorizada › en ejecución (empresa o contrato, inicio y fin previsto) › la unidad da
+  su conformidad › cerrada. Se avisa de lo que lleva más de N días sin responder y de las ejecuciones fuera de la fecha
+  prevista.
+- **Lo común:**
+  - avisos por correo en cada paso (enlace `?nec=`);
+  - bloques en «Pendiente de mi acción»;
+  - indicadores y gráficos;
+  - informe en PDF (por SUIGE, resolución, motivos, medio y prioridad, con importes estimados y autorizados) y CSV;
+  - ficha imprimible;
+  - en Ajustes, los catálogos de motivos y prioridades y los días de respuesta;
+  - «Pasar a histórico» con un selector «Lista»: partes o necesidades.

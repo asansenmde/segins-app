@@ -6414,7 +6414,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-01 · 1';
+  var VERSION = '2026-12-01 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6424,7 +6424,7 @@ var Cipher = {
   var POR_DEFECTO = { sitio: pref.sitio, lista: pref.lista };
   try { var g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g) pref = Object.assign(pref, g, { f: Object.assign(FILTRO0(), g.f || {}) }); } catch (e) { /* sin memoria local */ }
   var guardarPref = function () { try { localStorage.setItem(CLAVE, JSON.stringify(pref)); } catch (e) { /* sin memoria local */ } };
-  var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
+  var idInicial = Number(new URLSearchParams(location.search).get('id')) || null, necInicial = Number(new URLSearchParams(location.search).get('nec')) || null;
 
   // ---------- Valores ----------
   // Partes de los medios electrónicos de seguridad (formulario InfoPath «meseins.xsn» de SUIGESUR, elevado a IGE el 30/11/2026).
@@ -6836,7 +6836,7 @@ var Cipher = {
       if (errLista && [401, 403].indexOf(errLista.status) >= 0) { pantallaAcceso('Colabora no te deja leer la lista.'); return null; }
       if (errLista) throw errLista;
       if (esAdmin) { guardarCuentaAviso(); revisarPendientesAcceso(); }
-      return leerColumnasPartes().then(leerPartes);
+      return leerColumnasPartes().then(leerPartes).then(function (its) { return cargarNecesidades().then(function () { return its; }); });
     }).then(function (its) {
       if (!its) return;
       var ls = its.map(aParte);
@@ -6847,6 +6847,7 @@ var Cipher = {
       $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
       $('#estadoCarga').title = 'Versión de la página: ' + VERSION;
       render();
+      if (necInicial) { var pn = necInicial; necInicial = null; pref.vista = 'necesidades'; render(); if (necs.some(function (x) { return x.id === pn; })) abrirNec(pn); else aviso('La necesidad N-' + pn + ' no está entre las que te corresponden'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* sin historial */ } }
       if (idInicial) {
         var pedido = idInicial; idInicial = null;
         if (items.some(function (x) { return x.id === pedido; })) abrir(pedido); else aviso('El parte nº ' + pedido + ' no está entre los que te corresponden');
@@ -7260,24 +7261,462 @@ var Cipher = {
     return prep + vistaConfig() + '<div id="respCaja">' + vistaResponsables() + '</div>';
   }
   var resultadoTramite = null;
-  var ICO_VISTA = { panel: '🛡️', pendientes: '📥', consulta: '🔎', estadisticas: '📊', estadillo: '📅', contratos: '📜', informe: '📑', accesos: '👥', ajustes: '⚙️' };
-  var SUB_VISTA = { panel: 'Panel y situación', pendientes: 'Esperan mi acción', consulta: 'Buscar y filtrar', estadisticas: 'Cumplimiento de las empresas', estadillo: 'Entregas y revisiones',
+  var ICO_VISTA = { panel: '🛡️', necesidades: '🧾', pendientes: '📥', consulta: '🔎', estadisticas: '📊', estadillo: '📅', contratos: '📜', informe: '📑', accesos: '👥', ajustes: '⚙️' };
+  var SUB_VISTA = { panel: 'Panel y situación', necesidades: 'Peticiones de medios', pendientes: 'Esperan mi acción', consulta: 'Buscar y filtrar', estadisticas: 'Cumplimiento de las empresas', estadillo: 'Entregas y revisiones',
     contratos: 'Plazos y empresas', informe: 'Gráficos · imprimir / PDF', accesos: 'Solicitudes de acceso', ajustes: 'Configuración' };
   function render() {
-    var vistas = [['panel', 'Partes'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['informe', 'Informe detallado']]
+    var vistas = [['panel', 'Partes'], ['necesidades', 'Necesidades'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['informe', 'Informe detallado']]
       .concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : []);
     if ((pref.vista === 'ajustes' || pref.vista === 'accesos') && (!cargadoEn || !esAdmin)) pref.vista = 'panel';
-    var cuenta = { pendientes: cargadoEn ? nPend() : 0, accesos: nPendAcc() };
+    var cuenta = { pendientes: cargadoEn ? nPend() + nPendNec() : 0, necesidades: cargadoEn ? necs.filter(function (n) { return pNSuige(n) || pNIge(n); }).length : 0, accesos: nPendAcc() };
     $('#tabs').innerHTML = vistas.map(function (v) {
       return '<a data-v="' + v[0] + '" class="' + (pref.vista === v[0] ? 'on' : '') + (cuenta[v[0]] ? ' alerta' : '') + '"><span class="ico">' + (ICO_VISTA[v[0]] || '') + '</span><span class="tx">' + v[1] + '</span>' +
         '<small>' + (SUB_VISTA[v[0]] || '') + '</small>' + (cuenta[v[0]] ? '<i>' + cuenta[v[0]] + '</i>' : '') + '</a>';
     }).join('');
     if (!cargadoEn) return;
     $('#vista').innerHTML = (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
-      ({ panel: vistaPanel, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
+      ({ panel: vistaPanel, necesidades: vistaNecesidades, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
     if ($('#respPersonas')) { var fr = filaResp(respEdit); respCampo = campoPersonas($('#respPersonas'), fr ? fr.personas : []); if (!usuariosSitio) cargarUsuarios(); }
   }
   var aviso = function (txt) { $('#estadoCarga').textContent = txt; setTimeout(function () { if (cargadoEn) $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }, 3500); };
+
+  // =====================================================================================================================
+  // ---------- NECESIDADES MESEINS (01/12/2026) ----------
+  // La unidad pide una necesidad de medios sin datos clasificados (medio, ubicación genérica, prioridad y justificación breve)
+  // y da la referencia del mensaje enviado por vía confidencial. La SUIGE valora, prioriza y resuelve (autorizada, en parte,
+  // pendiente de crédito, no autorizada por créditos o no corresponde, con un motivo del catálogo de Ajustes); si supera su
+  // crédito o su competencia la eleva a IGE (DIACU informada). Las autorizadas se siguen hasta su ejecución y la conformidad.
+  var NEC_LISTA = 'MESEINS NECESIDADES';
+  var NES = { BO: 'BORRADOR', DV: 'DEVUELTA A LA UNIDAD', SO: 'SOLICITADA', EL: 'ELEVADA A IGE', PC: 'PENDIENTE DE CREDITO', AU: 'AUTORIZADA', EJ: 'EN EJECUCION', CE: 'CERRADA' };
+  var NFASE = {}; NFASE[NES.SO] = 1; NFASE[NES.EL] = 2; NFASE[NES.PC] = 3; NFASE[NES.AU] = 4; NFASE[NES.EJ] = 5; NFASE[NES.CE] = 10;
+  var NFASE_TXT = { 0: 'Borrador (sin enviar)', 1: 'En la SUIGE: valorar y responder', 2: 'Elevada a IGE', 3: 'Pendiente de crédito', 4: 'Autorizada: pendiente de ejecutar', 5: 'En ejecución', 10: 'Cerrada' };
+  var NRESOL = ['AUTORIZADA', 'AUTORIZADA PARCIALMENTE / CON CONDICIONES', 'PENDIENTE DE CRÉDITO', 'NO AUTORIZADA POR CRÉDITOS', 'NO CORRESPONDE'];
+  var CANALES = ['MENSAJERÍA CLASIFICADA', 'SMD / REGISTRO OFICIAL', 'CORREO OFICIAL EN PAPEL', 'OTRO'];
+  var COLS_NEC = [['ESTADO', 'Text', 'Estado'], ['MANDO1N', 'Number', 'Mando de 1.er nivel (nº)'], ['MANDO2N', 'Number', 'Mando de 2.º nivel (nº)'], ['MANDO3N', 'Number', 'Unidad (nº en M3N)'],
+    ['NOMBRE1N', 'Text', 'Mando de 1.er nivel'], ['NOMBRE2N', 'Text', 'Mando de 2.º nivel'], ['NOMBRE3N', 'Text', 'Unidad'], ['SUIGES', 'Text', 'SUIGE'], ['ANIO', 'Number', 'Año'], ['MESCORRESPONDIENTE', 'Text', 'Mes'],
+    ['ResponsableDeLaInformacion', 'User', 'Responsable de la información'], ['ResponsableDelParte', 'Text', 'Responsable de la petición'],
+    ['TITULONEC', 'Text', 'Necesidad (sin datos clasificados)'], ['MEDIO', 'Text', 'Medio MESEINS'], ['UBICACION', 'Text', 'Ubicación genérica'], ['CANTIDAD', 'Text', 'Cantidad'],
+    ['PRIORIDADUNIDAD', 'Text', 'Prioridad que pide la unidad'], ['JUSTIFICACION', 'Note', 'Justificación (sin datos clasificados)'], ['IMPORTEEST', 'Number', 'Importe estimado (€)'],
+    ['REFCONFIDENCIAL', 'Text', 'Referencia del mensaje por vía confidencial'], ['FECHASALIDA', 'DateTime', 'Fecha de salida del mensaje'], ['CANAL', 'Text', 'Vía de envío'],
+    ['PRIORIDADSUIGE', 'Text', 'Prioridad asignada'], ['RESOLUCION', 'Text', 'Resolución'], ['MOTIVORES', 'Text', 'Motivo'], ['OBSSUIGE', 'Note', 'Observaciones de la SUIGE'],
+    ['REFRESPUESTA', 'Text', 'Referencia de la respuesta por vía confidencial'], ['FECHARESPUESTA', 'DateTime', 'Respondida el'],
+    ['FECHAELEVADO', 'DateTime', 'Elevada a IGE el'], ['MOTIVOELEVADO', 'Note', 'Motivo de la elevación'], ['RESOLUCIONIGE', 'Text', 'Resolución de IGE'], ['OBSIGE', 'Note', 'Observaciones de IGE'],
+    ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
+    ['EMPRESA', 'Text', 'Empresa que la ejecuta'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['IMPORTEAUT', 'Number', 'Importe autorizado (€)'],
+    ['FECHAINICIOEJEC', 'DateTime', 'Inicio de la ejecución'], ['FECHAPREVISTA', 'DateTime', 'Fin previsto'], ['FECHAFIN', 'DateTime', 'Fin de la ejecución'], ['CONFORMIDAD', 'Text', 'Conformidad de la unidad'],
+    ['OBSEJECUCION', 'Note', 'Seguimiento de la ejecución'], ['FECHACIERRE', 'DateTime', 'Cerrada el'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
+  var necInfo = null, necFaltan = [], necs = [], necLeida = false, necDlg = null;
+  var urlNec = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(NEC_LISTA) + "')"; };
+  function aNec(it) {
+    var n = { id: it.Id, estado: String(it.ESTADO || '').trim().toUpperCase(), estadoRaw: it.ESTADO || '', mandoIds: [it.MANDO1N, it.MANDO2N, it.MANDO3N].map(function (v) { return esNum(v) ? Number(v) : null; }),
+      cadena: [it.NOMBRE1N, it.NOMBRE2N, it.NOMBRE3N].map(function (v) { return String(v || '').trim(); }), anio: numero(it.ANIO), mes: it.MESCORRESPONDIENTE || '', respParte: it.ResponsableDelParte || '',
+      titulo: it.TITULONEC || it.Title || '', medio: it.MEDIO || '', ubicacion: it.UBICACION || '', cantidad: it.CANTIDAD || '', prioUni: it.PRIORIDADUNIDAD || '', justif: it.JUSTIFICACION || '', importeEst: numero(it.IMPORTEEST),
+      refConf: it.REFCONFIDENCIAL || '', fSalida: it.FECHASALIDA || '', canal: it.CANAL || '', prio: it.PRIORIDADSUIGE || '', resolucion: it.RESOLUCION || '', motivo: it.MOTIVORES || '', obsSuige: it.OBSSUIGE || '',
+      refResp: it.REFRESPUESTA || '', fResp: it.FECHARESPUESTA || '', fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', resIge: it.RESOLUCIONIGE || '', obsIge: it.OBSIGE || '',
+      infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '', empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), importeAut: numero(it.IMPORTEAUT),
+      fIniEjec: it.FECHAINICIOEJEC || '', fPrevista: it.FECHAPREVISTA || '', fFin: it.FECHAFIN || '', conformidad: it.CONFORMIDAD || '', obsEjec: it.OBSEJECUCION || '', fCierre: it.FECHACIERRE || '',
+      creado: it.Created, modificado: it.Modified, adjuntos: !!it.Attachments, resp: persona(it.ResponsableDeLaInformacion), autor: persona(it.Author), editor: it.Editor && it.Editor.Title, suigesCampo: it.SUIGES || '' };
+    n.suige = normSuige(n.cadena[1]) || normSuige(n.suigesCampo); n.unidad = n.cadena[2] || '';
+    return n;
+  }
+  function cargarNecesidades() {
+    return api(urlNec() + '?$select=Id,Title,ListItemEntityTypeFullName,EffectiveBasePermissions').then(function (l) {
+      necInfo = l;
+      return todas(urlNec() + '/fields?$select=InternalName&$top=500').then(function (fs) {
+        var nm = fs.map(function (f) { return f.InternalName; });
+        necFaltan = COLS_NEC.filter(function (c) { return nm.indexOf(c[0]) < 0; });
+        var sel = ['Id', 'Title', 'Created', 'Modified', 'Attachments'].concat(COLS_NEC.filter(function (c) { return c[1] !== 'User' && c[0] !== 'ObservacionesDelExpediente' && nm.indexOf(c[0]) >= 0; }).map(function (c) { return c[0]; }));
+        ['ResponsableDeLaInformacion', 'Author', 'Editor'].forEach(function (p) { if (p !== 'ResponsableDeLaInformacion' || nm.indexOf(p) >= 0) sel.push(p + '/Id', p + '/Title', p + '/EMail'); });
+        var url = urlNec() + '/items?$top=500&$select=' + sel.join(',') + '&$expand=' + (nm.indexOf('ResponsableDeLaInformacion') >= 0 ? 'ResponsableDeLaInformacion,' : '') + 'Author,Editor';
+        if (verTodo()) return todas(url);
+        var c = ['(AuthorId eq ' + yo.Id + ')'];
+        if (nm.indexOf('ResponsableDeLaInformacion') >= 0) c.push('(ResponsableDeLaInformacionId eq ' + yo.Id + ')');
+        misSuiges.forEach(function (x) { c.push("(SUIGES eq '" + x.replace(/'/g, "''") + "')"); });
+        return todas(url + '&$filter=' + encodeURIComponent(c.join(' or ')));
+      });
+    }).then(function (l) { necs = (l || []).map(aNec); necLeida = true; }, function () { necInfo = null; necs = []; necFaltan = COLS_NEC.slice(); necLeida = true; });
+  }
+  var nfase = function (n) { return NFASE[n.estado] || 0; };
+  var necAbierta = function (n) { var f = nfase(n); return f > 0 && f < 10; };
+  var necMia = function (n) { return soy(n.resp) || soy(n.autor); };
+  var necMiSuige = function (n) { return !!n.suige && misSuiges.indexOf(n.suige) >= 0; };
+  var nTxt = function (n) { var f = nfase(n); if (f === 0 && n.estado === NES.DV) return 'Devuelta a la unidad para corregir'; if (f === 10) return 'Cerrada' + (n.resolucion ? ' · ' + n.resolucion.toLowerCase() : ''); return NFASE_TXT[f] + (f === 1 && n.suige ? ' (' + n.suige + ')' : ''); };
+  var nColor = { 0: 'f0', 1: 'f1', 2: 'f4', 3: 'f3', 4: 'f2', 5: 'f3', 10: 'f5' };
+  var badgeNec = function (n) { var f = nfase(n); return '<span class="badge ' + (f === 0 && n.estado === NES.DV ? 'f6' : nColor[f]) + '">' + esc(nTxt(n)) + '</span>'; };
+  var colResN = function (r) { return /^AUTORIZADA$/.test(r) ? 'f5' : /PARCIAL/.test(r) ? 'f1' : /PENDIENTE/.test(r) ? 'f3' : r ? 'f6' : 'f0'; };
+  var diasNec = function (n) { return diasEntre(n.creado, n.fResp || null); };
+  var necSinResponder = function (n) { return nfase(n) === 1 && diasEntre(n.creado) > (Number(cfg.necDias) || 15); };
+  var necEjecTarde = function (n) { return nfase(n) === 5 && n.fPrevista && new Date(n.fPrevista) < new Date(); };
+  var pNSuige = function (n) { var f = nfase(n); return (f === 1 || f === 3) && (necMiSuige(n) || esGestor); };
+  var pNIge = function (n) { return nfase(n) === 2 && esIge; };
+  var pNDiacu = function (n) { return nfase(n) === 2 && esDiacu; };
+  var pNEjec = function (n) { var f = nfase(n); return (f === 4 || f === 5) && (necMiSuige(n) || esGestor || (f === 5 && necMia(n))); };
+  var pNBorrador = function (n) { return nfase(n) === 0 && (necMia(n) || esGestor); };
+  var pNReabrir = function (n) { return nfase(n) === 10 && (necMiSuige(n) || esIge || esGestor); };
+  var nPendNec = function () { return necs.filter(function (n) { return (nfase(n) === 0 && necMia(n)) || pNSuige(n) || pNIge(n) || (nfase(n) === 5 && necMia(n) && !n.fFin) || (nfase(n) === 4 && necMiSuige(n)); }).length; };
+  function tarjetaNec(n, extra) {
+    return '<div class="card inc' + (n.estado === NES.DV || necSinResponder(n) || necEjecTarde(n) ? ' alta' : '') + '" data-nid="' + n.id + '"><div class="tit">N-' + n.id + ' · ' + esc(n.unidad || 'Unidad') + ' · ' + esc(n.titulo || 'Necesidad') + '</div><div class="meta">' +
+      badgeNec(n) + (n.suige ? '<span class="badge rol">' + esc(n.suige) + '</span>' : '') + (n.prio || n.prioUni ? '<span class="badge ' + (/^1/.test(n.prio || n.prioUni) ? 'f6' : 'f0') + '">' + esc(n.prio ? 'Prioridad ' + n.prio : 'Pide ' + n.prioUni) + '</span>' : '') +
+      (n.resolucion ? '<span class="badge ' + colResN(n.resolucion) + '">' + esc(n.resolucion) + '</span>' : '') + (n.medio ? '<span>🛠 ' + esc(n.medio.toLowerCase()) + '</span>' : '') + (n.ubicacion ? '<span>📍 ' + esc(n.ubicacion) + '</span>' : '') +
+      (n.refConf ? '<span>🔒 ' + esc(n.refConf) + '</span>' : '') + (necSinResponder(n) ? '<span class="badge f6">Sin responder ' + diasEntre(n.creado) + ' días</span>' : '') + (necEjecTarde(n) ? '<span class="badge f6">Ejecución fuera de la fecha prevista</span>' : '') + (extra || '') + '</div></div>';
+  }
+  var nf = { q: '', fase: '', suige: '', resol: '', anio: '' };
+  function vistaNecesidades() {
+    if (!necLeida) { cargarNecesidades().then(render); return '<div class="card"><p class="muted">Leyendo las necesidades…</p></div>'; }
+    if (!necInfo) return '<div class="card"><h3 style="margin-top:0">🧾 Necesidades MESEINS</h3>' + (esAdmin ? '<p>Falta la lista <b>' + esc(NEC_LISTA) + '</b>. <button class="prim" data-neccrear="1">Crear la lista de necesidades</button></p><div id="necMsg"></div>' : '<div class="aviso">La lista de necesidades aún no está preparada: avisa al administrador.</div>') + '</div>';
+    var q = sinTildes(nf.q), ls = necs.filter(function (n) {
+      if (nf.fase === 'abiertas' ? !necAbierta(n) : nf.fase !== '' && String(nfase(n)) !== nf.fase) return false;
+      if (nf.suige && n.suige !== nf.suige) return false; if (nf.resol && (n.resolucion || '(sin resolver)') !== nf.resol) return false; if (nf.anio && String(n.anio) !== nf.anio) return false;
+      if (q && sinTildes([n.id, 'N-' + n.id, n.unidad, n.cadena.join(' '), n.suige, n.titulo, n.medio, n.ubicacion, n.cantidad, n.prioUni, texto(n.justif), n.refConf, n.canal, n.prio, n.resolucion, n.motivo, texto(n.obsSuige), n.refResp,
+        texto(n.motivoElev), n.resIge, texto(n.obsIge), n.empresa, texto(n.obsEjec), n.conformidad, n.resp && n.resp.Title, n.autor && n.autor.Title, nTxt(n)].join(' ')).indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return b.id - a.id; });
+    var c = function (fn) { return necs.filter(fn).length; }, aut = necs.filter(function (n) { return /^AUTORIZADA/.test(n.resolucion); });
+    var anioOps = Object.keys(necs.reduce(function (m, n) { if (n.anio) m[n.anio] = 1; return m; }, {})).sort();
+    return '<div class="card"><h3 style="margin-top:0">🧾 Necesidades MESEINS</h3><p class="small muted">Las unidades piden aquí sus necesidades de medios <b>sin datos clasificados</b>: la necesidad genérica y la referencia del mensaje remitido por vía confidencial. La SUIGE valora, prioriza y responde; si supera su crédito o su competencia la eleva a IGE. Las autorizadas se siguen hasta su ejecución.</p>' +
+      (necFaltan.length && esAdmin ? '<div class="aviso">A la lista le faltan ' + necFaltan.length + ' columnas. <button class="prim" data-neccrear="1">Crearlas</button></div><div id="necMsg"></div>' : '') +
+      '<div class="acciones"><button class="prim" data-necnueva="1">＋ Nueva necesidad</button><button data-necinf="1">🖨 Informe de necesidades (PDF)</button><button data-neccsv="1">⬇ CSV (Excel)</button></div></div>' +
+      '<div class="mini"><div data-nfase="1"><span class="ic r">⏳</span><div><b>' + c(function (n) { return nfase(n) === 1; }) + '</b><span>En la SUIGE' + (c(necSinResponder) ? ' · ' + c(necSinResponder) + ' sin responder' : '') + '</span></div></div>' +
+      '<div data-nfase="2"><span class="ic az">🏛️</span><div><b>' + c(function (n) { return nfase(n) === 2; }) + '</b><span>Elevadas a IGE</span></div></div>' +
+      '<div data-nfase="3"><span class="ic a">💶</span><div><b>' + c(function (n) { return nfase(n) === 3; }) + '</b><span>Pendientes de crédito</span></div></div>' +
+      '<div data-nfase="5"><span class="ic m">🔧</span><div><b>' + c(function (n) { return nfase(n) === 4 || nfase(n) === 5; }) + '</b><span>Autorizadas en ejecución' + (c(necEjecTarde) ? ' · ' + c(necEjecTarde) + ' tarde' : '') + '</span></div></div>' +
+      '<div data-nfase="10"><span class="ic v">✅</span><div><b>' + c(function (n) { return nfase(n) === 10; }) + '</b><span>Cerradas · ' + aut.length + ' autorizadas</span></div></div></div>' +
+      '<div class="card"><div class="grid"><div><label class="lbl">Buscar en todos los campos</label><input id="nq" type="search" value="' + esc(nf.q) + '" placeholder="Unidad, N-nº, medio, referencia, motivo…"></div>' +
+      '<div><label class="lbl">Situación</label>' + sel('nFase', [['abiertas', 'Abiertas']].concat([0, 1, 2, 3, 4, 5, 10].map(function (x) { return [String(x), NFASE_TXT[x]]; })), nf.fase, 'Todas') + '</div>' +
+      '<div><label class="lbl">SUIGE</label>' + sel('nSuige', SUIGES, nf.suige, 'Todas') + '</div><div><label class="lbl">Resolución</label>' + sel('nResol', NRESOL.concat(['(sin resolver)']), nf.resol, 'Todas') + '</div>' +
+      '<div><label class="lbl">Año</label>' + sel('nAnio', anioOps, nf.anio, 'Todos') + '</div></div></div>' +
+      '<div class="sec"><span>Necesidades</span><span>' + ls.length + '</span></div>' + (ls.slice(0, 200).map(function (n) { return tarjetaNec(n); }).join('') || '<div class="card vacio">Ninguna necesidad con estos filtros.</div>') +
+      (necs.length ? '<div class="estadis">' + barras('Resolución', NRESOL.map(function (r) { return [r, c(function (n) { return n.resolucion === r; })]; }).concat([['(sin resolver)', c(function (n) { return !n.resolucion && nfase(n) > 0; })]]), 0, true) +
+        barras('Motivos (no autorizadas, pendientes y no corresponde)', cuenta(necs.filter(function (n) { return n.motivo; }), function (n) { return n.motivo; }), 0, false, '#b71c1c') +
+        barras('Por medio', cuenta(necs.filter(function (n) { return nfase(n) > 0; }), function (n) { return n.medio; }), 0, false, '#6a3d9a') +
+        barras('Por prioridad asignada', cuenta(necs.filter(function (n) { return n.prio; }), function (n) { return n.prio; }), 0, false, '#1d4f91') + '</div>' : '');
+  }
+  function crearListaNec(boton) {
+    boton.disabled = true;
+    (necInfo ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 100, Title: NEC_LISTA, Description: 'Necesidades de medios MESEINS (Unidad → SUIGE → IGE si se eleva), sin datos clasificados' }, 'No tienes permiso para crear listas en el sitio'))
+      .then(function () { return todas(urlNec() + '/fields?$select=InternalName&$top=500'); })
+      .then(function (fs) { var nm = fs.map(function (f) { return f.InternalName; }); return crearColumnasEn(urlNec(), COLS_NEC.filter(function (c) { return nm.indexOf(c[0]) < 0; })); })
+      .then(function () { return ponerEnVista(urlNec(), COLS_NEC.filter(function (c) { return c[1] !== 'Note' && c[0] !== 'ModificadoPorTEXTO'; }).map(function (c) { return c[0]; })); })
+      .then(function () { necLeida = false; listasProp = undefined; return cargarNecesidades(); }).then(function () { toast('Lista de necesidades preparada'); render(); })
+      .catch(function (e) { boton.disabled = false; var m = $('#necMsg'); if (m) m.innerHTML = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; });
+  }
+  // --- Formulario de la unidad ---
+  function formNec(n) {
+    var dlg = $('#dlg'); dlgId = null; necDlg = null;
+    dlg.innerHTML = '<div class="dh"><h2>' + (n ? 'Necesidad N-' + n.id : 'Nueva necesidad MESEINS') + '</h2><button data-cerrar style="background:transparent;color:#fff;border:0;font-size:1.4rem">✕</button></div><div class="db"><p class="muted">Preparando el formulario…</p></div>';
+    dlg.showModal(); dlg.scrollTop = 0;
+    Promise.all([cargarAux(), cargarUsuarios()]).then(function (r) { pintarFormNec(n, r[0]); }).catch(function (e) { $('#dlg .db').innerHTML = '<div class="error">No se pudo preparar el formulario: ' + esc(e.message || e) + '</div>'; });
+  }
+  function pintarFormNec(n, A) {
+    var v = function (k) { return n ? n[k] || '' : ''; };
+    $('#dlg .db').innerHTML = '<form id="fNec" onsubmit="return false"><div class="error" style="font-weight:600">⚠ No escriba información clasificada. Indique solo la necesidad genérica (p. ej. «Medios MESEINS · ZAR · local de transmisiones») y la referencia del mensaje remitido por vía confidencial, donde va el detalle.</div>' +
+      (A.faltan.length ? '<div class="aviso">No se pudieron leer las listas de la cadena de mando: ' + esc(A.detalle || A.faltan.join(', ')) + '. <button type="button" data-reintentaraux="1">↻ Reintentar</button></div>' : '') +
+      '<div class="fsec">Unidad</div><div class="grid"><div><label class="lbl req">Mando de 1.er nivel</label><select name="m1"></select></div><div><label class="lbl req">Mando de 2.º nivel</label><select name="m2"></select></div><div><label class="lbl req">Unidad</label><select name="m3"></select></div></div><p class="small" id="nCadena"></p>' +
+      '<div class="fsec">Necesidad (genérica)</div><div class="grid">' +
+      '<div><label class="lbl req">Necesidad</label><input name="TITULONEC" value="' + esc(v('titulo')) + '" placeholder="Medios MESEINS para el ZAR"></div>' +
+      '<div><label class="lbl req">Medio</label><select name="MEDIO">' + opsHtml(SISTEMAS, v('medio')) + '</select></div>' +
+      '<div><label class="lbl req">Ubicación genérica</label><input name="UBICACION" value="' + esc(v('ubicacion')) + '" placeholder="ZAR, local de transmisiones, perímetro…"></div>' +
+      '<div><label class="lbl">Cantidad</label><input name="CANTIDAD" value="' + esc(v('cantidad')) + '"></div>' +
+      '<div><label class="lbl req">Prioridad que pide la unidad</label><select name="PRIORIDADUNIDAD">' + opsHtml(prioridadesNec(), v('prioUni')) + '</select></div>' +
+      '<div><label class="lbl">Importe estimado (€)</label><input type="number" name="IMPORTEEST" value="' + esc(v('importeEst')) + '"></div></div>' +
+      '<label class="lbl req">Justificación breve (sin datos clasificados)</label><textarea name="JUSTIFICACION">' + esc(texto(v('justif'))) + '</textarea>' +
+      '<div class="fsec">Mensaje por vía confidencial</div><div class="grid">' +
+      '<div><label class="lbl req">Referencia / nº de salida</label><input name="REFCONFIDENCIAL" value="' + esc(v('refConf')) + '"></div>' +
+      '<div><label class="lbl req">Fecha de salida</label><input type="date" name="FECHASALIDA" value="' + esc(fechaSP(v('fSalida'))) + '"></div>' +
+      '<div><label class="lbl req">Vía</label><select name="CANAL">' + opsHtml(CANALES, v('canal')) + '</select></div></div>' +
+      '<div class="fsec">Responsable</div><label class="lbl req">Responsable de la petición</label><div id="nResp"></div>' +
+      '<label class="lbl">Documentos NO clasificados (opcional)</label><input type="file" name="adjuntos" multiple>' +
+      '<div id="nError"></div><div class="acciones"><button type="button" data-cerrar>Cancelar</button><button type="button" id="nBorrador">💾 Guardar borrador</button><button type="button" class="prim" id="nEnviar">📨 Enviar a la SUIGE</button></div></form>';
+    var f = $('#fNec'), campo = function (x) { return f.querySelector('[name="' + x + '"]'); }, val = function (x) { var el = campo(x); return el ? String(el.value || '').trim() : ''; };
+    var pResp = campoPersona($('#nResp'), n && n.resp ? n.resp : { Id: yo.Id, Title: yo.Title, Email: yo.Email });
+    var sM1 = campo('m1'), sM2 = campo('m2'), sM3 = campo('m3'), ini = n ? n.mandoIds.slice() : [null, null, null];
+    var nrm = function (x) { return sinTildes(x).trim().toUpperCase(); }, ige = A.m1.find(function (x) { return nrm(x.Title) === 'IGE'; }) || A.m1.find(function (x) { return /\bIGE\b/.test(nrm(x.Title)); });
+    if (ige && String(ini[0]) !== String(ige.Id)) ini = [ige.Id, ini[1], ini[2]];
+    var hijos3 = function (id) { return A.m3.filter(function (x) { return x.M2NId === undefined || Number(x.M2NId) === Number(id); }); };
+    var hijos2 = function (id) { return A.m2.filter(function (x) { return x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id); }); };
+    var llenar = function (s, l, vv) { s.innerHTML = opsHtml(l.map(function (x) { return [String(x.Id), x.Title]; }), vv == null ? '' : String(vv)); s.disabled = !l.length; };
+    var nombre = function (l, id) { var x = l.find(function (y) { return String(y.Id) === String(id); }); return x ? x.Title : ''; };
+    var pintar = function () { var c = [nombre(A.m1, sM1.value), nombre(A.m2, sM2.value), nombre(A.m3, sM3.value)], s = normSuige(c[1]); $('#nCadena').innerHTML = esc(c.filter(Boolean).join(' - ') || 'Elige la cadena de mando') + (c[1] ? ' · <span class="badge ' + (s ? 'rol' : 'f6') + '">' + (s ? 'Se enviará a ' + esc(s) : 'Sin SUIGE asignada') + '</span>' : ''); };
+    llenar(sM1, ige ? [ige] : A.m1, ini[0]); if (ige) { sM1.value = String(ige.Id); sM1.disabled = true; }
+    llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
+    sM1.onchange = function () { llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ''); llenar(sM3, [], ''); pintar(); };
+    sM2.onchange = function () { llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ''); pintar(); }; sM3.onchange = pintar; pintar();
+    var err = function (m) { $('#nError').innerHTML = '<div class="error">' + esc(m) + '</div>'; $('#nError').scrollIntoView({ block: 'center' }); }, enCurso = false;
+    var guardar = function (enviar) {
+      if (enCurso) return;
+      var resp = pResp.valor(), mn = [nombre(A.m1, sM1.value), nombre(A.m2, sM2.value), nombre(A.m3, sM3.value)], suige = normSuige(mn[1]), faltan = [];
+      if (!sM3.value) faltan.push('unidad');
+      if (enviar) [['TITULONEC', 'necesidad'], ['MEDIO', 'medio'], ['UBICACION', 'ubicación genérica'], ['PRIORIDADUNIDAD', 'prioridad'], ['JUSTIFICACION', 'justificación'], ['REFCONFIDENCIAL', 'referencia del mensaje por vía confidencial'], ['FECHASALIDA', 'fecha de salida'], ['CANAL', 'vía']].forEach(function (x) { if (!val(x[0])) faltan.push(x[1]); });
+      if (enviar && !resp) faltan.push('responsable');
+      if (faltan.length) return err((enviar ? 'Para enviar falta: ' : 'Falta: ') + faltan.join(', ') + '.');
+      if (enviar && !suige) return err('El mando de 2.º nivel elegido no tiene SUIGE asignada.');
+      if (val('FECHASALIDA') && val('FECHASALIDA') > hoy()) return err('La fecha de salida está en el futuro.');
+      var fb = new Date();
+      var c = { __metadata: { type: necInfo.ListItemEntityTypeFullName }, Title: mn[2] + ' · ' + val('TITULONEC'), MANDO1N: Number(sM1.value) || null, MANDO2N: Number(sM2.value) || null, MANDO3N: Number(sM3.value) || null,
+        NOMBRE1N: mn[0], NOMBRE2N: mn[1], NOMBRE3N: mn[2], SUIGES: suige, ANIO: n && n.anio ? n.anio : fb.getFullYear(), MESCORRESPONDIENTE: n && n.mes ? n.mes : MESES_TXT[fb.getMonth()],
+        ResponsableDeLaInformacionId: resp ? resp.Id : null, ResponsableDelParte: resp ? resp.Title : '', TITULONEC: val('TITULONEC'), MEDIO: val('MEDIO'), UBICACION: val('UBICACION'), CANTIDAD: val('CANTIDAD'),
+        PRIORIDADUNIDAD: val('PRIORIDADUNIDAD'), JUSTIFICACION: val('JUSTIFICACION'), IMPORTEEST: val('IMPORTEEST') ? Number(val('IMPORTEEST')) : null, REFCONFIDENCIAL: val('REFCONFIDENCIAL'), FECHASALIDA: aISO(val('FECHASALIDA')), CANAL: val('CANAL'),
+        ESTADO: enviar ? NES.SO : (n && n.estado === NES.DV ? NES.DV : NES.BO), ModificadoPorTEXTO: yo.Title };
+      necFaltan.forEach(function (x) { delete c[x[0]]; });
+      var nota = enviar ? 'NECESIDAD SOLICITADA A ' + suige + ' (ref. confidencial ' + val('REFCONFIDENCIAL') + ')' : 'Borrador guardado';
+      var archivos = Array.prototype.slice.call(campo('adjuntos').files || []);
+      enCurso = true; $('#nBorrador').disabled = $('#nEnviar').disabled = true;
+      (n ? leerNec(n.id).then(function (x) { c.ObservacionesDelExpediente = (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota); return enviarSP(urlNec() + '/items(' + n.id + ')', c, 'No tienes permiso para modificar esta necesidad', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag }).then(function () { return n.id; }); })
+        : enviarSP(urlNec() + '/items', Object.assign({ ObservacionesDelExpediente: anotacion(nota) }, c), 'No tienes permiso para dar de alta necesidades').then(function (x) { return x && (x.Id || x.ID); }))
+        .then(function (id) {
+          return subirAdjNec(id, archivos).then(function () {
+            var nuevo = aNec(Object.assign({ Id: id, Created: n ? n.creado : new Date().toISOString(), ResponsableDeLaInformacion: resp ? { Id: resp.Id, Title: resp.Title, EMail: resp.Email } : null, Author: { Id: yo.Id, Title: yo.Title, EMail: yo.Email } }, c));
+            return (enviar && pref.correo ? avisoNec('solicitada', nuevo, '').then(enviarCorreo) : Promise.resolve(null)).then(function (r) { return anotarAvisoNec(id, r).then(function () { return [id, r]; }); });
+          });
+        }).then(function (x) { return cargarNecesidades().then(function () { enCurso = false; abrirNec(Number(x[0]), '<div class="' + claseCorreo(x[1]) + '">✓ ' + (enviar ? 'Necesidad enviada a ' + esc(suige) + '.' : 'Borrador guardado.') + msgCorreo(x[1]) + '</div>'); render(); }); })
+        .catch(function (e) { enCurso = false; $('#nBorrador').disabled = $('#nEnviar').disabled = false; err('No se pudo guardar: ' + (e.message || e)); });
+    };
+    $('#nBorrador').onclick = function () { guardar(false); }; $('#nEnviar').onclick = function () { guardar(true); };
+  }
+  function leerNec(id) {
+    return api(urlNec() + '/items(' + id + ')?$select=Id,Modified,ESTADO,ObservacionesDelExpediente').then(function (d) { return { datos: d, etag: (d.__metadata && d.__metadata.etag) || '*' }; });
+  }
+  function subirAdjNec(id, archivos) {
+    return archivos.reduce(function (p, f) {
+      return p.then(function () { return Promise.all([obtenerDigest(), f.arrayBuffer()]).then(function (r) { return fetch(urlNec() + '/items(' + id + ")/AttachmentFiles/add(FileName='" + encodeURIComponent(f.name.replace(/'/g, "''")) + "')", { method: 'POST', credentials: 'same-origin', body: r[1], headers: { Accept: 'application/json;odata=verbose', 'X-RequestDigest': r[0] } }); }).catch(function () {}); });
+    }, Promise.resolve());
+  }
+  function anotarAvisoNec(id, r) {
+    if (!id || !r) return Promise.resolve();
+    return leerNec(id).then(function (x) { return enviarSP(urlNec() + '/items(' + id + ')', { __metadata: { type: necInfo.ListItemEntityTypeFullName }, ObservacionesDelExpediente: (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion('AVISO POR CORREO: ' + textoAviso(r)) }, 'Sin permiso', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag }); }).catch(function () {});
+  }
+  // --- Avisos ---
+  var enlaceNec = function (n) { return enlacePagina() + '?nec=' + n.id; };
+  function avisoNec(tipo, n, txt) {
+    var dest = { suige: { g: GRUPO_CORREO.suige(n.suige), e: n.suige || 'IGE' }, diacu: { g: GRUPO_CORREO.diacu, e: 'DIACU' }, ige: { g: GRUPO_CORREO.ige, e: 'IGE' } };
+    var ref = 'N-' + n.id + ' · ' + (n.unidad || 'UNIDAD') + ' · ' + (n.titulo || 'NECESIDAD');
+    var P = {
+      solicitada: { a: dest.suige, cc: [], asunto: 'MESEINS · NECESIDAD SOLICITADA · ' + ref, intro: 'LA UNIDAD HA SOLICITADO UNA NECESIDAD DE MEDIOS MESEINS. EL DETALLE VA EN EL MENSAJE REMITIDO POR VÍA CONFIDENCIAL. LA SUIGE DEBE VALORARLA Y RESPONDER.' },
+      respuesta: { a: [], cc: [], unidad: true, asunto: 'MESEINS · RESPUESTA A LA NECESIDAD: ' + (n.resolucion || '') + ' · ' + ref, intro: 'LA ' + (n.suige || 'SUIGE') + ' HA RESPONDIDO A LA NECESIDAD: ' + (n.resolucion || '') + (n.motivo ? ' (' + n.motivo + ')' : '') + '.' },
+      elevada: { a: dest.ige, cc: dest.suige, mas: [dest.diacu], unidad: true, asunto: 'MESEINS · NECESIDAD ELEVADA A IGE · ' + ref, intro: 'LA ' + (n.suige || 'SUIGE') + ' ELEVA LA NECESIDAD A IGE PARA SU RESOLUCIÓN. DIACU RECIBE COPIA PARA SU INFORMACIÓN.' },
+      resIge: { a: dest.suige, cc: dest.diacu, unidad: true, asunto: 'MESEINS · IGE RESUELVE LA NECESIDAD: ' + (n.resIge || '') + ' · ' + ref, intro: 'IGE HA RESUELTO LA NECESIDAD ELEVADA: ' + (n.resIge || '') + (n.motivo ? ' (' + n.motivo + ')' : '') + '.' },
+      ejecucion: { a: [], cc: dest.suige, unidad: true, asunto: 'MESEINS · NECESIDAD EN EJECUCIÓN · ' + ref, intro: 'LA NECESIDAD AUTORIZADA ESTÁ EN EJECUCIÓN' + (n.empresa ? ' POR ' + n.empresa : '') + (n.fPrevista ? '. FIN PREVISTO: ' + fhTxt(n.fPrevista) : '') + '. AL TERMINAR, LA UNIDAD DEBE DAR SU CONFORMIDAD.' },
+      finalizada: { a: dest.suige, cc: [], asunto: 'MESEINS · NECESIDAD EJECUTADA Y CERRADA · ' + ref, intro: 'LA UNIDAD HA DADO SU CONFORMIDAD (' + (n.conformidad || '') + '). LA NECESIDAD QUEDA CERRADA.' },
+      devuelta: { a: [], cc: [], unidad: true, asunto: 'MESEINS · NECESIDAD DEVUELTA PARA CORREGIR · ' + ref, intro: 'LA SUIGE HA DEVUELTO LA NECESIDAD A LA UNIDAD. CORRÍJALA Y VUELVA A ENVIARLA.' },
+      diacuNota: { a: dest.ige, cc: [], asunto: 'MESEINS · INFORME DE DIACU · ' + ref, intro: 'DIACU HA AÑADIDO SU INFORME A LA NECESIDAD ELEVADA.' },
+      reabierta: { a: dest.suige, cc: [], unidad: true, asunto: 'MESEINS · NECESIDAD REABIERTA · ' + ref, intro: 'LA NECESIDAD SE HA REABIERTO.' }
+    }[tipo];
+    var sinVer = [];
+    return Promise.all([correosDestino(P.a, sinVer), correosDestino(P.cc, sinVer)].concat((P.mas || []).map(function (d) { return correosDestino(d, sinVer); }))).then(function (r) {
+      for (var k = 2; k < r.length; k++) r[1] = r[1].concat(r[k]);
+      [n.resp, n.autor].forEach(apuntarPersona);
+      var gente = P.unidad ? [n.resp && n.resp.Email, n.autor && n.autor.Email] : [];
+      var to = limpia(r[0].concat(gente)), cc = limpia(r[1]).filter(function (x) { return to.indexOf(x) < 0; });
+      if (!to.length) { to = cc; cc = []; }
+      var filas = [['Necesidad', 'N-' + n.id + ' · ' + n.titulo], ['Unidad', n.cadena.filter(Boolean).join(' - ')], ['SUIGE', n.suige], ['Medio', n.medio], ['Ubicación', n.ubicacion], ['Prioridad pedida', n.prioUni],
+        ['Mensaje por vía confidencial', [n.refConf, n.fSalida ? fCorta(fechaSP(n.fSalida)) : '', n.canal ? n.canal.toLowerCase() : ''].filter(Boolean).join(' · ')], ['Prioridad asignada', n.prio], ['Resolución', n.resIge || n.resolucion], ['Motivo', n.motivo],
+        ['Respuesta por vía confidencial', n.refResp], ['Situación', nTxt(n)], ['Tramitado por', yo.Title], [tipo === 'devuelta' ? 'Motivo de la devolución' : 'Comentario', txt]].filter(function (x) { return x[1]; });
+      return { to: to, cc: cc, bcc: [], sinVer: sinVer, asunto: P.asunto, html: htmlCorreo(P.intro, filas, enlaceNec(n)), texto: 'USO OFICIAL\n\n' + P.intro + '\n\n' + filas.map(function (x) { return x[0] + ': ' + x[1]; }).join('\n') + '\n\nAbrir la necesidad: ' + enlaceNec(n) };
+    });
+  }
+  // --- Ficha y acciones ---
+  function abrirNec(id, msg) {
+    var n = necs.find(function (x) { return x.id === id; }); if (!n) return;
+    necDlg = id; dlgId = null;
+    var fila = function (x) { return x[1] ? '<div class="campo"><b>' + esc(x[0]) + '</b><div>' + esc(x[1]) + '</div></div>' : ''; }, txtF = function (x) { return x[1] ? '<div class="campo"><b>' + esc(x[0]) + '</b><div class="texto">' + aHtml(texto(x[1])) + '</div></div>' : ''; };
+    var f = nfase(n), est = function (k) { return f === k ? 'ahora' : f > k ? 'hecho' : ''; };
+    var P = [['Unidad', f === 0 ? 'borrador' : 'pide', f === 0 ? 'ahora' : 'hecho'], ['SUIGE', n.resolucion || 'valora', f === 1 || f === 3 ? 'ahora' : f > 1 ? 'hecho' : ''], ['IGE', n.fElevado ? n.resIge || 'elevada' : 'si se eleva', n.fElevado ? (f === 2 ? 'ahora' : 'hecho') : 'salto'],
+      ['Ejecución', n.fFin ? 'terminada' : n.fIniEjec ? 'en curso' : '—', /^AUTORIZADA/.test(n.resolucion) ? (f === 4 || f === 5 ? 'ahora' : f === 10 ? 'hecho' : '') : 'salto'], ['Cierre', 'CERRADA', f === 10 ? 'hecho' : '']];
+    var dlg = $('#dlg'); if (!dlg.open) dlg.showModal();
+    dlg.innerHTML = '<div class="dh"><h2>N-' + n.id + ' · ' + esc(n.unidad) + ' · ' + esc(n.titulo) + '</h2><button data-cerrar style="background:transparent;color:#fff;border:0;font-size:1.4rem">✕</button></div><div class="db">' + (msg || '') +
+      '<div class="pasos">' + P.map(function (p) { return '<span class="paso ' + p[2] + '"><b>' + (p[2] === 'hecho' ? '✔ ' : p[2] === 'ahora' ? '⏳ ' : p[2] === 'salto' ? '— ' : '') + esc(p[0]) + '</b><small>' + esc(p[1]) + '</small></span>'; }).join('<i>›</i>') + '</div>' +
+      (necSinResponder(n) ? '<div class="error">Sin responder desde hace ' + diasEntre(n.creado) + ' días (plazo de respuesta de la SUIGE: ' + (cfg.necDias || 15) + ' días).</div>' : '') + (necEjecTarde(n) ? '<div class="error">La ejecución ha superado la fecha prevista (' + esc(fhTxt(n.fPrevista)) + ').</div>' : '') +
+      '<div class="ficha"><div><div class="sec" style="margin-top:0"><span>Necesidad</span></div>' +
+      [['Situación', nTxt(n)], ['Unidad', n.cadena.filter(Boolean).join(' - ')], ['SUIGE', n.suige], ['Necesidad', n.titulo], ['Medio', n.medio], ['Ubicación genérica', n.ubicacion], ['Cantidad', n.cantidad], ['Prioridad que pide la unidad', n.prioUni],
+        ['Importe estimado', n.importeEst ? eur(n.importeEst) + ' €' : ''], ['Mensaje por vía confidencial', [n.refConf, n.fSalida ? 'salida ' + fCorta(fechaSP(n.fSalida)) : '', n.canal ? n.canal.toLowerCase() : ''].filter(Boolean).join(' · ')],
+        ['Responsable', n.resp ? n.resp.Title : n.respParte], ['Alta', fHora(n.creado) + (n.autor ? ' · ' + n.autor.Title : '')]].map(fila).join('') + txtF(['Justificación', n.justif]) +
+      '<div class="sec"><span>Documentos (no clasificados)</span></div><div id="nAdj"><p class="small muted">Cargando…</p></div>' +
+      '<div class="acciones">' + (pNBorrador(n) ? '<button class="prim" data-neceditar="' + n.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-necficha="' + n.id + '">🖨 Imprimir ficha / PDF</button></div></div><div>' +
+      '<div class="sec" style="margin-top:0"><span>Respuesta y seguimiento</span></div>' +
+      [['Prioridad asignada', n.prio], ['Resolución de la SUIGE', n.resolucion], ['Motivo', n.motivo], ['Respuesta por vía confidencial', [n.refResp, n.fResp ? fHora(n.fResp) : ''].filter(Boolean).join(' · ')],
+        ['Elevada a IGE', n.fElevado ? fHora(n.fElevado) : ''], ['Resolución de IGE', n.resIge], ['Informe DIACU', n.infDiacu], ['Empresa', n.empresa], ['Importe autorizado', n.importeAut ? eur(n.importeAut) + ' €' : ''],
+        ['Ejecución', [n.fIniEjec ? 'inicio ' + fHora(n.fIniEjec) : '', n.fPrevista ? 'fin previsto ' + fHora(n.fPrevista) : '', n.fFin ? 'fin ' + fHora(n.fFin) : ''].filter(Boolean).join(' · ')], ['Conformidad de la unidad', n.conformidad],
+        ['Días hasta la respuesta', n.fResp ? String(diasNec(n)) : '']].map(fila).join('') +
+      [['Observaciones de la SUIGE', n.obsSuige], ['Motivo de la elevación', n.motivoElev], ['Observaciones de IGE', n.obsIge], ['Observaciones de DIACU', n.obsDiacu], ['Seguimiento de la ejecución', n.obsEjec]].map(txtF).join('') +
+      '<div id="nHist"></div>' + panelNec(n) + '</div></div></div>';
+    dlg.scrollTop = 0;
+    leerNec(n.id).then(function (x) { var h = $('#nHist'); if (h && necDlg === n.id && x.datos.ObservacionesDelExpediente) h.innerHTML = '<div class="campo"><b>Historial</b><div class="texto small">' + aHtml(texto(x.datos.ObservacionesDelExpediente)) + '</div></div>'; n.hist = x.datos.ObservacionesDelExpediente; }).catch(function () {});
+    todas(urlNec() + '/items(' + n.id + ')/AttachmentFiles?$select=FileName,ServerRelativeUrl').then(function (l) {
+      var a = $('#nAdj'); if (!a || necDlg !== n.id) return;
+      a.innerHTML = l.length ? '<ul class="adjs">' + l.map(function (x) { return '<li><a href="' + esc(location.origin + encodeURI(x.ServerRelativeUrl || '')) + '" target="_blank" rel="noopener">' + iconoAdj(x.FileName) + ' ' + esc(x.FileName) + '</a></li>'; }).join('') + '</ul>' : '<p class="small muted">Sin documentos.</p>';
+    }, function () { var a = $('#nAdj'); if (a) a.innerHTML = '<p class="small muted">No se pudieron leer los documentos.</p>'; });
+  }
+  function panelNec(n) {
+    var h = '', obs = function (id, et, v) { return '<label class="lbl">' + et + '</label><textarea id="' + id + '">' + esc(v || '') + '</textarea>'; }, f = nfase(n);
+    if (pNBorrador(n)) h += '<div class="panel turno"><h3>' + (n.estado === NES.DV ? 'Devuelta: corrígela y vuelve a enviarla' : 'Borrador') + '</h3><p class="small">Pulsa «Completar / corregir y enviar».</p></div>';
+    if (pNSuige(n)) h += '<div class="panel turno"><h3>Valoración y respuesta de la SUIGE (' + esc(n.suige) + ')</h3><div class="grid">' +
+      '<div><label class="lbl">Prioridad asignada</label><select id="nvPrio">' + opsHtml(prioridadesNec(), n.prio || n.prioUni) + '</select></div>' +
+      '<div><label class="lbl">Resolución</label><select id="nvRes">' + opsHtml(NRESOL, f === 3 ? '' : n.resolucion) + '</select></div>' +
+      '<div><label class="lbl">Motivo (obligatorio si no se autoriza del todo)</label><select id="nvMot">' + opsHtml(motivosNec(), n.motivo) + '</select></div>' +
+      '<div><label class="lbl">Importe autorizado (€)</label><input type="number" id="nvImp" value="' + esc(n.importeAut || n.importeEst || '') + '"></div>' +
+      '<div><label class="lbl">Referencia de la respuesta por vía confidencial</label><input id="nvRefResp" value="' + esc(n.refResp) + '"></div></div>' +
+      obs('nvObs', 'Observaciones (sin datos clasificados)', texto(n.obsSuige)) + '<div class="acciones"><button class="verde" data-nacc="responder">Responder a la unidad</button></div>' +
+      '<details><summary class="small" style="cursor:pointer"><b>Elevar a IGE</b> (supera el crédito o la competencia de la SUIGE) · <b>devolver a la unidad</b></summary>' + obs('nvElev', 'Motivo de la elevación o de la devolución') +
+      '<div class="acciones"><button class="rojo" data-nacc="elevar">🏛️ Elevar a IGE</button><button class="ambar" data-nacc="devolver">↩ Devolver a la unidad</button></div></details></div>';
+    if (pNIge(n)) h += '<div class="panel turno"><h3>IGE: resolver la necesidad elevada</h3>' + (n.motivoElev ? '<div class="campo"><b>Motivo de la elevación</b><div class="texto">' + aHtml(texto(n.motivoElev)) + '</div></div>' : '') + '<div class="grid">' +
+      '<div><label class="lbl">Resolución</label><select id="nvResIge">' + opsHtml(NRESOL, n.resIge) + '</select></div><div><label class="lbl">Motivo</label><select id="nvMotIge">' + opsHtml(motivosNec(), n.motivo) + '</select></div>' +
+      '<div><label class="lbl">Importe autorizado (€)</label><input type="number" id="nvImpIge" value="' + esc(n.importeAut || n.importeEst || '') + '"></div><div><label class="lbl">Referencia de la respuesta por vía confidencial</label><input id="nvRefIge" value="' + esc(n.refResp) + '"></div></div>' +
+      obs('nvObsIge', 'Observaciones de IGE', texto(n.obsIge)) + '<div class="acciones"><button class="verde" data-nacc="resolverIge">Resolver</button></div></div>';
+    if (pNDiacu(n)) h += '<div class="panel"><h3>DIACU: informe (opcional)</h3>' + selOps('nvDiacu', ['DE ACUERDO', 'CON OBSERVACIONES'], 'Informe') + obs('nvObsDiacu', 'Observaciones', texto(n.obsDiacu)) + '<div class="acciones"><button data-nacc="diacu">Añadir el informe (aviso a IGE)</button></div></div>';
+    if (pNEjec(n)) h += '<div class="panel turno"><h3>' + (f === 4 ? 'Autorizada: iniciar la ejecución' : 'En ejecución: seguimiento y fin') + '</h3><div class="grid">' +
+      (f === 4 ? '<div><label class="lbl">Empresa</label><select id="nvEmp">' + opsHtml(EMPRESAS, n.empresa) + '</select></div><div><label class="lbl">Contrato</label><select id="nvCont">' + opsHtml(contratos.map(function (k) { return [String(k.id), nombreCont(k)]; }), n.contratoId ? String(n.contratoId) : '', '(ninguno)') + '</select></div>' +
+        '<div><label class="lbl">Inicio de la ejecución</label><input type="datetime-local" id="nvIni" value="' + esc(fhLocal(new Date().toISOString())) + '"></div><div><label class="lbl">Fin previsto</label><input type="date" id="nvPrev"></div>' :
+        '<div><label class="lbl">Fin de la ejecución</label><input type="datetime-local" id="nvFin"></div><div><label class="lbl">Conformidad de la unidad</label><select id="nvConf">' + opsHtml(CONFORMIDADES, n.conformidad) + '</select></div>') + '</div>' +
+      obs('nvEjec', f === 4 ? 'Observaciones' : 'Seguimiento (sin datos clasificados)') + '<div class="acciones">' + (f === 4 ? '<button class="verde" data-nacc="iniciar">▶ Iniciar la ejecución (aviso a la unidad)</button>' : '<button data-nacc="seguimiento">💾 Anotar el seguimiento</button><button class="verde" data-nacc="finalizar">✔ Ejecutada: cerrar con la conformidad</button>') + '</div></div>';
+    if (pNReabrir(n)) h += '<div class="panel"><h3>Cerrada</h3><label class="lbl">Motivo para reabrir</label><textarea id="nvReabrir"></textarea><div class="acciones"><button data-nacc="reabrir">↺ Reabrir</button></div></div>';
+    if (!h) h = '<div class="panel"><h3>Situación</h3><p class="small">' + esc(nTxt(n)) + '.</p></div>';
+    return h + '<div id="nAccMsg"></div>';
+  }
+  function accionNec(n, a, boton) {
+    var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, msg = function (cls, t) { var el = $('#nAccMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + t + '</div>'; };
+    var P = { responder: pNSuige, elevar: pNSuige, devolver: pNSuige, resolverIge: pNIge, diacu: pNDiacu, iniciar: pNEjec, seguimiento: pNEjec, finalizar: pNEjec, reabrir: pNReabrir };
+    if (!P[a] || !P[a](n)) return msg('error', 'No te corresponde esta acción en la situación actual.');
+    var c = {}, nota = '', correo = null, txt = '', ok = '', ahora = new Date().toISOString();
+    var estadoDe = function (r) { return /^AUTORIZADA/.test(r) ? NES.AU : /PENDIENTE/.test(r) ? NES.PC : NES.CE; };
+    if (a === 'responder') {
+      var r = v('nvRes'); if (!r) return msg('error', 'Elige la resolución.');
+      if (r !== 'AUTORIZADA' && !v('nvMot')) return msg('error', 'Elige el motivo (catálogo de Ajustes).');
+      txt = v('nvObs');
+      Object.assign(c, { PRIORIDADSUIGE: v('nvPrio'), RESOLUCION: r, MOTIVORES: r === 'AUTORIZADA' ? '' : v('nvMot'), OBSSUIGE: txt, REFRESPUESTA: v('nvRefResp'), FECHARESPUESTA: ahora, IMPORTEAUT: v('nvImp') ? Number(v('nvImp')) : null, ESTADO: estadoDe(r) });
+      if (c.ESTADO === NES.CE) c.FECHACIERRE = ahora;
+      correo = 'respuesta'; nota = 'RESPUESTA DE ' + n.suige + ': ' + r + (c.MOTIVORES ? ' (' + c.MOTIVORES + ')' : '') + ' · prioridad ' + (v('nvPrio') || '—'); ok = 'Respuesta enviada a la unidad: ' + r.toLowerCase() + '.';
+    } else if (a === 'elevar' || a === 'devolver') {
+      txt = v('nvElev'); if (!txt) return msg('error', 'Escribe el motivo.');
+      if (a === 'elevar') { Object.assign(c, { ESTADO: NES.EL, FECHAELEVADO: ahora, MOTIVOELEVADO: txt, PRIORIDADSUIGE: v('nvPrio') || n.prio }); correo = 'elevada'; nota = 'ELEVADA A IGE POR ' + n.suige + ': ' + txt; ok = 'Elevada a IGE; DIACU informada.'; }
+      else { c.ESTADO = NES.DV; correo = 'devuelta'; nota = 'DEVUELTA A LA UNIDAD POR ' + n.suige + ': ' + txt; ok = 'Devuelta a la unidad.'; }
+    } else if (a === 'resolverIge') {
+      var ri = v('nvResIge'); if (!ri) return msg('error', 'Elige la resolución.');
+      if (ri !== 'AUTORIZADA' && !v('nvMotIge')) return msg('error', 'Elige el motivo.');
+      txt = v('nvObsIge');
+      Object.assign(c, { RESOLUCIONIGE: ri, RESOLUCION: ri, MOTIVORES: ri === 'AUTORIZADA' ? '' : v('nvMotIge'), OBSIGE: txt, REFRESPUESTA: v('nvRefIge') || n.refResp, FECHARESPUESTA: ahora, IMPORTEAUT: v('nvImpIge') ? Number(v('nvImpIge')) : null, ESTADO: estadoDe(ri) });
+      if (c.ESTADO === NES.CE) c.FECHACIERRE = ahora;
+      correo = 'resIge'; nota = 'RESOLUCIÓN DE IGE: ' + ri + (c.MOTIVORES ? ' (' + c.MOTIVORES + ')' : ''); ok = 'Resuelta por IGE: ' + ri.toLowerCase() + '.';
+    } else if (a === 'diacu') {
+      if (!v('nvDiacu') && !v('nvObsDiacu')) return msg('error', 'Elige el informe o escribe una observación.');
+      txt = v('nvObsDiacu'); Object.assign(c, { INFORMEDIACU: v('nvDiacu') || n.infDiacu, OBSDIACU: txt }); correo = 'diacuNota'; nota = 'Informe DIACU: ' + (v('nvDiacu') || 'observación'); ok = 'Informe de DIACU añadido.';
+    } else if (a === 'iniciar') {
+      txt = v('nvEjec'); var ct = contratoDe(Number(v('nvCont')));
+      Object.assign(c, { ESTADO: NES.EJ, EMPRESA: v('nvEmp') || (ct && ct.empresa) || '', CONTRATOID: ct ? ct.id : null, FECHAINICIOEJEC: aISO(v('nvIni')) || ahora, FECHAPREVISTA: aISO(v('nvPrev')), OBSEJECUCION: (n.obsEjec ? n.obsEjec + '\n' : '') + (txt ? fHora(ahora) + ' · ' + txt : '') });
+      correo = 'ejecucion'; nota = 'EJECUCIÓN INICIADA' + (c.EMPRESA ? ' POR ' + c.EMPRESA : '') + (v('nvPrev') ? ' · fin previsto ' + fCorta(v('nvPrev')) : ''); ok = 'Ejecución iniciada.';
+    } else if (a === 'seguimiento') {
+      txt = v('nvEjec'); if (!txt) return msg('error', 'Escribe el seguimiento.');
+      c.OBSEJECUCION = (n.obsEjec ? n.obsEjec + '\n' : '') + fHora(ahora) + ' · ' + yo.Title + ' · ' + txt; nota = 'Seguimiento de la ejecución: ' + txt; ok = 'Seguimiento anotado.';
+    } else if (a === 'finalizar') {
+      if (!v('nvFin') || !v('nvConf')) return msg('error', 'Indica cuándo terminó y la conformidad de la unidad.');
+      txt = v('nvEjec'); Object.assign(c, { FECHAFIN: aISO(v('nvFin')), CONFORMIDAD: v('nvConf'), ESTADO: NES.CE, FECHACIERRE: ahora, OBSEJECUCION: (n.obsEjec ? n.obsEjec + '\n' : '') + (txt ? fHora(ahora) + ' · ' + txt : '') });
+      correo = 'finalizada'; nota = 'EJECUTADA · ' + v('nvConf') + ' · NECESIDAD CERRADA'; ok = 'Ejecutada y cerrada.';
+    } else if (a === 'reabrir') {
+      txt = v('nvReabrir'); if (!txt) return msg('error', 'Escribe el motivo.');
+      Object.assign(c, { ESTADO: /^AUTORIZADA/.test(n.resolucion) ? (n.fIniEjec ? NES.EJ : NES.AU) : NES.SO, FECHACIERRE: null }); correo = 'reabierta'; nota = 'REABIERTA: ' + txt; ok = 'Reabierta.';
+    }
+    boton.disabled = true;
+    leerNec(n.id).then(function (x) {
+      if (n.modificado && x.datos.Modified && !mismaFecha(n.modificado, x.datos.Modified)) throw new Error(CONFLICTO);
+      var cuerpo = Object.assign({ __metadata: { type: necInfo.ListItemEntityTypeFullName }, ObservacionesDelExpediente: (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota), ModificadoPorTEXTO: yo.Title }, c);
+      necFaltan.forEach(function (k) { delete cuerpo[k[0]]; });
+      return enviarSP(urlNec() + '/items(' + n.id + ')', cuerpo, 'No tienes permiso para modificar esta necesidad', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag });
+    }).then(function () {
+      var nueva = Object.assign({}, n, aNec(Object.assign({ Id: n.id, Created: n.creado, ResponsableDeLaInformacion: n.resp ? { Id: n.resp.Id, Title: n.resp.Title, EMail: n.resp.Email } : null, Author: n.autor ? { Id: n.autor.Id, Title: n.autor.Title, EMail: n.autor.Email } : null }, necItem(n), c)));
+      return (correo && pref.correo ? avisoNec(correo, nueva, txt).then(enviarCorreo) : Promise.resolve(null)).then(function (r) {
+        return anotarAvisoNec(n.id, r).then(cargarNecesidades).then(function () { render(); abrirNec(n.id, '<div class="' + claseCorreo(r) + '">✓ ' + esc(ok) + msgCorreo(r) + '</div>'); });
+      });
+    }).catch(function (e) { boton.disabled = false; msg('error', 'No se pudo guardar: ' + esc(e.message || e)); });
+  }
+  function necItem(n) {
+    return { ESTADO: n.estadoRaw, MANDO1N: n.mandoIds[0], MANDO2N: n.mandoIds[1], MANDO3N: n.mandoIds[2], NOMBRE1N: n.cadena[0], NOMBRE2N: n.cadena[1], NOMBRE3N: n.cadena[2], SUIGES: n.suigesCampo, ANIO: n.anio, MESCORRESPONDIENTE: n.mes,
+      ResponsableDelParte: n.respParte, TITULONEC: n.titulo, MEDIO: n.medio, UBICACION: n.ubicacion, CANTIDAD: n.cantidad, PRIORIDADUNIDAD: n.prioUni, JUSTIFICACION: n.justif, IMPORTEEST: n.importeEst, REFCONFIDENCIAL: n.refConf,
+      FECHASALIDA: n.fSalida, CANAL: n.canal, PRIORIDADSUIGE: n.prio, RESOLUCION: n.resolucion, MOTIVORES: n.motivo, OBSSUIGE: n.obsSuige, REFRESPUESTA: n.refResp, FECHARESPUESTA: n.fResp, FECHAELEVADO: n.fElevado,
+      MOTIVOELEVADO: n.motivoElev, RESOLUCIONIGE: n.resIge, OBSIGE: n.obsIge, INFORMEDIACU: n.infDiacu, OBSDIACU: n.obsDiacu, EMPRESA: n.empresa, CONTRATOID: n.contratoId, IMPORTEAUT: n.importeAut,
+      FECHAINICIOEJEC: n.fIniEjec, FECHAPREVISTA: n.fPrevista, FECHAFIN: n.fFin, CONFORMIDAD: n.conformidad, OBSEJECUCION: n.obsEjec, FECHACIERRE: n.fCierre };
+  }
+  // --- Catálogos de Ajustes (prioridades y motivos) ---
+  var PRIO_NEC0 = ['1 · URGENTE', '2 · ALTA', '3 · MEDIA', '4 · BAJA'];
+  var MOT_NEC0 = ['Sin crédito en el ejercicio', 'Pendiente de asignación de crédito', 'No es competencia de la SUIGE (corresponde a otro órgano)', 'Cubierto por el contrato de mantenimiento', 'Duplicada con otra petición',
+    'Información insuficiente: ampliar por vía confidencial', 'Pendiente del proyecto de seguridad de la instalación', 'Otro (ver observaciones)'];
+  var prioridadesNec = function () { var l = partirLista(cfg.prioridadesNec || ''); return l.length ? l : PRIO_NEC0; };
+  var motivosNec = function () { var l = partirLista(cfg.motivosNec || ''); return l.length ? l : MOT_NEC0; };
+  // --- Informe y CSV ---
+  var CSV_NEC = ['Nº', 'SUIGE', 'Unidad', 'Año', 'Necesidad', 'Medio', 'Ubicación', 'Cantidad', 'Prioridad pedida', 'Importe estimado', 'Ref. confidencial', 'Salida', 'Vía', 'Prioridad asignada', 'Resolución', 'Motivo', 'Ref. respuesta',
+    'Respondida', 'Días hasta la respuesta', 'Elevada a IGE', 'Resolución IGE', 'Empresa', 'Importe autorizado', 'Inicio ejecución', 'Fin previsto', 'Fin', 'Conformidad', 'Situación', 'Responsable', 'Alta'];
+  var filaNec = function (n) { return ['N-' + n.id, n.suige, n.unidad, n.anio, n.titulo, n.medio, n.ubicacion, n.cantidad, n.prioUni, n.importeEst || '', n.refConf, n.fSalida ? fCorta(fechaSP(n.fSalida)) : '', n.canal, n.prio, n.resolucion, n.motivo, n.refResp,
+    fHora(n.fResp), n.fResp ? diasNec(n) : '', fHora(n.fElevado), n.resIge, n.empresa, n.importeAut || '', fHora(n.fIniEjec), fHora(n.fPrevista), fHora(n.fFin), n.conformidad, nTxt(n), n.resp ? n.resp.Title : n.respParte, fHora(n.creado)]; };
+  var necFiltradas = function () { return necs.filter(function (n) { return nfase(n) > 0 && (!nf.anio || String(n.anio) === nf.anio) && (!nf.suige || n.suige === nf.suige); }); };
+  function csvNec() { var q = function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"'; }; descargar('meseins-necesidades-' + hoy() + '.csv', '﻿' + [CSV_NEC].concat(necFiltradas().map(filaNec)).map(function (r) { return r.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8'); }
+  function informeNec() {
+    var ts = necFiltradas(), tot = ts.length, c = function (l, fn) { return l.filter(fn).length; };
+    var porS = agrupaPor(ts, function (n) { return n.suige; });
+    var fila = function (nom, l, t) {
+      var aut = c(l, function (n) { return /^AUTORIZADA/.test(n.resolucion); }), den = c(l, function (n) { return /NO AUTORIZADA|NO CORRESPONDE/.test(n.resolucion); }), pc = c(l, function (n) { return nfase(n) === 3; });
+      var dm = media(l.filter(function (n) { return n.fResp; }).map(diasNec)), imp = l.reduce(function (s, n) { return s + (n.importeEst || 0); }, 0), ia = l.reduce(function (s, n) { return s + (/^AUTORIZADA/.test(n.resolucion) ? n.importeAut || 0 : 0); }, 0);
+      return '<tr' + (t ? ' class="tot"' : '') + '><td>' + esc(nom) + '</td><td class="n">' + l.length + '</td><td class="n">' + aut + '</td><td class="n">' + pc + '</td><td class="n">' + den + '</td><td class="n">' + c(l, function (n) { return nfase(n) === 1; }) + '</td><td class="n">' + c(l, function (n) { return !!n.fElevado; }) +
+        '</td><td class="n">' + c(l, function (n) { return nfase(n) === 10 && !!n.fFin; }) + '</td><td class="n">' + (dm == null ? '—' : Math.round(dm)) + '</td><td class="n">' + eur(imp) + '</td><td class="n">' + eur(ia) + '</td></tr>';
+    };
+    var cuerpo = ESTILO_INF + '<div class="inf"><p class="nota">' + tot + ' necesidades enviadas' + (nf.anio ? ' · ' + nf.anio : '') + (nf.suige ? ' · ' + nf.suige : '') + '. Sin datos clasificados: el detalle está en los mensajes remitidos por vía confidencial.</p>' +
+      '<h3>1. Por SUIGE</h3><table><tr><th>SUIGE</th><th>Pedidas</th><th>Autorizadas</th><th>Pend. crédito</th><th>No autoriz. / no corresp.</th><th>Sin responder</th><th>Elevadas</th><th>Ejecutadas</th><th>Días resp. (media)</th><th>Importe estimado (€)</th><th>Importe autorizado (€)</th></tr>' +
+      porS.map(function (g) { return fila(g[0], g[1]); }).join('') + fila('TOTAL', ts, true) + '</table>' +
+      '<h3>2. Resolución y motivos</h3><table><tr><th>Resolución</th><th>Nº</th></tr>' + NRESOL.map(function (r) { return '<tr><td>' + esc(r) + '</td><td class="n">' + c(ts, function (n) { return n.resolucion === r; }) + '</td></tr>'; }).join('') + '</table>' +
+      '<table><tr><th>Motivo</th><th>Nº</th></tr>' + cuenta(ts.filter(function (n) { return n.motivo; }), function (n) { return n.motivo; }).sort(function (a, b) { return b[1] - a[1]; }).map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td class="n">' + p[1] + '</td></tr>'; }).join('') + '</table>' +
+      '<h3>3. Por medio y prioridad</h3><table><tr><th>Medio</th><th>Nº</th></tr>' + cuenta(ts, function (n) { return n.medio; }).sort(function (a, b) { return b[1] - a[1]; }).map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td class="n">' + p[1] + '</td></tr>'; }).join('') + '</table>' +
+      '<table><tr><th>Prioridad asignada</th><th>Nº</th><th>Autorizadas</th></tr>' + cuenta(ts.filter(function (n) { return n.prio; }), function (n) { return n.prio; }).sort().map(function (p) { return '<tr><td>' + esc(p[0]) + '</td><td class="n">' + p[1] + '</td><td class="n">' + c(ts, function (n) { return n.prio === p[0] && /^AUTORIZADA/.test(n.resolucion); }) + '</td></tr>'; }).join('') + '</table>' +
+      '<h3>4. Relación</h3><table><tr><th>Nº</th><th>SUIGE</th><th>Unidad</th><th>Necesidad</th><th>Ref. confidencial</th><th>Prioridad</th><th>Resolución</th><th>Motivo</th><th>Situación</th></tr>' +
+      ts.map(function (n) { return '<tr><td>N-' + n.id + '</td><td>' + esc(n.suige) + '</td><td>' + esc(n.unidad) + '</td><td>' + esc(n.titulo) + '</td><td>' + esc(n.refConf) + '</td><td>' + esc(n.prio || n.prioUni) + '</td><td>' + esc(n.resolucion || '—') + '</td><td>' + esc(n.motivo) + '</td><td>' + esc(nTxt(n)) + '</td></tr>'; }).join('') + '</table></div>';
+    ventanaImprimir({ titulo: 'INFORME DE NECESIDADES MESEINS', subtitulo: tot + ' necesidades' + (nf.anio ? ' · ' + nf.anio : '') + (nf.suige ? ' · ' + nf.suige : ''), cuerpo: cuerpo, nombre: 'informe-necesidades-meseins-' + hoy(), apaisado: true });
+  }
+  function fichaNecImp(n) {
+    var tabla = function (f) { return '<table class="f">' + f.filter(function (x) { return x[1]; }).map(function (x) { return '<tr><td class="k">' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>'; };
+    ventanaImprimir({ titulo: 'NECESIDAD MESEINS N-' + n.id, subtitulo: esc(n.unidad) + ' · ' + esc(n.titulo), nombre: 'necesidad-meseins-' + n.id, cuerpo: '<h3>NECESIDAD</h3>' + tabla(CSV_NEC.map(function (k, i) { return [k, String(filaNec(n)[i] == null ? '' : filaNec(n)[i])]; })) +
+      tabla([['Justificación', texto(n.justif)], ['Observaciones de la SUIGE', texto(n.obsSuige)], ['Motivo de la elevación', texto(n.motivoElev)], ['Observaciones de IGE', texto(n.obsIge)], ['Seguimiento de la ejecución', texto(n.obsEjec)], ['Historial', texto(n.hist || '')]]) +
+      '<div class="firmas"><div>Responsable de la unidad</div><div>Negociado de Seguridad (' + esc(n.suige || 'SUIGE') + ')</div></div>' });
+  }
+  // --- Pendientes, Ajustes y eventos del módulo ---
+  var _vpPartes = vistaPendientes;
+  vistaPendientes = function () {
+    var b = function (tit, ls, ver) { return ver && ls.length ? '<div class="sec"><span>' + tit + '</span><span>' + ls.length + '</span></div>' + ls.map(function (n) { return tarjetaNec(n, marcaEspera(n)); }).join('') : ''; };
+    return _vpPartes() + b('Necesidades: mis borradores y devueltas', necs.filter(function (n) { return nfase(n) === 0 && necMia(n); }), true) +
+      b('Necesidades: valorar y responder (SUIGE)', necs.filter(pNSuige), misSuiges.length || esGestor) + b('Necesidades elevadas a IGE', necs.filter(pNIge), esIge) +
+      b('Necesidades autorizadas: iniciar o seguir la ejecución', necs.filter(function (n) { return nfase(n) === 4 && (necMiSuige(n) || esGestor); }), true) +
+      b('Necesidades en ejecución: dar la conformidad al terminar', necs.filter(function (n) { return nfase(n) === 5 && (necMia(n) || necMiSuige(n)); }), true);
+  };
+  var _vaPartes = vistaAjustes;
+  vistaAjustes = function () {
+    return _vaPartes() + '<div class="card"><h3 style="margin-top:0">🧾 Necesidades: catálogos y plazos <span class="small muted">· para todos</span></h3>' +
+      '<p class="small">' + (!necInfo ? '✕ Falta la lista «' + esc(NEC_LISTA) + '». <button class="prim" data-neccrear="1">Crearla</button>' : necFaltan.length ? '✕ Faltan ' + necFaltan.length + ' columnas. <button class="prim" data-neccrear="1">Crearlas</button>' : '✔ Lista «' + esc(NEC_LISTA) + '» con todas sus columnas.') + '</p><div id="necMsg"></div>' +
+      '<div class="grid"><div><label class="lbl">Días para que la SUIGE responda</label><input type="number" id="cNecDias" value="' + esc(cfg.necDias || 15) + '"></div></div>' +
+      '<label class="lbl">Motivos de no autorizar / no corresponde (uno por línea)</label><textarea id="cMotNec" style="min-height:8em">' + esc(motivosNec().join('\n')) + '</textarea>' +
+      '<label class="lbl">Prioridades (una por línea, de más a menos urgente)</label><textarea id="cPrioNec" style="min-height:5em">' + esc(prioridadesNec().join('\n')) + '</textarea>' +
+      '<div class="acciones"><button class="prim" data-necguardar="1">💾 Guardar los catálogos</button></div><div id="necCfgMsg"></div></div>';
+  };
+  function guardarCatNec(boton) {
+    var nuevo = Object.assign({}, cfg, { necDias: Math.max(1, Number($('#cNecDias').value) || 15), motivosNec: partirLista($('#cMotNec').value).join('\n'), prioridadesNec: partirLista($('#cPrioNec').value).join('\n') });
+    var base = String(listaInfo.Description || '').replace(MARCA_CFG, '').trim(), desc = (base ? base + '\n' : '') + '[CONFIG MESEINS]' + JSON.stringify(nuevo) + '[/CONFIG]';
+    boton.disabled = true;
+    enviarSP(urlLista(), { __metadata: { type: 'SP.List' }, Description: desc }, 'No tienes permiso para cambiar la lista', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      .then(function () { listaInfo.Description = desc; cfg = nuevo; toast('Catálogos de necesidades guardados para todos'); render(); })
+      .catch(function (e) { boton.disabled = false; $('#necCfgMsg').innerHTML = '<div class="error">No se pudo guardar: ' + esc(e.message || e) + '</div>'; });
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target, x;
+    if ((x = el.closest('[data-neccrear]'))) { crearListaNec(x); return; }
+    if (el.closest('[data-necnueva]')) { formNec(null); return; }
+    if ((x = el.closest('[data-neceditar]'))) { var ne = necs.find(function (n) { return n.id === Number(x.dataset.neceditar); }); if (ne) formNec(ne); return; }
+    if ((x = el.closest('[data-necficha]'))) { var nf2 = necs.find(function (n) { return n.id === Number(x.dataset.necficha); }); if (nf2) fichaNecImp(nf2); return; }
+    if (el.closest('[data-necinf]')) { informeNec(); return; }
+    if (el.closest('[data-neccsv]')) { csvNec(); return; }
+    if ((x = el.closest('[data-necguardar]')) && esAdmin) { guardarCatNec(x); return; }
+    if ((x = el.closest('[data-nacc]'))) { var na = necs.find(function (n) { return n.id === necDlg; }); if (na) accionNec(na, x.dataset.nacc, x); return; }
+    if ((x = el.closest('[data-nfase]'))) { nf.fase = x.dataset.nfase; render(); return; }
+    if ((x = el.closest('[data-nid]')) && !el.closest('dialog')) { abrirNec(Number(x.dataset.nid)); return; }
+    if ((x = el.closest('[data-nid]')) && el.closest('dialog') && !el.closest('[data-nacc]')) { $('#dlg').close(); abrirNec(Number(x.dataset.nid)); }
+  });
+  document.addEventListener('change', function (e) { var k = { nFase: 'fase', nSuige: 'suige', nResol: 'resol', nAnio: 'anio' }[e.target.id]; if (k) { nf[k] = e.target.value; render(); } });
+  document.addEventListener('input', function (e) { if (e.target.id !== 'nq') return; nf.q = e.target.value; var pos = e.target.selectionStart; render(); var i = $('#nq'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
+  $('#dlg').addEventListener('close', function () { necDlg = null; });
+  // =====================================================================================================================
 
   // ---------- Correo oficial ----------
   // Si la aplicación se abre dentro de una página del portal (iframe), los enlaces de los correos llevan a esa página,
@@ -9036,7 +9475,7 @@ var Cipher = {
   // Ocultar no cambia permisos ni datos: la aplicación sigue funcionando y la lista se abre con su dirección directa.
   var listasProp;
   function leerListasPropias() {
-    var nombres = ([pref.lista, CONT_LISTA, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+    var nombres = ([pref.lista, CONT_LISTA, NEC_LISTA, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     return Promise.all(nombres.map(function (n) {
       return api(web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')?$select=Id,Title,Hidden,RootFolder/ServerRelativeUrl&$expand=RootFolder").then(function (l) { return l; }, function () { return null; });
     })).then(function (r) { listasProp = r.filter(Boolean); }, function () { listasProp = []; });
@@ -9364,8 +9803,9 @@ var Cipher = {
   var HIST_APP = 'MESEINS', HIST_CERRADOS = ['CERRADO', 'SIN NOVEDAD'];
   var hist = { anio: String(new Date().getFullYear()), desde: '1', hasta: '12', abiertos: false, cols: null, regs: null, sel: null, exportado: '', msg: '', ocupado: false };
   var histClave = function () { return [hist.anio, hist.desde, hist.hasta, hist.abiertos ? 1 : 0].join('|') + '|' + (hist.sel || []).map(function (x) { return x.Id; }).join(','); };
-  var histCerrado = function (it) { return HIST_CERRADOS.indexOf(String(it.ESTADO || '').trim().toUpperCase()) >= 0; };
-  var histNombre = function () { return HIST_APP.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-historico-' + hist.anio + (hist.desde !== '1' || hist.hasta !== '12' ? '-' + pad(hist.desde) + 'a' + pad(hist.hasta) : ''); };
+  var histCerrado = function (it) { return (hist.lista === 'nec' ? ['CERRADA'] : HIST_CERRADOS).indexOf(String(it.ESTADO || '').trim().toUpperCase()) >= 0; };
+  var histUrlL = function () { return hist.lista === 'nec' ? urlNec() : urlLista(); }, histNomL = function () { return hist.lista === 'nec' ? NEC_LISTA : pref.lista; };
+  var histNombre = function () { return (hist.lista === 'nec' ? 'meseins-necesidades' : HIST_APP.toLowerCase()).replace(/[^a-z0-9]+/g, '-') + '-historico-' + hist.anio + (hist.desde !== '1' || hist.hasta !== '12' ? '-' + pad(hist.desde) + 'a' + pad(hist.hasta) : ''); };
   function vistaHistorico() {
     if (!esAdmin) return '';
     var anios = []; for (var y = new Date().getFullYear(); y >= 2018; y--) anios.push(String(y));
@@ -9373,7 +9813,7 @@ var Cipher = {
     var s = hist.sel, cerr = s ? s.filter(histCerrado).length : 0, listo = s && hist.exportado === histClave();
     return '<div class="card" id="histCaja"><h3 style="margin-top:0">🗄️ Pasar a histórico</h3>' +
       '<p class="small muted">Para cerrar un año (o unos meses) y empezar un ciclo nuevo: se exporta todo a un ZIP (Excel con todas las columnas, el historial y los datos personales, y los adjuntos de cada registro) para remitirlo a IGE, y después se borra de la lista. Se elige por la <b>fecha de alta</b> de cada registro.</p>' +
-      '<div class="grid"><div><label class="lbl">Año</label><select id="hAnio">' + anios.map(function (a) { return '<option' + (a === hist.anio ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div>' +
+      '<div class="grid"><div><label class="lbl">Lista</label><select id="hLista"><option value="partes"' + (hist.lista !== 'nec' ? ' selected' : '') + '>Partes (' + esc(pref.lista) + ')</option><option value="nec"' + (hist.lista === 'nec' ? ' selected' : '') + '>Necesidades (' + esc(NEC_LISTA) + ')</option></select></div><div><label class="lbl">Año</label><select id="hAnio">' + anios.map(function (a) { return '<option' + (a === hist.anio ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="lbl">Desde</label><select id="hDesde">' + mesOps(hist.desde) + '</select></div><div><label class="lbl">Hasta</label><select id="hHasta">' + mesOps(hist.hasta) + '</select></div></div>' +
       '<p class="small"><label class="check" style="display:inline"><input type="checkbox" id="hAbiertos"' + (hist.abiertos ? ' checked' : '') + '> Incluir también los expedientes <b>abiertos</b> (para empezar de cero; si no, solo los cerrados: ' + esc(HIST_CERRADOS.join(', ')) + ')</label></p>' +
       '<div class="acciones"><button data-histver="1"' + (hist.ocupado ? ' disabled' : '') + '>1. Ver qué entra</button>' +
@@ -9388,7 +9828,7 @@ var Cipher = {
   var histPintar = function (msg, cls) { if (msg !== undefined) hist.msg = msg ? '<div class="' + (cls || 'aviso') + '">' + msg + '</div>' : ''; var c = $('#histCaja'); if (c) c.outerHTML = vistaHistorico(); };
   // Columnas visibles de la lista (todas las de datos) y cómo pedirlas por REST
   function histLeerColumnas() {
-    return todas(urlLista() + '/fields?$select=InternalName,Title,TypeAsString,Hidden&$top=500').then(function (l) {
+    return todas(histUrlL() + '/fields?$select=InternalName,Title,TypeAsString,Hidden&$top=500').then(function (l) {
       var fuera = ['ContentType', 'Attachments', 'Edit', 'LinkTitleNoMenu', 'LinkTitle', 'DocIcon', 'ItemChildCount', 'FolderChildCount', '_UIVersionString', 'AppAuthor', 'AppEditor', 'ComplianceAssetId', '_ComplianceFlags', '_ComplianceTag', '_ComplianceTagWrittenTime', '_ComplianceTagUserId', '_IsRecord'];
       var cols = l.filter(function (f) { return !f.Hidden && fuera.indexOf(f.InternalName) < 0 && f.TypeAsString !== 'Computed'; });
       if (!cols.some(function (f) { return f.InternalName === 'ID'; })) cols.unshift({ InternalName: 'ID', Title: 'ID', TypeAsString: 'Counter' });
@@ -9399,8 +9839,8 @@ var Cipher = {
     var sel = [], exp = [];
     hist.cols.forEach(function (c) { if (c.persona) { sel.push(c.rest + '/Title'); exp.push(c.rest); } else sel.push(c.rest); });
     if (sel.indexOf('Created') < 0) sel.push('Created');
-    var url = urlLista() + '/items?$top=500&$select=' + sel.join(',') + (exp.length ? '&$expand=' + exp.join(',') : '');
-    return todas(url).catch(function () { return todas(urlLista() + '/items?$top=500'); }).then(function (l) { hist.regs = l; });
+    var url = histUrlL() + '/items?$top=500&$select=' + sel.join(',') + (exp.length ? '&$expand=' + exp.join(',') : '');
+    return todas(url).catch(function () { return todas(histUrlL() + '/items?$top=500'); }).then(function (l) { hist.regs = l; });
   }
   function histSeleccionar() {
     var a = Number(hist.anio), d = Number(hist.desde), h = Number(hist.hasta);
@@ -9452,7 +9892,7 @@ var Cipher = {
     s.reduce(function (p, it, i) {
       return p.then(function () {
         var id = it.Id || it.ID; histPintar('Bajando los adjuntos: registro ' + (i + 1) + ' de ' + s.length + '…', 'aviso');
-        return todas(urlLista() + '/items(' + id + ')/AttachmentFiles?$select=FileName,ServerRelativeUrl').catch(function () { return []; }).then(function (adj) {
+        return todas(histUrlL() + '/items(' + id + ')/AttachmentFiles?$select=FileName,ServerRelativeUrl').catch(function () { return []; }).then(function (adj) {
           porId[id] = adj.map(function (a) { return a.FileName; });
           return adj.reduce(function (p2, a) {
             return p2.then(function () {
@@ -9465,7 +9905,7 @@ var Cipher = {
     }, Promise.resolve()).then(function () {
       s.forEach(function (it) { var id = it.Id || it.ID; filas.push(hist.cols.map(function (c) { return histValor(c.n === 'ID' ? id : it[c.rest] !== undefined ? it[c.rest] : it[c.n], c); }).concat([(porId[id] || []).join('; ')])); });
       var csvTxt = '\ufeff' + [cab].concat(filas).map(function (r) { return r.map(q).join(';'); }).join('\r\n');
-      var reg = 'PASO A HISTÓRICO · ' + HIST_APP + '\r\nLista: ' + pref.lista + ' (' + pref.sitio + ')\r\nPeriodo (fecha de alta): ' + descHist() + '\r\n' + (hist.abiertos ? 'Incluye expedientes abiertos' : 'Solo expedientes cerrados') +
+      var reg = 'PASO A HISTÓRICO · ' + HIST_APP + '\r\nLista: ' + histNomL() + ' (' + pref.sitio + ')\r\nPeriodo (fecha de alta): ' + descHist() + '\r\n' + (hist.abiertos ? 'Incluye expedientes abiertos' : 'Solo expedientes cerrados') +
         '\r\nRegistros: ' + s.length + ' (nº ' + s.map(function (it) { return it.Id || it.ID; }).join(', ') + ')\r\nAdjuntos: ' + nAdj + (sinBajar.length ? '\r\nNO se pudieron bajar: ' + sinBajar.join(', ') : '') +
         '\r\nExportado por: ' + (yo ? yo.Title : '') + ' · ' + new Date().toLocaleString('es-ES') + '\r\nVersión de la página: ' + VERSION + '\r\n';
       var zip = hacerZip([{ nombre: histNombre() + '.csv', datos: csvTxt }, { nombre: 'REGISTRO.txt', datos: reg }].concat(ficheros));
@@ -9485,7 +9925,7 @@ var Cipher = {
     s.reduce(function (p, it, i) {
       return p.then(function () {
         var id = it.Id || it.ID; histPintar('Borrando ' + (i + 1) + ' de ' + s.length + '…', 'aviso');
-        return enviarSP(urlLista() + '/items(' + id + ')/recycle()', {}, 'No tienes permiso para eliminar registros').then(function () { ok++; }, function () { mal.push(id); });
+        return enviarSP(histUrlL() + '/items(' + id + ')/recycle()', {}, 'No tienes permiso para eliminar registros').then(function () { ok++; }, function () { mal.push(id); });
       });
     }, Promise.resolve()).then(function () {
       hist.ocupado = false; hist.sel = null; hist.regs = null; hist.exportado = '';
@@ -9512,6 +9952,7 @@ var Cipher = {
   document.addEventListener('change', function (e) {
     var k = { hAnio: 'anio', hDesde: 'desde', hHasta: 'hasta' }[e.target.id];
     if (k) { hist[k] = e.target.value; if (hist.regs) histSeleccionar(); hist.msg = ''; histPintar(); }
+    if (e.target.id === 'hLista') { hist.lista = e.target.value; hist.cols = hist.regs = hist.sel = null; hist.exportado = null; hist.msg = ''; histPintar(); return; }
     if (e.target.id === 'hAbiertos') { hist.abiertos = e.target.checked; if (hist.regs) histSeleccionar(); hist.msg = ''; histPintar(); }
   });
 

@@ -191,6 +191,11 @@ async function escenario(verbose) {
   await tab(p, 'accesos'); await p.waitForTimeout(1500);
   const ta = (await p.innerText('#vista')).replace(/\s+/g, ' ');
   ok(/Crear el grupo «DIACU_MESEINS»/.test(ta) && /Listas de la aplicación/.test(ta) && /MESEINS CONTRATOS/.test(ta) && /Ocultar la biblioteca/.test(ta) && !/SINTSEG/.test(ta), tag + 'Accesos: grupo DIACU_MESEINS, ocultar biblioteca y listas (también la de contratos), sin SINTSEG', ta.slice(0, 400));
+  await tab(p, 'necesidades'); await p.waitForTimeout(600);
+  await p.click('[data-neccrear]'); await p.waitForTimeout(2500);
+  const LN = lista('MESEINS NECESIDADES');
+  ok(LN && LN.campos.some(f => f.InternalName === 'REFCONFIDENCIAL') && LN.campos.some(f => f.InternalName === 'MOTIVORES') && !LN.campos.some(f => /^_x/.test(f.InternalName)), tag + 'crea la lista de necesidades con sus columnas', LN && LN.campos.length);
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
   await p.click('[data-acccreardiacu]'); await p.waitForTimeout(2000);
   ok(!!GRUPOS.DIACU_MESEINS && !OCULTOS.has('DIACU_MESEINS'), tag + 'crea DIACU_MESEINS con los miembros visibles');
   GRUPOS.DIACU_MESEINS.push(31);
@@ -340,6 +345,63 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (SUIGE 2)', errs.join(' | '));
   await c.close();
 
+  // 6b. NECESIDADES: la unidad pide (sin datos clasificados, con la referencia del mensaje confidencial)
+  const nec = () => lista('MESEINS NECESIDADES').items;
+  const pedir = async (tit) => {
+    await tab(p, 'necesidades'); await p.click('[data-necnueva]'); await p.waitForTimeout(1500);
+    await elige(p, '#fNec [name=m2]', 'SUIGESUR'); await elige(p, '#fNec [name=m3]', 'ACUARTELAMIENTO X');
+    await p.fill('#fNec [name=TITULONEC]', tit); await p.selectOption('#fNec [name=MEDIO]', 'CCTV / VIDEOVIGILANCIA'); await p.fill('#fNec [name=UBICACION]', 'ZAR · local de transmisiones');
+    await p.selectOption('#fNec [name=PRIORIDADUNIDAD]', '2 · ALTA'); await p.fill('#fNec [name=JUSTIFICACION]', 'Ver mensaje remitido por vía confidencial');
+    await p.fill('#fNec [name=FECHASALIDA]', new Date(Date.now() - 864e5).toISOString().slice(0, 10)); await p.selectOption('#fNec [name=CANAL]', 'MENSAJERÍA CLASIFICADA');
+  };
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  await pedir('Medios MESEINS para el ZAR'); await p.click('#nEnviar'); await p.waitForTimeout(600);
+  ok(/referencia del mensaje por vía confidencial/.test(await p.textContent('#nError')) && nec().length === 0, tag + 'necesidad: sin la referencia del mensaje confidencial no deja enviar');
+  ok(/No escriba información clasificada/.test(await p.textContent('#dlg')), tag + 'el formulario avisa de no escribir información clasificada');
+  await p.fill('#fNec [name=REFCONFIDENCIAL]', 'SAL-123/26'); correos.length = 0; await p.click('#nEnviar'); await p.waitForTimeout(3000);
+  ok(nec()[0] && nec()[0].ESTADO === 'SOLICITADA' && nec()[0].REFCONFIDENCIAL === 'SAL-123/26' && nec()[0].SUIGES === 'SUIGESUR' && correos.some(m => /NECESIDAD SOLICITADA/.test(m.asunto) && /sur1/.test(m.to.join(' '))), tag + 'necesidad SOLICITADA a la SUIGE con su referencia confidencial y aviso', JSON.stringify(correos.map(m => m.asunto)));
+  await cerrarDlg(p); await pedir('Ampliación de CCTV perimetral'); await p.fill('#fNec [name=REFCONFIDENCIAL]', 'SAL-124/26'); await p.click('#nEnviar'); await p.waitForTimeout(3000);
+  ok(nec().length === 2, tag + 'segunda necesidad enviada');
+  ok(errs.length === 0, tag + 'sin errores de página (necesidades, unidad)', errs.join(' | '));
+  await c.close();
+  // La SUIGE responde a una (no autorizada por créditos, con motivo) y eleva la otra a IGE
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'pendientes'); ok(/Necesidades: valorar y responder/.test(await texto(p)), tag + 'la SUIGE ve las necesidades por responder en Pendientes');
+  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[0].Id + '"]'); await p.waitForTimeout(1200);
+  await p.selectOption('#nvRes', 'NO AUTORIZADA POR CRÉDITOS'); await p.click('[data-nacc=responder]'); await p.waitForTimeout(500);
+  ok(/Elige el motivo/.test(await p.textContent('#nAccMsg')), tag + 'no autorizar exige un motivo del catálogo');
+  await p.selectOption('#nvMot', 'Sin crédito en el ejercicio'); await p.selectOption('#nvPrio', '3 · MEDIA'); await p.fill('#nvRefResp', 'SAL-SUR-77/26'); correos.length = 0;
+  await p.click('[data-nacc=responder]'); await p.waitForTimeout(2500);
+  ok(nec()[0].ESTADO === 'CERRADA' && nec()[0].RESOLUCION === 'NO AUTORIZADA POR CRÉDITOS' && nec()[0].MOTIVORES === 'Sin crédito en el ejercicio' && nec()[0].PRIORIDADSUIGE === '3 · MEDIA' && correos.some(m => /RESPUESTA A LA NECESIDAD/.test(m.asunto) && m.to.includes('i:0#.w|et\\jefex')), tag + 'la SUIGE responde: no autorizada por créditos (motivo, prioridad y referencia de respuesta); avisa a la unidad');
+  await cerrarDlg(p); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await p.evaluate(() => document.querySelector('#dlg details').open = true); await p.fill('#nvElev', 'Supera el crédito de la SUIGE'); correos.length = 0;
+  await p.click('[data-nacc=elevar]'); await p.waitForTimeout(2500);
+  const ne = correos.find(m => /NECESIDAD ELEVADA A IGE/.test(m.asunto)) || { to: [], cc: [] };
+  ok(nec()[1].ESTADO === 'ELEVADA A IGE' && /ige1/.test(ne.to.join(' ')) && /diacu1/.test(ne.to.concat(ne.cc).join(' ')), tag + 'eleva la otra a IGE con DIACU informada', JSON.stringify(ne));
+  ok(errs.length === 0, tag + 'sin errores de página (necesidades, SUIGE)', errs.join(' | '));
+  await c.close();
+  // IGE autoriza; la SUIGE inicia la ejecución; la unidad da la conformidad y se cierra
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await p.selectOption('#nvResIge', 'AUTORIZADA'); await p.fill('#nvImpIge', '12000'); await p.click('[data-nacc=resolverIge]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'AUTORIZADA' && nec()[1].RESOLUCIONIGE === 'AUTORIZADA' && nec()[1].IMPORTEAUT === 12000, tag + 'IGE autoriza la necesidad elevada (importe autorizado)');
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await p.selectOption('#nvEmp', 'SECURITAS'); await p.fill('#nvPrev', new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)); await p.click('[data-nacc=iniciar]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'EN EJECUCION' && nec()[1].EMPRESA === 'SECURITAS' && !!nec()[1].FECHAPREVISTA, tag + 'la SUIGE inicia la ejecución (empresa y fin previsto)');
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  await tab(p, 'pendientes'); ok(/Necesidades en ejecución: dar la conformidad/.test(await texto(p)), tag + 'la unidad ve que debe dar la conformidad');
+  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await p.fill('#nvFin', loc(Date.now() - 36e5)); await p.selectOption('#nvConf', 'CONFORME'); correos.length = 0; await p.click('[data-nacc=finalizar]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'CERRADA' && nec()[1].CONFORMIDAD === 'CONFORME' && correos.some(m => /EJECUTADA Y CERRADA/.test(m.asunto)), tag + 'ejecutada y cerrada con la conformidad de la unidad');
+  await cerrarDlg(p);
+  const csvN = (await descarga(p, () => p.click('[data-neccsv]'))).toString('utf8');
+  ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN), tag + 'CSV de necesidades');
+  ok(errs.length === 0, tag + 'sin errores de página (necesidades, ejecución)', errs.join(' | '));
+  await c.close();
+
   // 7. Estadísticas, informe detallado y CSV (IGE)
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   await tab(p, 'estadisticas'); const tst = await texto(p);
@@ -366,6 +428,9 @@ async function escenario(verbose) {
   await c.close(); ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true })); await tab(p, 'ajustes'); await p.waitForTimeout(800);
   await p.click('[data-histver]'); await p.waitForTimeout(2000);
   ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto entran los cerrados y los estadillos (2)', (await p.textContent('#histCaja')).slice(0, 200));
+  ok(/Motivos de no autorizar/.test(await texto(p)) && /Sin crédito en el ejercicio/.test(await p.$eval('#cMotNec', x => x.value)), tag + 'Ajustes: catálogos de motivos y prioridades de las necesidades');
+  await p.selectOption('#hLista', 'nec'); await p.waitForTimeout(300); await p.click('[data-histver]'); await p.waitForTimeout(2000);
+  ok(/Entran 2 registros/.test(await texto(p)), tag + 'histórico: también se pueden pasar las necesidades cerradas (2)', (await p.textContent('#histCaja')).slice(0, 200));
   ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));
   await c.close();
 

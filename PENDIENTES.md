@@ -125,3 +125,10 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **01/12/2026 · MESEINS 2026-12-01 · 1**: comunicación a la empresa en PDF firmada con AutoFirma por la unidad y devuelta
   firmada por la empresa como enterado (como VSA), y ZIP «Todo para adjuntar». Pendiente del usuario: subir la copia y probar
   la firma con su tarjeta.
+- **01/12/2026 · MESEINS 2026-12-01 · 2**: módulo Necesidades (unidad pide sin datos clasificados con la referencia del mensaje
+  confidencial; la SUIGE prioriza y resuelve con motivos de catálogo; IGE si se eleva, con DIACU informada; seguimiento hasta la
+  ejecución). **Pendiente del usuario:**
+  - subir la copia y crear la lista «MESEINS NECESIDADES» (pestaña Necesidades o Ajustes);
+  - revisar en Ajustes los motivos y las prioridades.
+- **Pendiente (Claude):** añadir «Responsables de los avisos por escalón» a VSA y Pérdidas (como CECONSEG, con los de
+  Incidentes por defecto).
