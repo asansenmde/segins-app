@@ -251,6 +251,19 @@ async function escenario(verbose) {
   ok(!!p2().FECHAENTERADO && p2().PARTEEMPRESA === 'SEC-900' && p2().ENTERADOPOR === 'Centro de servicio' && /ENTRADA · ENTERADO \(parte SEC-900\)/.test(p2().COMUNICACIONES), tag + 'registra el enterado de la empresa con su nº de parte', p2().COMUNICACIONES);
   const cr = await p.textContent('#dlg');
   ok(/Cronología/.test(cr) && /Comunicada a la empresa/.test(cr) && /Enterado de la empresa/.test(cr) && /Tiempo de enterado/.test(cr), tag + 'la ficha muestra la cronología y el tiempo de enterado');
+  // Comunicación en PDF con firmas (como VSA)
+  ok(!!(await p.$('[data-compdf]')) && !!(await p.$('[data-comfirmar]')) && !!(await p.$('[data-comzip]')), tag + 'ofrece la comunicación en PDF, firmarla con AutoFirma y «Todo para adjuntar»');
+  const cpdf = (await descarga(p, () => p.click('[data-compdf]'))).toString('latin1');
+  ok(/^%PDF-1\.4/.test(cpdf) && /COMUNICACI.N DE AVER.A/.test(cpdf) && /POR LA UNIDAD/.test(cpdf) && /ENTERADO: POR LA EMPRESA/.test(cpdf) && /\/Info \d+ 0 R/.test(cpdf), tag + 'PDF de la comunicación con los recuadros de la unidad y del enterado de la empresa');
+  const id2 = p2().Id, nU = 'COMUNICACION-' + id2 + '-firmada-UNIDAD.pdf';
+  (LP.adj = LP.adj || {})[id2] = (LP.adj[id2] || []).concat([nU]);   // la unidad ya la firmó con AutoFirma
+  await cerrarDlg(p); await abrirSol(p, id2); await p.waitForTimeout(800);
+  const zip = await descarga(p, () => p.click('[data-comzip]'));
+  ok(zip.slice(0, 2).toString() === 'PK' && zip.toString('latin1').includes(nU), tag + 'el ZIP para adjuntar lleva la comunicación firmada');
+  await p.setInputFiles('#comEmpFile', { name: 'devuelto.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n/ByteRange [0 1 2 3]\n/ByteRange [0 1 2 3]\n%%EOF') });
+  await p.click('[data-comsubir]'); await p.waitForTimeout(2500);
+  ok(LP.adj[id2].includes('COMUNICACION-' + id2 + '-firmada-UNIDAD-y-EMPRESA.pdf') && /ENTERADO FIRMADO POR LA EMPRESA/.test(p2().COMUNICACIONES), tag + 'sube el PDF con las dos firmas y registra el enterado de la empresa', p2().COMUNICACIONES);
+  ok(/Firmada · /.test(await p.textContent('#detCom')), tag + 'la ficha muestra las dos firmas');
   ok(errs.length === 0, tag + 'sin errores de página (unidad)', errs.join(' | '));
   await c.close();
 

@@ -140,3 +140,16 @@ Antes, la unidad avisaba a la empresa por correo y ponía en copia a los respons
 - Columnas nuevas: `FECHAENTERADO`, `ENTERADOPOR` y `COMUNICACIONES` en partes; `HENTERADO` y `CORREOSCOPIA` en contratos.
   Al subir esta versión, «Crearlas» en el panel y en Contratos (solo añade las que faltan). Mientras tanto, lo demás se guarda
   sin esas columnas.
+
+## 2026-12-01 · 1: comunicación en PDF con firmas (como VSA)
+
+En la ficha, dentro de «Comunicación con la empresa»:
+
+- **⬇ Comunicación en PDF.** Lleva referencia, contrato, plazos, incidencia y la petición de enterado. Tiene dos recuadros:
+  «Por la unidad» y «Enterado: por la empresa».
+- **✍️ Firmar con AutoFirma (unidad).** Se adjunta como `COMUNICACION-<nº>-firmada-UNIDAD.pdf` y queda en la bitácora.
+- **📦 Todo para adjuntar (ZIP).** Junta la comunicación (la firmada, si existe) y los documentos del parte, para arrastrarlos
+  al correo. Outlook no deja que una página adjunte archivos.
+- **📤 Subir el PDF firmado por la empresa.** La empresa lo firma con AutoFirma sobre el mismo archivo. Se comprueba que trae
+  las dos firmas y que es el PDF de la unidad con una firma añadida. Se guarda como
+  `COMUNICACION-<nº>-firmada-UNIDAD-y-EMPRESA.pdf` y registra el enterado de la empresa.

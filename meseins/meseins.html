@@ -6414,7 +6414,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-11-30 · 4';
+  var VERSION = '2026-12-01 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -8040,7 +8040,7 @@ var Cipher = {
       txtF(['Observaciones de la unidad', t.obsUnidad]) +
       '<div class="sec"><span>Documentos adjuntos</span></div><div id="detAdj"><p class="muted small">Cargando…</p></div>' +
       '<div class="acciones">' + (pBorrador(t) ? '<button class="prim" data-editar="' + t.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-fichaimp="' + t.id + '">🖨 Imprimir ficha / PDF</button></div>' +
-      '</div><div><div class="sec" style="margin-top:0"><span>Seguimiento, reclamaciones y valoración</span></div>' + valoraciones(t) + panelComunicacion(t) + '<div id="detRecl">' + panelReclamaciones(t, null) + '</div>' + cronologia(t) + '<div id="detHist"></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
+      '</div><div><div class="sec" style="margin-top:0"><span>Seguimiento, reclamaciones y valoración</span></div>' + valoraciones(t) + '<div id="detCom">' + panelComunicacion(t, null) + '</div><div id="detRecl">' + panelReclamaciones(t, null) + '</div>' + cronologia(t) + '<div id="detHist"></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
     leerElemento(t.id, ['ObservacionesDelExpediente']).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
@@ -8051,6 +8051,7 @@ var Cipher = {
       adjCache[t.id] = l;
       a.innerHTML = l.length ? '<ul class="adjs">' + l.map(function (f) { return '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + iconoAdj(f.nombre) + ' ' + esc(f.nombre) + '</a></li>'; }).join('') + '</ul>' : '<p class="small muted">Sin documentos adjuntos.</p>';
       var r = $('#detRecl'); if (r) r.innerHTML = panelReclamaciones(t, l);
+      var cm = $('#detCom'); if (cm) cm.innerHTML = panelComunicacion(t, l);
     }, function () { var a = $('#detAdj'); if (a) a.innerHTML = '<p class="small muted">No se pudieron leer los adjuntos.</p>'; });
   }
   var adjCache = {};
@@ -8103,7 +8104,7 @@ var Cipher = {
       'Referencia: MESEINS Nº ' + t.id, 'Contrato: ' + (nombreCont(c) || t.contratoTxt || '—'), 'Unidad: ' + t.cadena.filter(Boolean).join(' - '), 'Tipo: ' + t.tipo, 'Sistema: ' + t.sistema + (t.elementos ? ' (' + t.elementos + ')' : ''),
       'Criticidad: ' + t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : ''), 'Inicio: ' + fhTxt(t.fAveria), 'Descripción: ' + texto(t.descripcion), '',
       (s.hR != null || s.hS != null ? 'Plazos del contrato: ' + [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + '.' : ''),
-      'Rogamos respondan a este correo con el ENTERADO y su nº de parte, e indiquen la hora prevista de llegada del técnico.', '', 'Contacto en la unidad: ' + (t.resp ? t.resp.Title : t.respParte), yo.Title].join('\n');
+      'Rogamos respondan a este correo con el ENTERADO y su nº de parte, e indiquen la hora prevista de llegada del técnico. Si se adjunta la comunicación firmada en PDF, devuélvanla firmada con su certificado (AutoFirma) como enterado.', '', 'Contacto en la unidad: ' + (t.resp ? t.resp.Title : t.respParte), yo.Title].join('\n');
     return 'mailto:' + encodeURIComponent(p.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?' + ccEmpresa(t) + 'subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
   }
   var lineaCom = function (dir, txt) { return fHora(new Date()) + ' · ' + dir + ' · ' + txt + ' · ' + yo.Title; };
@@ -8115,7 +8116,7 @@ var Cipher = {
       .then(function () { abrir(t.id, '<div class="okmsg">✓ Comunicación registrada a las ' + new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + '. Envía el correo que se ha abierto en Outlook. Cuando la empresa conteste, registra su enterado y su nº de parte.</div>'); })
       .catch(function (e) { msgAcc('error', 'No se pudo registrar la comunicación: ' + esc(e.message || e)); });
   }
-  function panelComunicacion(t) {
+  function panelComunicacion(t, adj) {
     if (fase(t) === 0 || fase(t) === 11) return '';
     var s = sla(t), p = s.p, puede = pComunicar(t), sinEnt = t.fAviso && !t.fEnterado;
     var h = '<div class="panel' + (puede && (!t.fAviso || (sinEnt && horasEntre(t.fAviso) > (s.hE != null ? s.hE : 4))) ? ' turno' : '') + '"><h3>📡 Comunicación con ' + esc(t.empresa || 'la empresa') + '</h3>' +
@@ -8133,7 +8134,155 @@ var Cipher = {
         '<label class="lbl">Texto (opcional)</label><textarea id="vComTxt" style="min-height:3em"></textarea><label class="lbl">Su correo o parte (opcional: .msg, .pdf…)</label><input type="file" id="comAdj" multiple>' +
         '<div class="acciones"><button data-acc="comEmpresa">📥 Registrar la comunicación de la empresa</button></div></details>';
     }
-    return h + '</div>';
+    return h + bloquePdfCom(t, adj) + '</div>';
+  }
+  // ---------- Comunicación en PDF con firmas, como en VSA (01/12/2026) ----------
+  // La unidad firma con AutoFirma el PDF de la comunicación (recuadro «Por la unidad») y se lo envía a la empresa; la empresa
+  // lo firma sobre el mismo archivo (recuadro «Enterado: por la empresa») y lo devuelve; al subirlo queda registrado su enterado.
+  var FIRMA_COM = { uni: function (id) { return 'COMUNICACION-' + id + '-firmada-UNIDAD.pdf'; }, emp: function (id) { return 'COMUNICACION-' + id + '-firmada-UNIDAD-y-EMPRESA.pdf'; } };
+  var cuentaFirmas = function (bytes) { var x = ''; for (var i = 0; i < bytes.length; i += 0x8000) x += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return (x.match(/\/ByteRange\s*\[/g) || []).length; };
+  function bloquePdfCom(t, adj) {
+    if (!pComunicar(t) && !(adj || []).some(function (f) { return /^COMUNICACION-/.test(f.nombre); })) return '';
+    if (!adj) return '<p class="small muted">📄 Comprobando la comunicación firmada…</p>';
+    var a = function (n) { return adj.find(function (f) { return f.nombre === n; }); }, uni = a(FIRMA_COM.uni(t.id)), emp = a(FIRMA_COM.emp(t.id)), puede = pComunicar(t);
+    var h = '<div style="border-top:1px solid var(--line,#d9dee7);margin-top:8px;padding-top:6px"><b class="small">📄 Comunicación en PDF</b>' +
+      '<div class="campo"><b>Unidad</b><div>' + (uni ? '✔ Firmada · <a href="' + esc(uni.url) + '" target="_blank" rel="noopener">' + esc(uni.nombre) + '</a>' : '<span class="muted">Sin firmar</span>') + '</div></div>' +
+      '<div class="campo"><b>Empresa (enterado)</b><div>' + (emp ? '✔ Firmada · <a href="' + esc(emp.url) + '" target="_blank" rel="noopener">' + esc(emp.nombre) + '</a>' : uni ? '<span class="txt-bad">Pendiente de que ' + esc(t.empresa || 'la empresa') + ' la devuelva firmada</span>' : '<span class="muted">Después de la unidad</span>') + '</div></div>';
+    if (puede) {
+      h += '<div class="acciones"><button data-compdf="' + t.id + '">⬇ Comunicación en PDF</button>' + (!uni ? '<button class="prim" data-comfirmar="' + t.id + '">✍️ Firmar con AutoFirma (unidad)</button>' : '') +
+        '<button data-comzip="' + t.id + '" title="La comunicación (firmada si ya lo está) y los documentos del parte, para arrastrarlos al correo">📦 Todo para adjuntar (ZIP)</button></div>' +
+        '<p class="small muted">Outlook no deja que la página adjunte archivos: descarga el PDF o el ZIP y arrástralo al correo a la empresa.' + (uni && !emp ? ' La empresa firma con AutoFirma <b>sobre el mismo PDF</b> (recuadro «Enterado: por la empresa») y lo devuelve.' : '') + '</p>';
+      if (uni && !emp) h += '<label class="lbl">PDF devuelto por la empresa, ya firmado</label><input type="file" accept="application/pdf,.pdf" id="comEmpFile"><div class="acciones"><button data-comsubir="' + t.id + '">📤 Subir el PDF firmado por la empresa (registra su enterado)</button></div>';
+    }
+    return h + '<div id="comFirmaMsg"></div></div>';
+  }
+  var msgCom = function (cls, html) { var el = $('#comFirmaMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + html + '</div>'; };
+  function pdfComunicacion(t) {
+    var s = sla(t), c = s.contrato, p = s.p;
+    var M = 50, W = 495, ARR = 790, ABA = 60, paginas = [], pg = null, y = 0;
+    var cad = function (x) { return '(' + aWinAnsi(x).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') + ')'; };
+    var txt = function (x, yy, f, tam, str) { pg.push('BT /' + f + ' ' + tam + ' Tf ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' Td ' + cad(str) + ' Tj ET'); };
+    var nueva = function () { pg = []; paginas.push(pg); y = ARR; };
+    var hueco = function (h) { if (y - h < ABA) nueva(); };
+    var parrafo = function (str, f, tam, sep) { partir(str, f, tam, W).forEach(function (l) { hueco(tam + 3); txt(M, y - tam, f, tam, l); y -= tam + 3; }); y -= sep || 0; };
+    var titulo = function (str) { hueco(40); y -= 8; pg.push('0.106 0.227 0.361 rg ' + M + ' ' + (y - 16) + ' ' + W + ' 18 re f 0 g'); pg.push('1 g'); txt(M + 6, y - 12, 'F2', 10, str); pg.push('0 g'); y -= 26; };
+    var dato = function (x) { if (!x[1]) return; var ls = partir(x[1], 'F1', 9.5, W - 160); hueco(ls.length * 12.5); txt(M, y - 9.5, 'F2', 9.5, x[0]); ls.forEach(function (l) { txt(M + 160, y - 9.5, 'F1', 9.5, l); y -= 12.5; }); y -= 1.5; };
+    nueva();
+    txt(M, y - 9, 'F1', 9, 'EJÉRCITO DE TIERRA · INSPECCIÓN GENERAL DEL EJÉRCITO'); y -= 14;
+    txt(M, y - 9, 'F2', 9, (t.suige || 'SUIGE') + ' · ' + (t.unidad || 'UNIDAD')); y -= 28;
+    parrafo('COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + (t.criticidad === 'CRÍTICA' ? ' · URGENTE' : ''), 'F2', 14, 4);
+    txt(M, y - 9.5, 'F1', 9.5, 'Referencia: MESEINS Nº ' + t.id + '   ·   A: ' + (t.empresa || 'empresa adjudicataria')); y -= 22;
+    titulo('CONTRATO');
+    [['Contrato', nombreCont(c) || t.contratoTxt || 'no registrado'], ['Nº de expediente', c && c.exp], ['Acuerdo marco', p.marco ? nombreCont(p.marco) : ''],
+      ['Plazos contractuales', [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + (t.criticidad === 'CRÍTICA' ? ' (avería crítica)' : '')]].forEach(dato);
+    titulo('INCIDENCIA');
+    [['Unidad', t.cadena.filter(Boolean).join(' - ')], ['Tipo', t.tipo], ['Sistema', t.sistema + (t.elementos ? ' · ' + t.elementos : '')], ['Criticidad', t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : '')],
+      ['Inicio', fhTxt(t.fAveria)], ['Comunicada', t.fAviso ? fhTxt(t.fAviso) : fhTxt(new Date().toISOString())], ['Descripción', texto(t.descripcion)], ['Contacto en la unidad', t.resp ? t.resp.Title : t.respParte]].forEach(dato);
+    titulo('SE SOLICITA');
+    parrafo('La intervención de la empresa conforme al contrato. Se ruega devolver este documento firmado electrónicamente (AutoFirma, recuadro «Enterado: por la empresa») como enterado, indicando su nº de parte y la hora prevista de llegada del técnico.', 'F1', 10, 6);
+    hueco(150); titulo('FIRMAS');
+    var cajas = [[M, y - 110, M + 235, y - 15], [M + 260, y - 110, M + W, y - 15]];
+    [['POR LA UNIDAD', t.resp ? t.resp.Title : t.respParte], ['ENTERADO: POR LA EMPRESA', t.empresa]].forEach(function (e, k) {
+      var cj = cajas[k]; txt(cj[0], cj[3] + 6, 'F2', 9, e[0] + (e[1] ? ' · ' + e[1] : ''));
+      pg.push('0.6 G 0.8 w ' + cj[0] + ' ' + cj[1].toFixed(1) + ' ' + (cj[2] - cj[0]) + ' ' + (cj[3] - cj[1]) + ' re S 0 G');
+    });
+    var n = paginas.length, gen = fHora(new Date());
+    paginas.forEach(function (pp, i) {
+      pg = pp; var uso = 'USO OFICIAL', w = anchoTxt(uso, 'F2', 8);
+      txt((595 - w) / 2, 818, 'F2', 8, uso); txt((595 - w) / 2, 22, 'F2', 8, uso);
+      var pie = 'Comunicación MESEINS Nº ' + t.id + ' · generada el ' + gen + ' · página ' + (i + 1) + ' de ' + n;
+      txt((595 - anchoTxt(pie, 'F1', 7.5)) / 2, 36, 'F1', 7.5, pie);
+    });
+    var objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
+    paginas.forEach(function (pp) {
+      var cc = pp.join('\n') + '\n';
+      objs.push('<< /Length ' + cc.length + ' >>\nstream\n' + cc + 'endstream');
+      objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (objs.length) + ' 0 R >>');
+      kids.push(objs.length + ' 0 R');
+    });
+    objs[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>';
+    objs.push('<< /Title ' + cad('Comunicación MESEINS Nº ' + t.id) + ' /Producer (MESEINS) >>');   // /Info indirecto (AutoFirma)
+    var info = objs.length, out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') +
+      'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    var bytes = new Uint8Array(out.length);
+    for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return { bytes: bytes, paginas: n, cajas: cajas };
+  }
+  // Anotar en el historial y en COMUNICACIONES releyendo el elemento (los adjuntos cambian su fecha de modificación)
+  function anotarCom(t, extra, nota, linea) {
+    return leerTipos().then(function () { return leerElemento(t.id, ['ObservacionesDelExpediente', 'COMUNICACIONES']); }).then(function (x) {
+      var c = Object.assign({ __metadata: { type: listaInfo.ListItemEntityTypeFullName }, ObservacionesDelExpediente: (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota),
+        COMUNICACIONES: (x.datos.COMUNICACIONES ? x.datos.COMUNICACIONES + '\n' : '') + linea, ModificadoPorTEXTO: yo.Title }, extra || {});
+      return enviarSP(urlLista() + '/items(' + t.id + ')', ajustarCuerpo(c), 'No tienes permiso para modificar este parte', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag });
+    });
+  }
+  function quitarAdjunto(id, nombre) {
+    return leerAdjuntos(id).catch(function () { return []; }).then(function (l) {
+      if (!l.some(function (f) { return f.nombre === nombre; })) return null;
+      return enviarSP(urlLista() + '/items(' + id + ")/AttachmentFiles/getByFileName('" + encodeURIComponent(nombre) + "')", {}, 'No tienes permiso para quitar adjuntos', { 'X-HTTP-Method': 'DELETE', 'IF-MATCH': '*' }).catch(function () { return null; });
+    });
+  }
+  function firmarComunicacion(t, boton) {
+    if (!iniciarAfirma()) return msgCom('error', 'No se pudo preparar la comunicación con AutoFirma en este navegador (usa Edge o Chrome, no el modo Internet Explorer).');
+    boton.disabled = true;
+    var doc = pdfComunicacion(t), cj = doc.cajas[0];
+    msgCom('aviso', '⏳ Abriendo AutoFirma… Si el navegador pregunta, pulsa «Abrir». Elige tu certificado y escribe el PIN.');
+    var params = ['signaturePage=' + doc.paginas, 'signaturePositionOnPageLowerLeftX=' + (cj[0] + 4), 'signaturePositionOnPageLowerLeftY=' + Math.round(cj[1] + 4), 'signaturePositionOnPageUpperRightX=' + (cj[2] - 4),
+      'signaturePositionOnPageUpperRightY=' + Math.round(cj[3] - 4), 'layer2Text=Firmado por $$SUBJECTCN$$ el $$SIGNDATE=dd/MM/yyyy HH:mm$$', 'layer2FontSize=8', 'signReason=Comunicación MESEINS Nº ' + t.id + ': firma de la unidad'].join('\n');
+    AutoScript.sign(aBase64(doc.bytes), 'SHA512withRSA', 'PAdES', params, function (b64) {
+      var nombre = FIRMA_COM.uni(t.id);
+      subirAdjuntos(t.id, [new File([deBase64(b64)], nombre, { type: 'application/pdf' })]).then(function (fallos) {
+        if (fallos.length) throw new Error('no se pudo adjuntar el PDF firmado');
+        return anotarCom(t, null, 'COMUNICACIÓN FIRMADA POR LA UNIDAD CON AUTOFIRMA: ' + nombre, lineaCom('SALIDA', 'COMUNICACIÓN FIRMADA POR LA UNIDAD (PDF ' + nombre + ')'));
+      }).then(cargar).then(function () { abrir(t.id, '<div class="okmsg">✓ Comunicación firmada y adjuntada. Descárgala («📦 Todo para adjuntar») y envíasela a la empresa con el botón del correo.</div>'); })
+        .catch(function (e) { boton.disabled = false; msgCom('error', 'Firmado, pero no se pudo guardar: ' + esc(e.message || e)); });
+    }, function (tipo, msg) { boton.disabled = false; msgCom('error', esc(explicarAfirma(tipo, msg))); });
+  }
+  function subirComunicacionEmpresa(t, boton) {
+    var inp = $('#comEmpFile'), f = inp && inp.files && inp.files[0];
+    if (!f) return msgCom('error', 'Elige el PDF que ha devuelto la empresa.');
+    boton.disabled = true;
+    var nombre = FIRMA_COM.emp(t.id);
+    Promise.all([f.arrayBuffer(), leerAdjuntos(t.id)]).then(function (r) {
+      var pdf = new Uint8Array(r[0]), a = r[1].find(function (x) { return x.nombre === FIRMA_COM.uni(t.id); });
+      if (String.fromCharCode.apply(null, pdf.subarray(0, 5)) !== '%PDF-') throw new Error('El archivo no es un PDF.');
+      var n = cuentaFirmas(pdf);
+      if (n < 2) throw new Error('El PDF tiene ' + n + ' firma' + (n === 1 ? '' : 's') + ': falta la de la empresa (deben verse dos, la de la unidad y la de la empresa).');
+      return (a ? fetch(a.url, { credentials: 'same-origin' }).then(function (x) { return x.ok ? x.arrayBuffer() : null; }).catch(function () { return null; }) : Promise.resolve(null)).then(function (orig) {
+        if (orig) {
+          var o = new Uint8Array(orig), igual = o.length < pdf.length;
+          for (var i = 0; igual && i < o.length; i++) if (o[i] !== pdf[i]) igual = false;
+          if (!igual && !window.confirm('Este PDF no parece el que firmó la unidad con una firma añadida (puede ser otro documento o se ha vuelto a guardar). ¿Subirlo igualmente?')) throw 0;
+        }
+        msgCom('aviso', '⏳ Subiendo el PDF firmado por la empresa…');
+        return quitarAdjunto(t.id, nombre).then(function () { return subirAdjuntos(t.id, [new File([pdf], nombre, { type: 'application/pdf' })]); })
+          .then(function (fallos) { if (fallos.length) throw new Error('no se pudo adjuntar el PDF'); });
+      });
+    }).then(function () {
+      var ahora = new Date().toISOString();
+      return anotarCom(t, t.fEnterado ? null : { FECHAENTERADO: ahora, ENTERADOPOR: 'Firma electrónica de la empresa' }, 'ENTERADO DE ' + (t.empresa || 'LA EMPRESA') + ': COMUNICACIÓN FIRMADA POR LA EMPRESA (' + nombre + ')',
+        lineaCom('ENTRADA', 'ENTERADO FIRMADO POR LA EMPRESA (PDF con las dos firmas)'));
+    }).then(cargar).then(function () { abrir(t.id, '<div class="okmsg">✓ Comunicación firmada por la empresa incorporada' + (t.fEnterado ? '' : ': queda registrado su enterado') + '.</div>'); })
+      .catch(function (e) { boton.disabled = false; if (e !== 0) msgCom('error', esc(e.message || e)); });
+  }
+  // ZIP con la comunicación (la firmada más reciente, o la generada) y los documentos del parte, para arrastrarlo al correo
+  function zipComunicacion(t, boton) {
+    boton.disabled = true; msgCom('aviso', '⏳ Preparando el ZIP…');
+    leerAdjuntos(t.id).catch(function () { return []; }).then(function (l) {
+      var firmada = l.find(function (f) { return f.nombre === FIRMA_COM.emp(t.id); }) || l.find(function (f) { return f.nombre === FIRMA_COM.uni(t.id); });
+      var otros = l.filter(function (f) { return !/^COMUNICACION-/.test(f.nombre); });
+      return Promise.all((firmada ? [firmada] : []).concat(otros).map(function (f) {
+        return fetch(f.url, { credentials: 'same-origin' }).then(function (x) { return x.ok ? x.arrayBuffer() : null; }).then(function (b) { return b ? { nombre: f.nombre, datos: new Uint8Array(b) } : null; }, function () { return null; });
+      })).then(function (fs) {
+        fs = fs.filter(Boolean);
+        if (!firmada) fs.unshift({ nombre: 'COMUNICACION-' + t.id + '.pdf', datos: pdfComunicacion(t).bytes });
+        descargar('MESEINS-' + t.id + '-para-la-empresa.zip', hacerZip(fs), 'application/zip');
+        boton.disabled = false; msgCom('okmsg', '✓ ZIP descargado (' + fs.length + ' documento' + (fs.length === 1 ? '' : 's') + '): arrástralo al correo a la empresa.');
+      });
+    }).catch(function (e) { boton.disabled = false; msgCom('error', 'No se pudo preparar: ' + esc(e.message || e)); });
   }
   // Cronología del parte: todo lo que ha pasado, en orden, con el tiempo desde el aviso a la empresa
   var deFH = function (x) { var m = String(x || '').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})/); return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]) : null; };
@@ -9404,6 +9553,12 @@ var Cipher = {
     if (el.closest('[data-reintentaraux]')) { aux = null; estAux = null; formulario(null); return; }
     if (el.closest('[data-cfgguardar]') && esAdmin) { guardarConfig(el.closest('[data-cfgguardar]'), false); return; }
     if (el.closest('[data-cfgdefecto]') && esAdmin) { guardarConfig(el.closest('[data-cfgdefecto]'), true); return; }
+    var cpd = el.closest('[data-compdf]'), cfi = el.closest('[data-comfirmar]'), czi = el.closest('[data-comzip]'), csu = el.closest('[data-comsubir]');
+    if (cpd || cfi || czi || csu) {
+      var tcm = items.find(function (x) { return x.id === Number((cpd || cfi || czi || csu).dataset[cpd ? 'compdf' : cfi ? 'comfirmar' : czi ? 'comzip' : 'comsubir']); });
+      if (tcm) { if (cpd) descargar('COMUNICACION-' + tcm.id + '.pdf', pdfComunicacion(tcm).bytes, 'application/pdf'); else if (cfi) firmarComunicacion(tcm, cfi); else if (czi) zipComunicacion(tcm, czi); else subirComunicacionEmpresa(tcm, csu); }
+      return;
+    }
     var ofi = el.closest('[data-oficio]');
     if (ofi) { e.preventDefault(); var to = items.find(function (x) { return x.id === dlgId; }); if (to) descargarOficio(to, Number(ofi.dataset.oficio)); return; }
     var fof = el.closest('[data-firmaroficio]');

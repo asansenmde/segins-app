@@ -122,3 +122,6 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   con nota y recomendaciones. **Pendiente del usuario:**
   - subir la copia y pulsar «Crearlas» (3 columnas en partes y 2 en contratos);
   - en cada contrato, poner el plazo de enterado y los correos de copia de los responsables.
+- **01/12/2026 · MESEINS 2026-12-01 · 1**: comunicación a la empresa en PDF firmada con AutoFirma por la unidad y devuelta
+  firmada por la empresa como enterado (como VSA), y ZIP «Todo para adjuntar». Pendiente del usuario: subir la copia y probar
+  la firma con su tarjeta.
