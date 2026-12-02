@@ -127,6 +127,20 @@ Si a quien pide acceso le salen vacíos «Mando de 2.º nivel» y «Unidad», es
 **«Permitir que cualquiera lea las unidades»**: da «Leer» a los usuarios del dominio en esas tres listas y conserva sus
 permisos. Mientras tanto, el formulario le avisa y le deja escribir la unidad a mano.
 
+## SINTSEG fuera del ciclo: IGE registra su oficio en un solo paso (02/12/2026, versión 2026-12-02 · 3)
+
+SINTSEG solo entra en el ciclo si existe el grupo «SINTSEG_CESION» **y tiene a alguien**. Mientras no, el circuito es:
+
+1. **Unidad → SUIGE → IGE.**
+2. **IGE consulta a SINTSEG por oficio, fuera de la plataforma.**
+3. **IGE registra el oficio de respuesta y traslada a la SUIGE.** Con su respuesta pulsa «Registrar y trasladar a la SUIGE»
+   (lo que resuelve SINTSEG, condiciones o motivo, referencia del oficio obligatoria, fecha, el oficio adjunto y un comentario
+   opcional para la SUIGE).
+4. **SUIGE → unidad.** El expediente pasa directamente a «Respuesta en la SUIGE» y el aviso va a la SUIGE con DIACU en copia.
+
+Desaparecen el paso «Consultado a SINTSEG» y el aviso de IGE a sí misma. IGE puede seguir rechazando sin consultar a SINTSEG.
+En Accesos, si el grupo existe pero está vacío, se avisa de que SINTSEG no entra en el ciclo.
+
 ## SINTSEG contesta por oficio (02/12/2026, versión 2026-12-02 · 2)
 
 SINTSEG hoy no usa la plataforma: IGE le consulta por oficio, recibe su oficio de respuesta y lo registra en la solicitud

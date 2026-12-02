@@ -154,5 +154,7 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   subir la copia (sustituye a la · 2) y pulsar «Crearlas» en Necesidades (4 columnas nuevas en total).
 - **02/12/2026 · Cesión 2026-12-02 · 2**: IGE registra siempre la resolución que SINTSEG le manda por oficio (aunque exista el
   grupo SINTSEG_CESION). **Pendiente del usuario:** subir la copia.
+- **02/12/2026 · Cesión 2026-12-02 · 3**: sin nadie en SINTSEG_CESION, IGE registra el oficio de SINTSEG y lo traslada a la SUIGE en un
+  solo paso. **Pendiente del usuario:** subir la copia (sustituye a la · 2).
 - **02/12/2026 · MESEINS 2026-12-02 · 4**: quien es solo de unidad no ve Contratos ni Priorizar (no gestiona). **Pendiente del
   usuario:** subir la copia (sustituye a la · 3).

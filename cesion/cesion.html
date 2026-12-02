@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-02 · 2';
+  var VERSION = '2026-12-02 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -305,12 +305,20 @@
   // SINTSEG (26/11/2026): hoy no está en Colabora. Mientras no exista el grupo «SINTSEG_CESION», IGE le hace la consulta fuera
   // de la aplicación y registra aquí su resolución (con su referencia y el oficio adjunto). Cuando SINTSEG se integre, basta
   // con crear el grupo en Accesos y meter a sus personas: desde ese momento resuelven ellos en la aplicación y les llegan los avisos.
-  var GRUPO_SINTSEG = 'SINTSEG_CESION', sintsegPropio = false, sintsegMiembros = null, esSintseg = false;
+  var GRUPO_SINTSEG = 'SINTSEG_CESION', sintsegPropio = false, sintsegGrupo = false, sintsegMiembros = null, esSintseg = false;
+  // 02/12/2026: SINTSEG solo entra en el ciclo si su grupo existe y tiene a alguien. Si no, IGE registra en un solo paso el oficio
+  // de SINTSEG (autoriza o no) y lo traslada directamente a la SUIGE: no hay paso «Consultado a SINTSEG» ni avisos de IGE a sí misma.
   function leerGrupoSintseg() {
     return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')?$select=Id,OnlyAllowMembersViewMembership")
-      .then(function (g) { sintsegPropio = !!(g && g.Id); grupoOculto[GRUPO_SINTSEG] = !!(g && g.OnlyAllowMembersViewMembership); }, function () { sintsegPropio = false; });
+      .then(function (g) {
+        sintsegGrupo = sintsegPropio = !!(g && g.Id); grupoOculto[GRUPO_SINTSEG] = !!(g && g.OnlyAllowMembersViewMembership);
+        // Sus miembros solo se miran si el grupo deja verlos (si no, Colabora pide la contraseña): vacío = SINTSEG fuera del ciclo
+        if (sintsegGrupo && !grupoOculto[GRUPO_SINTSEG]) return todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')/users?$select=Id,Title")
+          .then(function (l) { sintsegMiembros = l; if (!l.length) sintsegPropio = false; }, function () {});
+      }, function () { sintsegPropio = sintsegGrupo = false; });
   }
   function lineaSintseg() {
+    if (sintsegGrupo && (!sintsegPropio || (sintsegMiembros && !sintsegMiembros.length))) return '<p class="small">⚠ Existe el grupo «' + esc(GRUPO_SINTSEG) + '» pero <b>no tiene a nadie</b>: SINTSEG no entra en el ciclo e IGE registra su oficio y lo traslada a la SUIGE. Cuando SINTSEG use la plataforma, añade a sus personas al grupo.</p>';
     if (sintsegPropio) return '<p class="small">✔ SINTSEG en la aplicación: grupo «' + esc(GRUPO_SINTSEG) + '»' + (sintsegMiembros ? ' (' + sintsegMiembros.length + ' persona' + (sintsegMiembros.length === 1 ? '' : 's') + (sintsegMiembros.length ? ': ' + esc(sintsegMiembros.map(function (u) { return u.Title; }).join(', ')) : '') + ')' : '') + '. Resuelven ellos las consultas y reciben sus avisos.' + aviOculto(GRUPO_SINTSEG) + '</p>';
     return '<p class="small">🏛️ SINTSEG: hoy está fuera de Colabora; IGE le consulta por oficio y registra aquí su resolución. Cuando se integre: <button data-acccrearsintseg="1">Crear el grupo «' + esc(GRUPO_SINTSEG) + '»</button> <span class="muted">(y añade a sus personas; desde ese momento resuelven ellos en la aplicación)</span></p>';
   }
@@ -1585,7 +1593,14 @@
     }
     if (pDiacu(t)) h += '<div class="panel"><h3>' + (t.infDiacu ? 'Informe de DIACU (puedes cambiarlo)' : 'DIACU: informe opcional') + '</h3><p class="small muted">DIACU está informada: su informe llega a IGE, pero no para la solicitud.</p>' +
       selOps('vDiacu', INFORMES, 'Informe') + obs('oDiacu', 'Observaciones de DIACU', texto(t.obsDiacu)) + '<div class="acciones"><button data-acc="diacuIge">Añadir el informe de DIACU (aviso a IGE)</button></div></div>';
-    if (pIge(t)) h += '<div class="panel' + (fase(t) === 3 ? ' turno' : '') + '"><h3>IGE: consultar a SINTSEG</h3>' + selOps('vIge', INFORMES, 'Propuesta de IGE (obligatoria)') + obs('oIge', 'Observaciones de IGE para SINTSEG') +
+    if (pIge(t) && !sintsegPropio) h += '<div class="panel turno"><h3>IGE: registrar la resolución de SINTSEG (oficio) y trasladarla a la SUIGE</h3>' +
+      '<p class="small">SINTSEG no usa la plataforma: IGE le consulta por oficio y, con su respuesta, registra aquí lo que resuelve y lo traslada a ' + esc(t.suige || 'la SUIGE') + ' para que lo comunique a la unidad.</p>' +
+      selOps('vRes', RESOLUCIONES, 'SINTSEG resuelve (obligatorio)') + obs('oSintseg', 'Condiciones de SINTSEG o motivo de la denegación (obligatorio si hay condiciones o se deniega)') +
+      '<div class="grid"><div><label class="lbl">Referencia del oficio de SINTSEG (obligatoria)</label><input id="vRefSintseg"></div><div><label class="lbl">Fecha del oficio</label><input type="date" id="vFResol" value="' + hoy() + '"></div></div>' +
+      '<label class="lbl">Oficio de SINTSEG</label><input type="file" id="accAdj" multiple>' + obs('oIge', 'Comentario de IGE para la SUIGE (opcional)') +
+      '<div class="acciones"><button class="verde" data-acc="igeOficio">✔ Registrar y trasladar a ' + esc(t.suige || 'la SUIGE') + '</button><button class="ambar" data-acc="igeDevolver">↩ Devolver a la SUIGE para corregir</button>' +
+      '<button class="ambar" data-acc="igeRechazar" title="IGE deniega sin consultar a SINTSEG">✕ Rechazar sin consultar a SINTSEG</button></div></div>';
+    else if (pIge(t)) h += '<div class="panel' + (fase(t) === 3 ? ' turno' : '') + '"><h3>IGE: consultar a SINTSEG</h3>' + selOps('vIge', INFORMES, 'Propuesta de IGE (obligatoria)') + obs('oIge', 'Observaciones de IGE para SINTSEG') +
       (sintsegPropio ? '<p class="small muted">SINTSEG la resolverá en la aplicación (grupo ' + esc(GRUPO_SINTSEG) + '); si te contesta por oficio, regístralo tú aquí.</p>' : '<label class="lbl">Referencia del oficio a SINTSEG (opcional)</label><input id="vRefConsulta"><p class="small muted">SINTSEG aún no está en Colabora: envíale la consulta por oficio y, cuando conteste, registra aquí su resolución.</p>') +
       '<div class="acciones"><button class="rojo" data-acc="igeSintseg">⚖️ Consultar a SINTSEG</button><button class="ambar" data-acc="igeDevolver">↩ Devolver a la SUIGE para corregir</button>' +
       '<button class="ambar" data-acc="igeRechazar" title="No se consulta a SINTSEG: la denegación baja a la SUIGE y a la unidad">✕ Rechazar (no pasa a SINTSEG)</button></div></div>';
@@ -1593,7 +1608,7 @@
       selOps('vRes', RESOLUCIONES, 'Resolución (obligatoria)') + obs('oSintseg', 'Condiciones u observaciones (obligatorias si hay condiciones o se deniega)') +
       '<div class="grid"><div><label class="lbl">Referencia de la resolución' + (esSintseg ? '' : ' (obligatoria)') + '</label><input id="vRefSintseg"></div><div><label class="lbl">Fecha de la resolución</label><input type="date" id="vFResol" value="' + hoy() + '"></div></div>' +
       (esSintseg ? '' : '<label class="lbl">Oficio de respuesta de SINTSEG</label><input type="file" id="accAdj" multiple>') +
-      '<div class="acciones"><button class="verde" data-acc="sintsegResolver">Guardar la resolución y avisar a IGE</button></div></div>';
+      '<div class="acciones"><button class="verde" data-acc="sintsegResolver">' + (esSintseg ? 'Guardar la resolución y avisar a IGE' : 'Registrar y trasladar a ' + esc(t.suige || 'la SUIGE')) + '</button></div></div>';
     else if (fase(t) === 5) h += '<div class="panel"><h3>Consultado a SINTSEG</h3><p class="small">' + (sintsegPropio ? 'Pendiente de que SINTSEG la resuelva en la aplicación.' : 'SINTSEG la resuelve fuera de la aplicación; IGE registrará su respuesta.') + '</p></div>';
     if (pIgeBaja(t)) h += '<div class="panel turno"><h3>Trasladar la resolución a la SUIGE</h3><p class="small">Resolución de SINTSEG: ' + badgeVal(t.resolucion, '') + '</p>' + obs('oBaja', 'Comentario de IGE (opcional)') +
       '<div class="acciones"><button class="rojo" data-acc="igeBaja">Trasladar a ' + esc(t.suige || 'la SUIGE') + '</button></div></div>';
@@ -1618,7 +1633,7 @@
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; };
     var c = {}, nota = null, correo = null, txt = '', ok = '', ficheros = [];
     var exige = function (x, m) { if (!x) { msgAcc('error', m); throw 0; } };
-    var PERMITIDO = { suigeDiacu: pSuige, suigeDevolver: pSuige, suigeIgeSD: pSuigeIge, diacuIge: pDiacu, diacuDevolver: pDiacu, igeSintseg: pIge, igeDevolver: pIge, igeRechazar: pIge, sintsegResolver: pSintseg,
+    var PERMITIDO = { suigeDiacu: pSuige, suigeDevolver: pSuige, suigeIgeSD: pSuigeIge, diacuIge: pDiacu, diacuDevolver: pDiacu, igeSintseg: function (x) { return pIge(x) && sintsegPropio; }, igeOficio: function (x) { return pIge(x) && !sintsegPropio; }, igeDevolver: pIge, igeRechazar: pIge, sintsegResolver: pSintseg,
       igeBaja: pIgeBaja, suigeUnidad: pSuigeUnidad, entregar: pEntrega, suigeCerrar: pCierre, suigeReentrega: pCierre, reabrir: pReabrir, anotar: puedeAnotar,
       recordar: function (x) { return puedeAnotar(x) || esMio(x); } };
     if (!PERMITIDO[a] || !PERMITIDO[a](t)) { msgAcc('error', 'No te corresponde esta acción en la fase actual de la solicitud.'); return; }
@@ -1646,6 +1661,15 @@
         txt = v('oIge'); exige(txt, 'Escribe en «Observaciones de IGE» el motivo del rechazo (se comunica a la SUIGE y a la unidad).');
         Object.assign(c, { INFORMEIGE: 'DESFAVORABLE', OBSIGE: txt, RESOLUCIONSINTSEG: 'DENEGADA', OBSSINTSEG: txt, FECHARESOLUCION: ahora, RESOLUCIONREGISTRADAPOR: 'IGE (' + yo.Title + '), sin consultar a SINTSEG', ESTADO: ES.RU });
         correo = 'rechazoIge'; nota = 'RECHAZADA POR IGE (NO SE CONSULTA A SINTSEG): ' + txt; ok = 'Rechazada por IGE: la SUIGE la comunicará a la unidad.';
+      } else if (a === 'igeOficio') {
+        exige(v('vRes'), 'Elige lo que resuelve SINTSEG.'); txt = v('oSintseg');
+        exige(v('vRes') === 'AUTORIZADA' || txt, 'Escribe las condiciones o el motivo de la denegación.');
+        exige(v('vRefSintseg'), 'Escribe la referencia del oficio de SINTSEG.');
+        Object.assign(c, { RESOLUCIONSINTSEG: v('vRes'), OBSSINTSEG: txt, REFSINTSEG: v('vRefSintseg'), FECHARESOLUCION: aISO(v('vFResol')) || ahora, OBSIGE: v('oIge'),
+          RESOLUCIONREGISTRADAPOR: yo.Title + ' (IGE, oficio de SINTSEG)', ESTADO: ES.RU });
+        correo = 'bajaSuige'; ficheros = ficherosDe('accAdj');
+        nota = 'RESOLUCIÓN DE SINTSEG (OFICIO ' + v('vRefSintseg') + '): ' + v('vRes') + ' · REGISTRADA POR IGE Y TRASLADADA A ' + (t.suige || 'LA SUIGE') + (v('oIge') ? ' · ' + v('oIge') : '');
+        ok = 'Resolución de SINTSEG registrada y trasladada a ' + (t.suige || 'la SUIGE') + '.';
       } else if (a === 'igeSintseg') {
         exige(v('vIge'), 'Elige la propuesta de IGE.'); txt = v('oIge');
         Object.assign(c, { INFORMEIGE: v('vIge'), OBSIGE: txt, REFCONSULTASINTSEG: v('vRefConsulta'), FECHACONSULTASINTSEG: ahora, ESTADO: ES.SI }); correo = 'sintseg';
@@ -1654,8 +1678,8 @@
         exige(v('vRes'), 'Elige la resolución de SINTSEG.'); txt = v('oSintseg');
         exige(v('vRes') === 'AUTORIZADA' || txt, 'Escribe las condiciones o el motivo de la denegación.');
         exige(esSintseg || v('vRefSintseg'), 'Escribe la referencia del oficio de respuesta de SINTSEG.');
-        Object.assign(c, { RESOLUCIONSINTSEG: v('vRes'), OBSSINTSEG: txt, REFSINTSEG: v('vRefSintseg'), FECHARESOLUCION: aISO(v('vFResol')) || ahora, RESOLUCIONREGISTRADAPOR: yo.Title + (esSintseg ? '' : ' (IGE, por SINTSEG)'), ESTADO: ES.RR });
-        correo = 'resuelto'; ficheros = ficherosDe('accAdj');
+        Object.assign(c, { RESOLUCIONSINTSEG: v('vRes'), OBSSINTSEG: txt, REFSINTSEG: v('vRefSintseg'), FECHARESOLUCION: aISO(v('vFResol')) || ahora, RESOLUCIONREGISTRADAPOR: yo.Title + (esSintseg ? '' : ' (IGE, por SINTSEG)'), ESTADO: esSintseg ? ES.RR : ES.RU });
+        correo = esSintseg ? 'resuelto' : 'bajaSuige'; ficheros = ficherosDe('accAdj');
         nota = 'RESOLUCIÓN SINTSEG: ' + v('vRes') + (v('vRefSintseg') ? ' (ref. ' + v('vRefSintseg') + ')' : '') + (esSintseg ? '' : ' · registrada por IGE'); ok = 'Resolución de SINTSEG guardada: ' + v('vRes').toLowerCase() + '.';
       } else if (a === 'igeBaja') {
         txt = v('oBaja'); c.ESTADO = ES.RU; correo = 'bajaSuige'; nota = 'RESOLUCIÓN DE SINTSEG TRASLADADA A ' + t.suige + (txt ? ': ' + txt : ''); ok = 'Resolución trasladada a la SUIGE.';
@@ -2243,7 +2267,7 @@
   });
   function cargarAccesos() {
     uuTodas = null; if (uuInfo) cargarUUTodas().then(function () { if (pref.vista === 'accesos') render(); });
-    if (sintsegPropio) todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')/users?$select=Id,Title").then(function (l) { sintsegMiembros = l; }, function () { sintsegMiembros = null; });
+    if (sintsegGrupo) todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_SINTSEG) + "')/users?$select=Id,Title").then(function (l) { sintsegMiembros = l; }, function () { sintsegMiembros = null; });
     if (diacuPropio) todas(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(GRUPO_DIACU) + "')/users?$select=Id,Title").then(function (l) { diacuMiembros = l; }, function () { diacuMiembros = null; });
     accEstado = 'cargando';
     return Promise.all([

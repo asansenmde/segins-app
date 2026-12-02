@@ -219,20 +219,15 @@ async function escenario(verbose) {
   await tab(p, 'pendientes'); await abrirSol(p, 1);
   await p.selectOption('#vDiacu', 'FAVORABLE CON OBSERVACIONES'); correos.length = 0; await p.click('[data-acc=diacuIge]'); await p.waitForTimeout(2500);
   ok(s1().ESTADO === 'REMITIDO A IGE' && s1().INFORMEDIACU === 'FAVORABLE CON OBSERVACIONES' && correos.some(m => /INFORME DE DIACU/.test(m.asunto)), tag + 'DIACU añade su informe sin parar la solicitud (sigue en IGE) y avisa a IGE');
-  await p.selectOption('#vIge', 'FAVORABLE'); await p.fill('#vRefConsulta', 'OF-55/26'); correos.length = 0;
-  await p.click('[data-acc=igeSintseg]'); await p.waitForTimeout(2500);
-  ok(s1().ESTADO === 'CONSULTADO A SINTSEG' && s1().REFCONSULTASINTSEG === 'OF-55/26' && correos.some(m => /CONSULTADO A SINTSEG/.test(m.asunto)), tag + 'IGE consulta a SINTSEG (fuera de la aplicación)', JSON.stringify(correos.map(m => m.asunto)));
-  ok(/Registrar la resolución de SINTSEG/.test(await p.textContent('#dlg')), tag + 'sin grupo SINTSEG, IGE registra su resolución');
-  await p.selectOption('#vRes', 'AUTORIZADA CON CONDICIONES'); await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(600);
+  // Sin nadie en SINTSEG, SINTSEG no entra en el ciclo: IGE registra su oficio y lo traslada a la SUIGE en un solo paso
+  ok(/registrar la resolución de SINTSEG \(oficio\) y trasladarla/.test(await p.textContent('#dlg')) && !(await p.$('[data-acc=igeSintseg]')), tag + 'sin nadie en SINTSEG, IGE registra el oficio y lo traslada en un solo paso (no hay «Consultar a SINTSEG»)');
+  await p.selectOption('#vRes', 'AUTORIZADA CON CONDICIONES'); await p.click('[data-acc=igeOficio]'); await p.waitForTimeout(600);
   ok(/condiciones o el motivo/.test(await p.textContent('#accMsg')), tag + 'con condiciones, las pide');
-  await p.fill('#oSintseg', 'Solo el tramo de 10:00 a 11:00'); await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(600);
-  ok(/referencia del oficio/.test(await p.textContent('#accMsg')), tag + 'registrada por IGE, pide la referencia del oficio de SINTSEG');
-  await p.fill('#vRefSintseg', 'SINTSEG-9/26'); correos.length = 0; await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(2500);
-  const rs = correos.find(m => /SINTSEG HA RESUELTO/.test(m.asunto)) || { to: [], cc: [] }, rsTodos = rs.to.concat(rs.cc).join(' ');
-  ok(/ige1/.test(rsTodos) && /sur1/.test(rsTodos) && /jefex/.test(rsTodos), tag + 'la resolución de SINTSEG llega a la vez a IGE, la SUIGE, DIACU y la unidad', rsTodos);
-  ok(s1().ESTADO === 'RESUELTO POR SINTSEG' && s1().RESOLUCIONSINTSEG === 'AUTORIZADA CON CONDICIONES' && /por SINTSEG/.test(s1().RESOLUCIONREGISTRADAPOR), tag + 'resolución de SINTSEG registrada por IGE', JSON.stringify([s1().ESTADO, s1().RESOLUCIONREGISTRADAPOR]));
-  correos.length = 0; await p.click('[data-acc=igeBaja]'); await p.waitForTimeout(2500);
-  ok(s1().ESTADO === 'RESPUESTA EN LA SUIGE' && correos.some(m => /RESOLUCIÓN DE SINTSEG: AUTORIZADA CON CONDICIONES/.test(m.asunto) && m.to.includes('i:0#.w|et\\sur1')), tag + 'IGE traslada la resolución a la SUIGE', JSON.stringify(correos.map(m => m.asunto)));
+  await p.fill('#oSintseg', 'Solo el tramo de 10:00 a 11:00'); await p.click('[data-acc=igeOficio]'); await p.waitForTimeout(600);
+  ok(/referencia del oficio/.test(await p.textContent('#accMsg')), tag + 'pide la referencia del oficio de SINTSEG');
+  await p.fill('#vRefSintseg', 'SINTSEG-9/26'); correos.length = 0; await p.click('[data-acc=igeOficio]'); await p.waitForTimeout(2500);
+  ok(s1().ESTADO === 'RESPUESTA EN LA SUIGE' && s1().RESOLUCIONSINTSEG === 'AUTORIZADA CON CONDICIONES' && s1().REFSINTSEG === 'SINTSEG-9/26' && /oficio de SINTSEG/.test(s1().RESOLUCIONREGISTRADAPOR), tag + 'IGE registra lo que resuelve SINTSEG y pasa directamente a la SUIGE', JSON.stringify([s1().ESTADO, s1().RESOLUCIONREGISTRADAPOR]));
+  ok(correos.some(m => /RESOLUCIÓN DE SINTSEG: AUTORIZADA CON CONDICIONES/.test(m.asunto) && m.to.includes('i:0#.w|et\\sur1')) && !correos.some(m => /SINTSEG HA RESUELTO|CONSULTADO A SINTSEG/.test(m.asunto)), tag + 'el aviso va a la SUIGE (IGE no se avisa a sí misma)', JSON.stringify(correos.map(m => m.asunto)));
   ok(errs.length === 0, tag + 'sin errores de página (DIACU / IGE)', errs.join(' | '));
   await c.close();
 
@@ -289,7 +284,7 @@ async function escenario(verbose) {
   // 7. SINTSEG se integra: el administrador crea SINTSEG_CESION y sus miembros resuelven en la aplicación
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'accesos'); await p.waitForTimeout(1500); await p.click('[data-acccrearsintseg]'); await p.waitForTimeout(3000);
-  ok(!!GRUPOS.SINTSEG_CESION && /SINTSEG en la aplicación: grupo «SINTSEG_CESION»/.test(await texto(p)), tag + 'crea el grupo SINTSEG_CESION');
+  ok(!!GRUPOS.SINTSEG_CESION && /Existe el grupo «SINTSEG_CESION» pero no tiene a nadie/.test(await texto(p)), tag + 'crea el grupo SINTSEG_CESION (y avisa de que, sin nadie, SINTSEG no entra en el ciclo)');
   ok(!OCULTOS.has('SINTSEG_CESION') && !(await p.$('[data-accvisible]')), tag + 'el grupo se crea con los miembros visibles para todos');
   await c.close();
   OCULTOS.add('SINTSEG_CESION'); GRUPOS.SINTSEG_CESION.push(50); CLAVE.length = 0;
@@ -315,7 +310,7 @@ async function escenario(verbose) {
   ok(/referencia del oficio/.test(await p.textContent('#accMsg')), tag + 'pide la referencia del oficio de SINTSEG');
   await p.fill('#vRefSintseg', 'SINTSEG-OF-12/26'); await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(2500);
   const sxr = solicitudes().find(x => x.Id === sx.Id);
-  ok(sxr.ESTADO === 'RESUELTO POR SINTSEG' && sxr.REFSINTSEG === 'SINTSEG-OF-12/26' && /IGE, por SINTSEG/.test(sxr.RESOLUCIONREGISTRADAPOR), tag + 'IGE registra la autorización de SINTSEG y el expediente sigue', JSON.stringify([sxr.ESTADO, sxr.RESOLUCIONREGISTRADAPOR]));
+  ok(sxr.ESTADO === 'RESPUESTA EN LA SUIGE' && sxr.REFSINTSEG === 'SINTSEG-OF-12/26' && /IGE, por SINTSEG/.test(sxr.RESOLUCIONREGISTRADAPOR), tag + 'IGE registra la autorización de SINTSEG y el expediente sigue', JSON.stringify([sxr.ESTADO, sxr.RESOLUCIONREGISTRADAPOR]));
   ok(errs.length === 0, tag + 'sin errores de página (IGE registra por oficio)', errs.join(' | '));
   await c.close();
   nuevoItem({ ESTADO: 'CONSULTADO A SINTSEG', INFORMEIGE: 'FAVORABLE', URGENTE: 'NO' });
