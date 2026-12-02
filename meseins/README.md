@@ -187,6 +187,21 @@ Pestaña **🧾 Necesidades** con su lista `MESEINS NECESIDADES` (se crea desde 
   - en Ajustes, los catálogos de motivos y prioridades y los días de respuesta;
   - «Pasar a histórico» con un selector «Lista»: partes o necesidades.
 
+## 2026-12-02 · 2: priorizar las necesidades y comunicarlas a la empresa
+
+- **Priorización propia.** La SUIGE (las suyas), IGE y el gestor fijan la **prioridad asignada** y el **orden** de las necesidades
+  abiertas, con independencia de la que pidió la unidad. Se hace en Necesidades › «📊 Priorizar y comunicar a la empresa» (o desde la
+  necesidad). Hay una tabla con orden, prioridad, situación e importe, y el botón «↕ Numerar según la prioridad». Cada cambio queda en
+  el historial (`PRIORIZADA: prioridad … · orden …`). La lista se puede ordenar «Por prioridad asignada».
+- **Autorización para la empresa.** Se marcan las autorizadas (📄), se elige el contrato y se pone la referencia de la autorización
+  y el plazo. Sale un PDF «AUTORIZACIÓN DE NECESIDADES MESEINS» con las necesidades por orden de prioridad (sin datos clasificados)
+  y dos recuadros de firma: «Autoriza» (SUIGE o IGE) y «Enterado: por la empresa».
+  - «✍️ Firmar con AutoFirma y registrar» lo adjunta firmado a cada necesidad y anota en cada una la fecha, la referencia, la
+    empresa, el contrato y el orden.
+  - «✔ Registrar como comunicada» hace lo mismo sin firmar aquí.
+  - «✉ Correo a la empresa» abre Outlook con copia a los responsables del contrato.
+- Columnas nuevas en «MESEINS NECESIDADES»: `ORDENPRIO`, `COMUNICADAEMP`, `REFAUTORIZACION` (se crean con «Crearlas»).
+
 ## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 3)
 
 Funciona igual que en Cesión, con la lista común del sitio «USUARIOS UNIDADES», que se activa en Accesos. Quien solo es de

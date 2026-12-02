@@ -387,6 +387,21 @@ async function escenario(verbose) {
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   await p.selectOption('#nvResIge', 'AUTORIZADA'); await p.fill('#nvImpIge', '12000'); await p.click('[data-nacc=resolverIge]'); await p.waitForTimeout(2500);
   ok(nec()[1].ESTADO === 'AUTORIZADA' && nec()[1].RESOLUCIONIGE === 'AUTORIZADA' && nec()[1].IMPORTEAUT === 12000, tag + 'IGE autoriza la necesidad elevada (importe autorizado)');
+  // Priorización propia (independiente de la que pide la unidad) y autorización en PDF para la empresa
+  await p.click('[data-necprio="' + nec()[1].Id + '"]'); await p.waitForTimeout(600);
+  const fila = '#tPrio tr[data-pid="' + nec()[1].Id + '"]';
+  await p.fill(fila + ' .pOrd', '1'); await p.selectOption(fila + ' .pPrio', { index: 1 });
+  const prioElegida = await p.$eval(fila + ' .pPrio', x => x.value);
+  await p.click('[data-prioguardar]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ORDENPRIO === 1 && nec()[1].PRIORIDADSUIGE === prioElegida && /PRIORIZADA: prioridad/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'IGE prioriza la necesidad (prioridad ' + prioElegida + ', orden 1) y queda en el historial', JSON.stringify([nec()[1].ORDENPRIO, nec()[1].PRIORIDADSUIGE]));
+  ok(await p.$eval(fila + ' .pSel', x => x.checked), tag + 'la autorizada sale marcada para comunicarla a la empresa');
+  await p.selectOption('#peCont', String(contratosL()[1].Id)); await p.fill('#peRef', 'AUT-7/26');
+  const pdfE = (await descarga(p, () => p.click('[data-priopdf]'))).toString('latin1');
+  if (process.env.GUARDAR_PDF) require('fs').writeFileSync(process.env.GUARDAR_PDF, pdfE, 'latin1');
+  ok(/^%PDF-/.test(pdfE) && pdfE.includes('AUTORIZACIÓN DE NECESIDADES MESEINS') && pdfE.includes('N-' + nec()[1].Id) && pdfE.includes('AUT-7/26') && pdfE.includes('ENTERADO: POR LA EMPRESA'), tag + 'autorización para la empresa en PDF (necesidades por orden de prioridad, referencia y firmas)');
+  await p.click('[data-prioregistrar]'); await p.waitForTimeout(2500);
+  ok(!!nec()[1].COMUNICADAEMP && nec()[1].REFAUTORIZACION === 'AUT-7/26' && nec()[1].CONTRATOID === contratosL()[1].Id && /COMUNICADA A LA EMPRESA/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'queda registrada la comunicación a la empresa en la necesidad');
+  ok(errs.length === 0, tag + 'sin errores de página (priorización)', errs.join(' | '));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);

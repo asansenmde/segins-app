@@ -146,3 +146,6 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   las del 01/12) y abrir Accesos una vez en cualquiera de ellas (crea sola la columna «UNIDADESM3N» en la lista común de
   solicitudes). Si en Preparación sale «✕ Quien solicita acceso no puede leer M1N, M2N, M3N», pulsar «Permitir que cualquiera
   lea las unidades» (una vez vale para todas las aplicaciones del sitio).
+- **02/12/2026 · MESEINS 2026-12-02 · 2**: priorización propia de las necesidades (prioridad asignada y orden) y autorización
+  en PDF para la empresa (firma con AutoFirma, correo y registro en cada necesidad). **Pendiente del usuario:** subir la copia
+  y, en Necesidades, pulsar «Crearlas» (3 columnas nuevas).

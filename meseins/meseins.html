@@ -6414,7 +6414,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-02 · 1';
+  var VERSION = '2026-12-02 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -7306,7 +7306,8 @@ var Cipher = {
     ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
     ['EMPRESA', 'Text', 'Empresa que la ejecuta'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['IMPORTEAUT', 'Number', 'Importe autorizado (€)'],
     ['FECHAINICIOEJEC', 'DateTime', 'Inicio de la ejecución'], ['FECHAPREVISTA', 'DateTime', 'Fin previsto'], ['FECHAFIN', 'DateTime', 'Fin de la ejecución'], ['CONFORMIDAD', 'Text', 'Conformidad de la unidad'],
-    ['OBSEJECUCION', 'Note', 'Seguimiento de la ejecución'], ['FECHACIERRE', 'DateTime', 'Cerrada el'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
+    ['OBSEJECUCION', 'Note', 'Seguimiento de la ejecución'], ['FECHACIERRE', 'DateTime', 'Cerrada el'],
+    ['ORDENPRIO', 'Number', 'Orden de prioridad'], ['COMUNICADAEMP', 'DateTime', 'Comunicada a la empresa'], ['REFAUTORIZACION', 'Text', 'Referencia de la autorización'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
   var necInfo = null, necFaltan = [], necs = [], necLeida = false, necDlg = null;
   var urlNec = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(NEC_LISTA) + "')"; };
   function aNec(it) {
@@ -7316,7 +7317,7 @@ var Cipher = {
       refConf: it.REFCONFIDENCIAL || '', fSalida: it.FECHASALIDA || '', canal: it.CANAL || '', prio: it.PRIORIDADSUIGE || '', resolucion: it.RESOLUCION || '', motivo: it.MOTIVORES || '', obsSuige: it.OBSSUIGE || '',
       refResp: it.REFRESPUESTA || '', fResp: it.FECHARESPUESTA || '', fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', resIge: it.RESOLUCIONIGE || '', obsIge: it.OBSIGE || '',
       infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '', empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), importeAut: numero(it.IMPORTEAUT),
-      fIniEjec: it.FECHAINICIOEJEC || '', fPrevista: it.FECHAPREVISTA || '', fFin: it.FECHAFIN || '', conformidad: it.CONFORMIDAD || '', obsEjec: it.OBSEJECUCION || '', fCierre: it.FECHACIERRE || '',
+      fIniEjec: it.FECHAINICIOEJEC || '', fPrevista: it.FECHAPREVISTA || '', fFin: it.FECHAFIN || '', conformidad: it.CONFORMIDAD || '', obsEjec: it.OBSEJECUCION || '', fCierre: it.FECHACIERRE || '', orden: numero(it.ORDENPRIO), fComEmp: it.COMUNICADAEMP || '', refAut: it.REFAUTORIZACION || '',
       creado: it.Created, modificado: it.Modified, adjuntos: !!it.Attachments, resp: persona(it.ResponsableDeLaInformacion), autor: persona(it.Author), editor: it.Editor && it.Editor.Title, suigesCampo: it.SUIGES || '' };
     n.suige = normSuige(n.cadena[1]) || normSuige(n.suigesCampo); n.unidad = n.cadena[2] || '';
     return n;
@@ -7360,10 +7361,10 @@ var Cipher = {
   function tarjetaNec(n, extra) {
     return '<div class="card inc' + (n.estado === NES.DV || necSinResponder(n) || necEjecTarde(n) ? ' alta' : '') + '" data-nid="' + n.id + '"><div class="tit">N-' + n.id + ' · ' + esc(n.unidad || 'Unidad') + ' · ' + esc(n.titulo || 'Necesidad') + '</div><div class="meta">' +
       badgeNec(n) + (n.suige ? '<span class="badge rol">' + esc(n.suige) + '</span>' : '') + (n.prio || n.prioUni ? '<span class="badge ' + (/^1/.test(n.prio || n.prioUni) ? 'f6' : 'f0') + '">' + esc(n.prio ? 'Prioridad ' + n.prio : 'Pide ' + n.prioUni) + '</span>' : '') +
-      (n.resolucion ? '<span class="badge ' + colResN(n.resolucion) + '">' + esc(n.resolucion) + '</span>' : '') + (n.medio ? '<span>🛠 ' + esc(n.medio.toLowerCase()) + '</span>' : '') + (n.ubicacion ? '<span>📍 ' + esc(n.ubicacion) + '</span>' : '') +
+      (n.orden ? '<span class="badge rol">Orden ' + n.orden + '</span>' : '') + (n.fComEmp ? '<span>📨 comunicada a la empresa</span>' : '') + (n.resolucion ? '<span class="badge ' + colResN(n.resolucion) + '">' + esc(n.resolucion) + '</span>' : '') + (n.medio ? '<span>🛠 ' + esc(n.medio.toLowerCase()) + '</span>' : '') + (n.ubicacion ? '<span>📍 ' + esc(n.ubicacion) + '</span>' : '') +
       (n.refConf ? '<span>🔒 ' + esc(n.refConf) + '</span>' : '') + (necSinResponder(n) ? '<span class="badge f6">Sin responder ' + diasEntre(n.creado) + ' días</span>' : '') + (necEjecTarde(n) ? '<span class="badge f6">Ejecución fuera de la fecha prevista</span>' : '') + (extra || '') + '</div></div>';
   }
-  var nf = { q: '', fase: '', suige: '', resol: '', anio: '' };
+  var nf = { q: '', fase: '', suige: '', resol: '', anio: '', orden: '' };
   function vistaNecesidades() {
     if (!necLeida) { cargarNecesidades().then(render); return '<div class="card"><p class="muted">Leyendo las necesidades…</p></div>'; }
     if (!necInfo) return '<div class="card"><h3 style="margin-top:0">🧾 Necesidades MESEINS</h3>' + (esAdmin ? '<p>Falta la lista <b>' + esc(NEC_LISTA) + '</b>. <button class="prim" data-neccrear="1">Crear la lista de necesidades</button></p><div id="necMsg"></div>' : '<div class="aviso">La lista de necesidades aún no está preparada: avisa al administrador.</div>') + '</div>';
@@ -7373,12 +7374,12 @@ var Cipher = {
       if (q && sinTildes([n.id, 'N-' + n.id, n.unidad, n.cadena.join(' '), n.suige, n.titulo, n.medio, n.ubicacion, n.cantidad, n.prioUni, texto(n.justif), n.refConf, n.canal, n.prio, n.resolucion, n.motivo, texto(n.obsSuige), n.refResp,
         texto(n.motivoElev), n.resIge, texto(n.obsIge), n.empresa, texto(n.obsEjec), n.conformidad, n.resp && n.resp.Title, n.autor && n.autor.Title, nTxt(n)].join(' ')).indexOf(q) < 0) return false;
       return true;
-    }).sort(function (a, b) { return b.id - a.id; });
+    }).sort(nf.orden === 'prio' ? ordenNec : function (a, b) { return b.id - a.id; });
     var c = function (fn) { return necs.filter(fn).length; }, aut = necs.filter(function (n) { return /^AUTORIZADA/.test(n.resolucion); });
     var anioOps = Object.keys(necs.reduce(function (m, n) { if (n.anio) m[n.anio] = 1; return m; }, {})).sort();
     return '<div class="card"><h3 style="margin-top:0">🧾 Necesidades MESEINS</h3><p class="small muted">Las unidades piden aquí sus necesidades de medios <b>sin datos clasificados</b>: la necesidad genérica y la referencia del mensaje remitido por vía confidencial. La SUIGE valora, prioriza y responde; si supera su crédito o su competencia la eleva a IGE. Las autorizadas se siguen hasta su ejecución.</p>' +
       (necFaltan.length && esAdmin ? '<div class="aviso">A la lista le faltan ' + necFaltan.length + ' columnas. <button class="prim" data-neccrear="1">Crearlas</button></div><div id="necMsg"></div>' : '') +
-      '<div class="acciones"><button class="prim" data-necnueva="1">＋ Nueva necesidad</button><button data-necinf="1">🖨 Informe de necesidades (PDF)</button><button data-neccsv="1">⬇ CSV (Excel)</button></div></div>' +
+      '<div class="acciones"><button class="prim" data-necnueva="1">＋ Nueva necesidad</button><button data-necinf="1">🖨 Informe de necesidades (PDF)</button><button data-neccsv="1">⬇ CSV (Excel)</button>' + (necs.some(pNPrio) ? '<button data-necprio="0">📊 Priorizar y comunicar a la empresa</button>' : '') + '</div></div>' +
       '<div class="mini"><div data-nfase="1"><span class="ic r">⏳</span><div><b>' + c(function (n) { return nfase(n) === 1; }) + '</b><span>En la SUIGE' + (c(necSinResponder) ? ' · ' + c(necSinResponder) + ' sin responder' : '') + '</span></div></div>' +
       '<div data-nfase="2"><span class="ic az">🏛️</span><div><b>' + c(function (n) { return nfase(n) === 2; }) + '</b><span>Elevadas a IGE</span></div></div>' +
       '<div data-nfase="3"><span class="ic a">💶</span><div><b>' + c(function (n) { return nfase(n) === 3; }) + '</b><span>Pendientes de crédito</span></div></div>' +
@@ -7387,7 +7388,7 @@ var Cipher = {
       '<div class="card"><div class="grid"><div><label class="lbl">Buscar en todos los campos</label><input id="nq" type="search" value="' + esc(nf.q) + '" placeholder="Unidad, N-nº, medio, referencia, motivo…"></div>' +
       '<div><label class="lbl">Situación</label>' + sel('nFase', [['abiertas', 'Abiertas']].concat([0, 1, 2, 3, 4, 5, 10].map(function (x) { return [String(x), NFASE_TXT[x]]; })), nf.fase, 'Todas') + '</div>' +
       '<div><label class="lbl">SUIGE</label>' + sel('nSuige', SUIGES, nf.suige, 'Todas') + '</div><div><label class="lbl">Resolución</label>' + sel('nResol', NRESOL.concat(['(sin resolver)']), nf.resol, 'Todas') + '</div>' +
-      '<div><label class="lbl">Año</label>' + sel('nAnio', anioOps, nf.anio, 'Todos') + '</div></div></div>' +
+      '<div><label class="lbl">Año</label>' + sel('nAnio', anioOps, nf.anio, 'Todos') + '</div><div><label class="lbl">Orden</label>' + sel('nOrden', [['prio', 'Por prioridad asignada']], nf.orden, 'Más recientes primero') + '</div></div></div>' +
       '<div class="sec"><span>Necesidades</span><span>' + ls.length + '</span></div>' + (ls.slice(0, 200).map(function (n) { return tarjetaNec(n); }).join('') || '<div class="card vacio">Ninguna necesidad con estos filtros.</div>') +
       (necs.length ? '<div class="estadis">' + barras('Resolución', NRESOL.map(function (r) { return [r, c(function (n) { return n.resolucion === r; })]; }).concat([['(sin resolver)', c(function (n) { return !n.resolucion && nfase(n) > 0; })]]), 0, true) +
         barras('Motivos (no autorizadas, pendientes y no corresponde)', cuenta(necs.filter(function (n) { return n.motivo; }), function (n) { return n.motivo; }), 0, false, '#b71c1c') +
@@ -7536,9 +7537,9 @@ var Cipher = {
         ['Importe estimado', n.importeEst ? eur(n.importeEst) + ' €' : ''], ['Mensaje por vía confidencial', [n.refConf, n.fSalida ? 'salida ' + fCorta(fechaSP(n.fSalida)) : '', n.canal ? n.canal.toLowerCase() : ''].filter(Boolean).join(' · ')],
         ['Responsable', n.resp ? n.resp.Title : n.respParte], ['Alta', fHora(n.creado) + (n.autor ? ' · ' + n.autor.Title : '')]].map(fila).join('') + txtF(['Justificación', n.justif]) +
       '<div class="sec"><span>Documentos (no clasificados)</span></div><div id="nAdj"><p class="small muted">Cargando…</p></div>' +
-      '<div class="acciones">' + (pNBorrador(n) ? '<button class="prim" data-neceditar="' + n.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-necficha="' + n.id + '">🖨 Imprimir ficha / PDF</button></div></div><div>' +
+      '<div class="acciones">' + (pNBorrador(n) ? '<button class="prim" data-neceditar="' + n.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-necficha="' + n.id + '">🖨 Imprimir ficha / PDF</button>' + (pNPrio(n) ? '<button data-necprio="' + n.id + '">' + (pNEmp(n) ? '📄 Autorización para la empresa' : '📊 Priorizar') + '</button>' : '') + '</div></div><div>' +
       '<div class="sec" style="margin-top:0"><span>Respuesta y seguimiento</span></div>' +
-      [['Prioridad asignada', n.prio], ['Resolución de la SUIGE', n.resolucion], ['Motivo', n.motivo], ['Respuesta por vía confidencial', [n.refResp, n.fResp ? fHora(n.fResp) : ''].filter(Boolean).join(' · ')],
+      [['Prioridad asignada', n.prio], ['Orden de prioridad', n.orden ? String(n.orden) : ''], ['Comunicada a la empresa', n.fComEmp ? fHora(n.fComEmp) + (n.refAut ? ' · autorización ' + n.refAut : '') : ''], ['Resolución de la SUIGE', n.resolucion], ['Motivo', n.motivo], ['Respuesta por vía confidencial', [n.refResp, n.fResp ? fHora(n.fResp) : ''].filter(Boolean).join(' · ')],
         ['Elevada a IGE', n.fElevado ? fHora(n.fElevado) : ''], ['Resolución de IGE', n.resIge], ['Informe DIACU', n.infDiacu], ['Empresa', n.empresa], ['Importe autorizado', n.importeAut ? eur(n.importeAut) + ' €' : ''],
         ['Ejecución', [n.fIniEjec ? 'inicio ' + fHora(n.fIniEjec) : '', n.fPrevista ? 'fin previsto ' + fHora(n.fPrevista) : '', n.fFin ? 'fin ' + fHora(n.fFin) : ''].filter(Boolean).join(' · ')], ['Conformidad de la unidad', n.conformidad],
         ['Días hasta la respuesta', n.fResp ? String(diasNec(n)) : '']].map(fila).join('') +
@@ -7637,8 +7638,202 @@ var Cipher = {
       ResponsableDelParte: n.respParte, TITULONEC: n.titulo, MEDIO: n.medio, UBICACION: n.ubicacion, CANTIDAD: n.cantidad, PRIORIDADUNIDAD: n.prioUni, JUSTIFICACION: n.justif, IMPORTEEST: n.importeEst, REFCONFIDENCIAL: n.refConf,
       FECHASALIDA: n.fSalida, CANAL: n.canal, PRIORIDADSUIGE: n.prio, RESOLUCION: n.resolucion, MOTIVORES: n.motivo, OBSSUIGE: n.obsSuige, REFRESPUESTA: n.refResp, FECHARESPUESTA: n.fResp, FECHAELEVADO: n.fElevado,
       MOTIVOELEVADO: n.motivoElev, RESOLUCIONIGE: n.resIge, OBSIGE: n.obsIge, INFORMEDIACU: n.infDiacu, OBSDIACU: n.obsDiacu, EMPRESA: n.empresa, CONTRATOID: n.contratoId, IMPORTEAUT: n.importeAut,
-      FECHAINICIOEJEC: n.fIniEjec, FECHAPREVISTA: n.fPrevista, FECHAFIN: n.fFin, CONFORMIDAD: n.conformidad, OBSEJECUCION: n.obsEjec, FECHACIERRE: n.fCierre };
+      FECHAINICIOEJEC: n.fIniEjec, FECHAPREVISTA: n.fPrevista, FECHAFIN: n.fFin, CONFORMIDAD: n.conformidad, OBSEJECUCION: n.obsEjec, FECHACIERRE: n.fCierre, ORDENPRIO: n.orden, COMUNICADAEMP: n.fComEmp, REFAUTORIZACION: n.refAut };
   }
+  // --- Priorización propia y comunicación a la empresa (02/12/2026) ---
+  // La SUIGE (las suyas), IGE y el gestor fijan la prioridad y el orden de las necesidades con independencia de la que pidió
+  // la unidad. Las autorizadas se comunican a la empresa en un PDF con la autorización, por orden de prioridad, firmado con
+  // AutoFirma (recuadros «Autoriza» y «Enterado: por la empresa»); queda adjunto en cada necesidad y anotado en su historial.
+  var pNPrio = function (n) { var f = nfase(n); return f >= 1 && f <= 5 && (esGestor || esIge || necMiSuige(n)); };
+  var pNEmp = function (n) { var f = nfase(n); return (f === 4 || f === 5) && /^AUTORIZADA/.test(n.resolucion) && (esGestor || esIge || necMiSuige(n)); };
+  var prioIdx = function (p) { var i = prioridadesNec().indexOf(p || ''); return i < 0 ? 99 : i; };
+  var ordenNec = function (a, b) { return prioIdx(a.prio) - prioIdx(b.prio) || (a.orden || 9999) - (b.orden || 9999) || a.id - b.id; };
+  var prioSel = {};
+  function vistaPrio(marcar) {
+    if (marcar) { prioSel = {}; prioSel[marcar] = true; }
+    var dlg = $('#dlg'); if (!dlg.open) dlg.showModal(); necDlg = null; dlgId = null;
+    var ls = necs.filter(pNPrio).sort(ordenNec), faltaCol = necFaltan.some(function (c) { return c[0] === 'ORDENPRIO' || c[0] === 'COMUNICADAEMP'; });
+    var conts = contratos.filter(function (k) { return k.activo; }), marc = ls.filter(function (n) { return prioSel[n.id] && pNEmp(n); });
+    var emp0 = marc.map(function (n) { return n.contratoId; }).filter(Boolean)[0];
+    dlg.innerHTML = '<div class="dh"><h2>📊 Priorizar necesidades y comunicar a la empresa</h2><button data-cerrar style="background:transparent;color:#fff;border:0;font-size:1.4rem">✕</button></div><div class="db">' +
+      (faltaCol ? '<div class="aviso">A la lista de necesidades le faltan columnas (orden de prioridad, comunicación a la empresa): ' + (esAdmin ? 'pulsa «Crearlas» en la pestaña Necesidades.' : 'avisa al administrador.') + '</div>' : '') +
+      '<p class="small">La <b>prioridad asignada</b> y el <b>orden</b> los fijas tú, con independencia de la que pidió la unidad. Se guardan en cada necesidad y ordenan el informe y la comunicación a la empresa.</p>' +
+      (ls.length ? '<div style="overflow:auto"><table class="t" id="tPrio"><thead><tr><th title="Marcar para comunicar a la empresa (solo autorizadas)">📄</th><th>Orden</th><th>Nº</th><th>Unidad · necesidad</th><th>Pide la unidad</th><th>Prioridad asignada</th><th>Situación</th><th>Importe</th><th>Empresa</th></tr></thead><tbody>' +
+        ls.map(function (n) {
+          return '<tr data-pid="' + n.id + '"><td>' + (pNEmp(n) ? '<input type="checkbox" class="pSel" value="' + n.id + '"' + (prioSel[n.id] ? ' checked' : '') + '>' : '') + '</td>' +
+            '<td><input type="number" min="1" class="pOrd" style="width:4.5em" value="' + esc(n.orden || '') + '"></td><td><a style="cursor:pointer;text-decoration:underline" data-nid="' + n.id + '">N-' + n.id + '</a></td>' +
+            '<td><b>' + esc(n.unidad) + '</b>' + (n.suige ? ' <span class="small muted">(' + esc(n.suige) + ')</span>' : '') + '<br><span class="small">' + esc(n.titulo) + (n.medio ? ' · ' + esc(n.medio.toLowerCase()) : '') + (n.cantidad ? ' · ' + esc(n.cantidad) : '') + '</span></td>' +
+            '<td class="small">' + esc(n.prioUni || '—') + '</td><td><select class="pPrio">' + opsHtml(prioridadesNec(), n.prio, '—') + '</select></td>' +
+            '<td class="small">' + esc(nTxt(n)) + (n.fComEmp ? '<br>✔ comunicada a la empresa ' + esc(fCorta(fechaSP(n.fComEmp))) : '') + '</td>' +
+            '<td class="small">' + (n.importeAut ? eur(n.importeAut) + ' € aut.' : n.importeEst ? eur(n.importeEst) + ' € est.' : '') + '</td><td class="small">' + esc(n.empresa || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="acciones"><button data-prionumerar="1" title="Numera 1, 2, 3… por la prioridad elegida y el orden actual">↕ Numerar según la prioridad</button><button class="prim" data-prioguardar="1">💾 Guardar la priorización</button></div>' :
+        '<div class="card vacio">No hay necesidades abiertas que te corresponda priorizar.</div>') +
+      '<div class="panel turno" style="margin-top:12px"><h3>📄 Comunicar a la empresa las autorizadas marcadas (📄)</h3>' +
+      '<p class="small">Se genera la <b>autorización para la empresa</b> en PDF, con las necesidades marcadas por orden de prioridad (sin datos clasificados). Fírmala con AutoFirma: queda adjunta y anotada en cada necesidad. La empresa la devuelve firmada como enterado.</p><div class="grid">' +
+      '<div><label class="lbl req">Contrato (empresa)</label><select id="peCont">' + opsHtml(conts.map(function (k) { return [String(k.id), nombreCont(k)]; }), emp0 ? String(emp0) : '') + '</select></div>' +
+      '<div><label class="lbl">Referencia de la autorización</label><input id="peRef" placeholder="Escrito / orden de autorización"></div>' +
+      '<div><label class="lbl">Ejecutar antes del</label><input type="date" id="pePlazo"></div></div>' +
+      '<label class="lbl">Indicaciones para la empresa (opcional, sin datos clasificados)</label><textarea id="peObs" style="min-height:3em"></textarea>' +
+      '<div class="acciones"><button data-priopdf="1">⬇ Autorización en PDF</button><button class="prim" data-priofirmar="1">✍️ Firmar con AutoFirma y registrar</button><button data-prioregistrar="1" title="Si la envías por otra vía, sin firmar aquí">✔ Registrar como comunicada</button><a class="btn" href="#" data-priocorreo="1">✉ Correo a la empresa (Outlook)</a></div>' +
+      '<p class="small muted">Outlook no deja que la página adjunte archivos: descarga el PDF (firmado, desde cada necesidad) y arrástralo al correo.</p></div>' +
+      '<div id="prioMsg"></div></div>';
+    dlg.scrollTop = 0;
+  }
+  var msgPrio = function (cls, h) { var el = $('#prioMsg'); if (el) { el.innerHTML = '<div class="' + cls + '">' + h + '</div>'; el.scrollIntoView({ block: 'nearest' }); } };
+  function filasPrio() {
+    return Array.prototype.map.call(document.querySelectorAll('#tPrio tr[data-pid]'), function (tr) {
+      return { n: necs.find(function (x) { return x.id === Number(tr.dataset.pid); }), prio: tr.querySelector('.pPrio').value, orden: tr.querySelector('.pOrd').value ? Number(tr.querySelector('.pOrd').value) : null, tr: tr };
+    }).filter(function (r) { return r.n; });
+  }
+  function numerarPrio() {
+    filasPrio().sort(function (a, b) { return prioIdx(a.prio) - prioIdx(b.prio) || (a.orden || 9999) - (b.orden || 9999) || a.n.id - b.n.id; })
+      .forEach(function (r, i) { r.tr.querySelector('.pOrd').value = i + 1; });
+    msgPrio('aviso', 'Numeradas por prioridad. Revisa el orden y pulsa «Guardar la priorización».');
+  }
+  // Guarda en una necesidad releyéndola (no pisa cambios de otros) y anota en su historial
+  function guardarNec(n, c, nota) {
+    return leerNec(n.id).then(function (x) {
+      var cuerpo = Object.assign({ __metadata: { type: necInfo.ListItemEntityTypeFullName }, ObservacionesDelExpediente: (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota), ModificadoPorTEXTO: yo.Title }, c);
+      necFaltan.forEach(function (k) { delete cuerpo[k[0]]; });
+      return enviarSP(urlNec() + '/items(' + n.id + ')', cuerpo, 'No tienes permiso para modificar la necesidad N-' + n.id, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag });
+    });
+  }
+  function guardarPrio(boton) {
+    var cambios = filasPrio().filter(function (r) { return r.prio !== (r.n.prio || '') || (r.orden || null) !== (r.n.orden || null); });
+    if (!cambios.length) return msgPrio('aviso', 'No has cambiado ninguna prioridad ni ningún orden.');
+    boton.disabled = true;
+    cambios.reduce(function (p, r) {
+      return p.then(function () { return guardarNec(r.n, { PRIORIDADSUIGE: r.prio, ORDENPRIO: r.orden }, 'PRIORIZADA: prioridad ' + (r.prio || '—') + (r.orden ? ' · orden ' + r.orden : '') + (r.prio !== (r.n.prio || '') && r.n.prio ? ' (antes ' + r.n.prio + ')' : '')); });
+    }, Promise.resolve()).then(cargarNecesidades).then(function () {
+      render(); vistaPrio(); msgPrio('okmsg', '✓ Priorización guardada (' + cambios.length + ' necesidad' + (cambios.length === 1 ? '' : 'es') + ').');
+    }).catch(function (e) { boton.disabled = false; msgPrio('error', 'No se pudo guardar: ' + esc(e.message || e) + '. Lo ya guardado se mantiene.'); });
+  }
+  // Necesidades marcadas, en el orden de la tabla (prioridad y orden)
+  function datosEmp() {
+    var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; };
+    var fl = filasPrio(), sel = fl.filter(function (r) { var c = r.tr.querySelector('.pSel'); return c && c.checked; })
+      .sort(function (a, b) { return prioIdx(a.prio) - prioIdx(b.prio) || (a.orden || 9999) - (b.orden || 9999) || a.n.id - b.n.id; });
+    var k = contratoDe(Number(v('peCont')));
+    if (!sel.length) return { error: 'Marca (📄) las necesidades autorizadas que quieres comunicar.' };
+    if (!k) return { error: 'Elige el contrato de la empresa.' };
+    return { sel: sel, contrato: k, ref: v('peRef'), plazo: v('pePlazo'), obs: v('peObs') };
+  }
+  var autoridadEmp = function (d) { var s = d.sel.map(function (r) { return r.n.suige; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); return esIge && !s.some(function (x) { return misSuiges.indexOf(x) >= 0; }) ? 'IGE' : s.length === 1 ? s[0] : 'IGE'; };
+  function pdfNecEmpresa(d) {
+    var k = d.contrato, M = 50, W = 495, ARR = 790, ABA = 60, paginas = [], pg = null, y = 0, aut = autoridadEmp(d);
+    var cad = function (x) { return '(' + aWinAnsi(x).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') + ')'; };
+    var txt = function (x, yy, f, tam, str) { pg.push('BT /' + f + ' ' + tam + ' Tf ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' Td ' + cad(str) + ' Tj ET'); };
+    var nueva = function () { pg = []; paginas.push(pg); y = ARR; };
+    var hueco = function (h) { if (y - h < ABA) nueva(); };
+    var parrafo = function (str, f, tam, sep) { partir(str, f, tam, W).forEach(function (l) { hueco(tam + 3); txt(M, y - tam, f, tam, l); y -= tam + 3; }); y -= sep || 0; };
+    var titulo = function (str) { hueco(40); y -= 8; pg.push('0.106 0.227 0.361 rg ' + M + ' ' + (y - 16) + ' ' + W + ' 18 re f 0 g'); pg.push('1 g'); txt(M + 6, y - 12, 'F2', 10, str); pg.push('0 g'); y -= 26; };
+    var dato = function (x) { if (!x[1]) return; var ls = partir(String(x[1]), 'F1', 9.5, W - 150); hueco(ls.length * 12.5); txt(M + 10, y - 9.5, 'F2', 9.5, x[0]); ls.forEach(function (l) { txt(M + 160, y - 9.5, 'F1', 9.5, l); y -= 12.5; }); y -= 1.5; };
+    nueva();
+    txt(M, y - 9, 'F1', 9, 'EJÉRCITO DE TIERRA · INSPECCIÓN GENERAL DEL EJÉRCITO'); y -= 14;
+    txt(M, y - 9, 'F2', 9, aut === 'IGE' ? 'INSPECCIÓN GENERAL DEL EJÉRCITO' : aut); y -= 28;
+    parrafo('AUTORIZACIÓN DE NECESIDADES MESEINS', 'F2', 14, 2);
+    parrafo('Comunicación a la empresa: ' + (k.empresa || 'empresa adjudicataria'), 'F1', 10, 8);
+    titulo('CONTRATO Y AUTORIZACIÓN');
+    var total = d.sel.reduce(function (s, r) { return s + (r.n.importeAut || 0); }, 0);
+    [['Contrato', nombreCont(k)], ['Nº de expediente', k.exp], ['Autoriza', aut + ' · ' + yo.Title], ['Referencia', d.ref], ['Fecha', fCorta(iso(new Date()))],
+      ['Necesidades', d.sel.length + (total ? ' · importe autorizado total ' + eur(total) + ' €' : '')], ['Ejecutar antes del', d.plazo ? fCorta(d.plazo) : '']].forEach(dato);
+    titulo('NECESIDADES AUTORIZADAS, POR ORDEN DE PRIORIDAD');
+    d.sel.forEach(function (r, i) {
+      var n = r.n; hueco(70); y -= 2;
+      parrafo((i + 1) + '. N-' + n.id + ' · ' + (r.prio || n.prio || 'sin prioridad asignada') + ' · ' + n.unidad, 'F2', 10, 2);
+      [['Necesidad', n.titulo], ['Medio', n.medio], ['Cantidad', n.cantidad], ['Ubicación genérica', n.ubicacion], ['Unidad', n.cadena.filter(Boolean).join(' - ')],
+        ['Resolución', n.resolucion + (n.resIge ? ' (IGE)' : '') + (n.fResp ? ' · ' + fCorta(fechaSP(n.fResp)) : '')], ['Importe autorizado', n.importeAut ? eur(n.importeAut) + ' €' : ''],
+        ['Contacto en la unidad', n.resp ? n.resp.Title : n.respParte]].forEach(dato);
+      y -= 4;
+    });
+    titulo('SE SOLICITA');
+    parrafo('La ejecución de las necesidades relacionadas conforme al contrato, por el orden de prioridad indicado' + (d.plazo ? ' y antes del ' + fCorta(d.plazo) : '') +
+      '. Para el acceso a las instalaciones y los detalles técnicos, contacten con cada unidad. Se ruega devolver este documento firmado electrónicamente (AutoFirma, recuadro «Enterado: por la empresa») como enterado, indicando la fecha prevista de inicio de cada actuación.', 'F1', 9.5, 4);
+    if (d.obs) parrafo(d.obs, 'F1', 9.5, 4);
+    hueco(150); titulo('FIRMAS');
+    var cajas = [[M, y - 110, M + 235, y - 15], [M + 260, y - 110, M + W, y - 15]];
+    [['AUTORIZA: ' + aut, yo.Title], ['ENTERADO: POR LA EMPRESA', k.empresa]].forEach(function (e, j) {
+      var cj = cajas[j]; txt(cj[0], cj[3] + 6, 'F2', 9, e[0] + (e[1] ? ' · ' + e[1] : ''));
+      pg.push('0.6 G 0.8 w ' + cj[0] + ' ' + cj[1].toFixed(1) + ' ' + (cj[2] - cj[0]) + ' ' + (cj[3] - cj[1]) + ' re S 0 G');
+    });
+    var np = paginas.length, gen = fHora(new Date()), ids = d.sel.map(function (r) { return 'N-' + r.n.id; }).join(', ');
+    paginas.forEach(function (pp, i) {
+      pg = pp; var uso = 'USO OFICIAL', w = anchoTxt(uso, 'F2', 8);
+      txt((595 - w) / 2, 818, 'F2', 8, uso); txt((595 - w) / 2, 22, 'F2', 8, uso);
+      var pie = 'Autorización de necesidades MESEINS (' + ids + ') · generada el ' + gen + ' · página ' + (i + 1) + ' de ' + np;
+      txt((595 - Math.min(W, anchoTxt(pie, 'F1', 7.5))) / 2, 36, 'F1', 7.5, partir(pie, 'F1', 7.5, W)[0]);
+    });
+    var objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'], kids = [];
+    paginas.forEach(function (pp) {
+      var cc = pp.join('\n') + '\n';
+      objs.push('<< /Length ' + cc.length + ' >>\nstream\n' + cc + 'endstream');
+      objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (objs.length) + ' 0 R >>');
+      kids.push(objs.length + ' 0 R');
+    });
+    objs[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + np + ' >>';
+    objs.push('<< /Title ' + cad('Autorización de necesidades MESEINS') + ' /Producer (MESEINS) >>');
+    var info = objs.length, out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') +
+      'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    var bytes = new Uint8Array(out.length);
+    for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return { bytes: bytes, paginas: np, cajas: cajas, aut: aut };
+  }
+  var nombrePdfEmp = function (d) { var f = new Date(), p = function (x) { return ('0' + x).slice(-2); }; return 'AUTORIZACION-EMPRESA-' + f.getFullYear() + p(f.getMonth() + 1) + p(f.getDate()) + '-' + p(f.getHours()) + p(f.getMinutes()) + '-N' + d.sel.map(function (r) { return r.n.id; }).join('-') + '.pdf'; };
+  // Anota en cada necesidad la comunicación (y el PDF firmado, si lo hay)
+  function registrarEmp(d, archivo, boton) {
+    var ahora = new Date().toISOString();
+    return d.sel.reduce(function (p, r) {
+      var n = r.n, c = { COMUNICADAEMP: ahora, REFAUTORIZACION: d.ref, EMPRESA: n.empresa || d.contrato.empresa || '', CONTRATOID: n.contratoId || d.contrato.id, PRIORIDADSUIGE: r.prio || n.prio, ORDENPRIO: r.orden || n.orden };
+      if (d.plazo && !n.fPrevista) c.FECHAPREVISTA = aISO(d.plazo);
+      return p.then(function () { return archivo ? subirAdjNec(n.id, [archivo]) : null; })
+        .then(function () { return guardarNec(n, c, 'COMUNICADA A LA EMPRESA ' + (d.contrato.empresa || '') + ' · autorización' + (d.ref ? ' ' + d.ref : '') + ' · orden ' + (d.sel.indexOf(r) + 1) + ' de ' + d.sel.length + (archivo ? ' · PDF firmado ' + archivo.name : ' (sin firmar aquí)')); });
+    }, Promise.resolve()).then(cargarNecesidades).then(function () {
+      render(); vistaPrio(); msgPrio('okmsg', '✓ ' + (archivo ? 'Autorización firmada, adjunta' : 'Comunicación registrada') + ' en ' + d.sel.length + ' necesidad' + (d.sel.length === 1 ? '' : 'es') + '. ' + (archivo ? 'Descárgala desde cualquiera de ellas y envíasela a la empresa con «✉ Correo a la empresa».' : ''));
+    }).catch(function (e) { if (boton) boton.disabled = false; msgPrio('error', 'No se pudo registrar: ' + esc(e.message || e)); });
+  }
+  function firmarEmp(boton) {
+    var d = datosEmp(); if (d.error) return msgPrio('error', esc(d.error));
+    if (!iniciarAfirma()) return msgPrio('error', 'No se pudo preparar AutoFirma en este navegador (usa Edge o Chrome, no el modo Internet Explorer).');
+    boton.disabled = true;
+    var doc = pdfNecEmpresa(d), cj = doc.cajas[0];
+    msgPrio('aviso', '⏳ Abriendo AutoFirma… Si el navegador pregunta, pulsa «Abrir». Elige tu certificado y escribe el PIN.');
+    var params = ['signaturePage=' + doc.paginas, 'signaturePositionOnPageLowerLeftX=' + (cj[0] + 4), 'signaturePositionOnPageLowerLeftY=' + Math.round(cj[1] + 4), 'signaturePositionOnPageUpperRightX=' + (cj[2] - 4),
+      'signaturePositionOnPageUpperRightY=' + Math.round(cj[3] - 4), 'layer2Text=Firmado por $$SUBJECTCN$$ el $$SIGNDATE=dd/MM/yyyy HH:mm$$', 'layer2FontSize=8', 'signReason=Autorización de necesidades MESEINS: ' + doc.aut].join('\n');
+    AutoScript.sign(aBase64(doc.bytes), 'SHA512withRSA', 'PAdES', params, function (b64) {
+      registrarEmp(d, new File([deBase64(b64)], nombrePdfEmp(d).replace('.pdf', '-firmada.pdf'), { type: 'application/pdf' }), boton);
+    }, function (tipo, m) { boton.disabled = false; msgPrio('error', esc(explicarAfirma(tipo, m))); });
+  }
+  function mailtoEmp(d) {
+    var k = d.contrato, suiges = d.sel.map(function (r) { return r.n.suige; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    var cc = [].concat.apply(partirLista(String(k.copia || '').replace(/,/g, ';')), suiges.map(correosResp)).filter(function (x, i, a) { return /@/.test(x) && a.indexOf(x) === i; });
+    var asunto = 'AUTORIZACIÓN DE NECESIDADES MESEINS · ' + d.sel.map(function (r) { return 'N-' + r.n.id; }).join(', ') + (k.exp ? ' · Exp. ' + k.exp : '');
+    var cuerpo = ['Se comunican las siguientes necesidades autorizadas, por orden de prioridad' + (d.ref ? ' (autorización ' + d.ref + ')' : '') + ':', '']
+      .concat(d.sel.map(function (r, i) { var n = r.n; return (i + 1) + '. N-' + n.id + ' · ' + (r.prio || n.prio || '') + ' · ' + n.unidad + ' · ' + n.titulo + (n.cantidad ? ' (' + n.cantidad + ')' : '') + (n.importeAut ? ' · ' + eur(n.importeAut) + ' €' : ''); }))
+      .concat(['', 'Contrato: ' + nombreCont(k), d.plazo ? 'Ejecutar antes del ' + fCorta(d.plazo) + '.' : '', d.obs, '', 'Se adjunta la autorización firmada en PDF. Rogamos la devuelvan firmada con su certificado (AutoFirma) como enterado, con la fecha prevista de inicio de cada actuación.', '', yo.Title])
+      .filter(function (x) { return x !== undefined; }).join('\n');
+    return 'mailto:' + encodeURIComponent(k.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?' + (cc.length ? 'cc=' + cc.map(function (x) { return encodeURIComponent(x).replace(/%40/g, '@'); }).join(';') + '&' : '') + 'subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target, x;
+    if ((x = el.closest('[data-necprio]'))) { vistaPrio(Number(x.dataset.necprio) || null); return; }
+    if (!$('#tPrio') && !el.closest('[data-priopdf],[data-priofirmar],[data-prioregistrar],[data-priocorreo]')) return;
+    if ((x = el.closest('.pSel'))) { prioSel[Number(x.value)] = x.checked; return; }
+    if (el.closest('[data-prionumerar]')) { numerarPrio(); return; }
+    if ((x = el.closest('[data-prioguardar]'))) { guardarPrio(x); return; }
+    var d;
+    if (el.closest('[data-priopdf]')) { d = datosEmp(); if (d.error) return msgPrio('error', esc(d.error)); descargar(nombrePdfEmp(d), pdfNecEmpresa(d).bytes, 'application/pdf'); return; }
+    if ((x = el.closest('[data-priofirmar]'))) { firmarEmp(x); return; }
+    if ((x = el.closest('[data-prioregistrar]'))) { d = datosEmp(); if (d.error) return msgPrio('error', esc(d.error)); x.disabled = true; registrarEmp(d, null, x); return; }
+    if ((x = el.closest('[data-priocorreo]'))) {
+      e.preventDefault(); d = datosEmp(); if (d.error) return msgPrio('error', esc(d.error));
+      if (!d.contrato.correo) return msgPrio('error', 'El contrato no tiene el correo de la empresa: complétalo en «Contratos».');
+      location.href = mailtoEmp(d); return;
+    }
+  });
   // --- Catálogos de Ajustes (prioridades y motivos) ---
   var PRIO_NEC0 = ['1 · URGENTE', '2 · ALTA', '3 · MEDIA', '4 · BAJA'];
   var MOT_NEC0 = ['Sin crédito en el ejercicio', 'Pendiente de asignación de crédito', 'No es competencia de la SUIGE (corresponde a otro órgano)', 'Cubierto por el contrato de mantenimiento', 'Duplicada con otra petición',
@@ -7718,7 +7913,7 @@ var Cipher = {
     if ((x = el.closest('[data-nid]')) && !el.closest('dialog')) { abrirNec(Number(x.dataset.nid)); return; }
     if ((x = el.closest('[data-nid]')) && el.closest('dialog') && !el.closest('[data-nacc]')) { $('#dlg').close(); abrirNec(Number(x.dataset.nid)); }
   });
-  document.addEventListener('change', function (e) { var k = { nFase: 'fase', nSuige: 'suige', nResol: 'resol', nAnio: 'anio' }[e.target.id]; if (k) { nf[k] = e.target.value; render(); } });
+  document.addEventListener('change', function (e) { var k = { nFase: 'fase', nSuige: 'suige', nResol: 'resol', nAnio: 'anio', nOrden: 'orden' }[e.target.id]; if (k) { nf[k] = e.target.value; render(); } });
   document.addEventListener('input', function (e) { if (e.target.id !== 'nq') return; nf.q = e.target.value; var pos = e.target.selectionStart; render(); var i = $('#nq'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } });
   $('#dlg').addEventListener('close', function () { necDlg = null; });
   // =====================================================================================================================
