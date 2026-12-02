@@ -202,6 +202,32 @@ Pestaña **🧾 Necesidades** con su lista `MESEINS NECESIDADES` (se crea desde 
   - «✉ Correo a la empresa» abre Outlook con copia a los responsables del contrato.
 - Columnas nuevas en «MESEINS NECESIDADES»: `ORDENPRIO`, `COMUNICADAEMP`, `REFAUTORIZACION` (se crean con «Crearlas»).
 
+## 2026-12-02 · 3: dos procedimientos bien separados, pantallas agrupadas y comunicación libre con la empresa
+
+- **Pestañas en dos bloques de color:**
+  - «🔧 INCIDENCIAS» (azul): Partes, Búsqueda, Estadísticas, Estadillo, Contratos, Informe;
+  - «🧾 NECESIDADES» (verde): Necesidades, Priorizar y empresa;
+  - «📌 COMÚN»: Pendiente de mi acción, Accesos, Ajustes.
+
+  Cada pantalla lleva arriba la banda de su procedimiento. El botón de arriba cambia a «＋ Nueva necesidad» en el bloque de
+  necesidades.
+- **Primera pantalla agrupada, no una lista:** los partes se agrupan por mes (el más reciente, abierto), unidad (BAE), SUIGE,
+  sistema, empresa, situación o tipo, y se pueden filtrar por año. Cada grupo muestra:
+  - partes;
+  - abiertos;
+  - fuera de plazo;
+  - sin servicio;
+  - cerrados.
+
+  Necesidades se agrupa igual: mes, unidad, SUIGE, situación, prioridad, medio o resolución.
+- **Comunicación con la empresa, siempre:**
+  - En cada parte (abierto o cerrado), «✉ Escribir a la empresa lo que necesites»: información, consulta, documentación,
+    presupuesto, reclamación, conformidad u otra. Abre Outlook con copia a los responsables y queda en la cronología.
+  - En cada necesidad, un panel «📡 Comunicación con la empresa» con su cronología (columna `COMUNICACIONES`). Ahí se escribe
+    a la empresa y se registra lo que contesta (enterado, presupuesto, fecha de inicio, respuesta).
+  - La autorización enviada también queda en esa cronología.
+  - Si el contrato basado no tiene el correo de la empresa, se usa el del acuerdo marco.
+
 ## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 3)
 
 Funciona igual que en Cesión, con la lista común del sitio «USUARIOS UNIDADES», que se activa en Accesos. Quien solo es de

@@ -149,3 +149,6 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **02/12/2026 · MESEINS 2026-12-02 · 2**: priorización propia de las necesidades (prioridad asignada y orden) y autorización
   en PDF para la empresa (firma con AutoFirma, correo y registro en cada necesidad). **Pendiente del usuario:** subir la copia
   y, en Necesidades, pulsar «Crearlas» (3 columnas nuevas).
+- **02/12/2026 · MESEINS 2026-12-02 · 3**: pestañas en dos bloques (INCIDENCIAS / NECESIDADES), primera pantalla agrupada (mes,
+  unidad, SUIGE…) y comunicación libre con la empresa en partes (también cerrados) y necesidades. **Pendiente del usuario:**
+  subir la copia (sustituye a la · 2) y pulsar «Crearlas» en Necesidades (4 columnas nuevas en total).

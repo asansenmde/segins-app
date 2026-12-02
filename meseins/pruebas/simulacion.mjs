@@ -340,11 +340,27 @@ async function escenario(verbose) {
   await p.click('[data-acc=suigeCerrar]'); await p.waitForTimeout(2500);
   const ce = correos.find(m => /PARTE CERRADO/.test(m.asunto)) || { to: [], cc: [] };
   ok(p1().ESTADO === 'CERRADO' && p1().PENALIZACION === 'SI' && p1().IMPORTEPENAL > 0 && p1().VALORACIONSUIGE === 'CUMPLE CON RETRASO' && /jefex/.test(ce.to.join(' ')) && /ige1/.test(ce.to.concat(ce.cc).join(' ')), tag + 'cerrado con penalización propuesta; avisa a la unidad e IGE', JSON.stringify([p1().ESTADO, p1().IMPORTEPENAL, ce.asunto]));
+  // La comunicación con la empresa se mantiene siempre: también con el parte cerrado, lo que se quiera comunicar
+  ok(!!(await p.$('#vLibTxt')), tag + 'parte cerrado: se puede seguir escribiendo a la empresa');
+  await p.evaluate(() => { const d = document.querySelector('#vLibTxt').closest('details'); if (d) d.open = true; });
+  await p.selectOption('#vLibTipo', 'RECLAMACIÓN'); await p.fill('#vLibTxt', 'Remitan el informe técnico de la reparación.');
+  await p.click('[data-acc=comLibre]'); await p.waitForTimeout(2500);
+  ok(/SALIDA · RECLAMACIÓN: Remitan el informe técnico/.test(p1().COMUNICACIONES || ''), tag + 'comunicación libre a la empresa registrada en la cronología', (p1().COMUNICACIONES || '').slice(-160));
   await cerrarDlg(p); await tab(p, 'estadillo'); await p.waitForTimeout(1500);
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1100 }); await p.screenshot({ path: process.env.FOTOS + 'estadillo.png' }); await tab(p, 'contratos'); await p.screenshot({ path: process.env.FOTOS + 'contratos.png' }); await tab(p, 'panel'); await p.screenshot({ path: process.env.FOTOS + 'panel.png', fullPage: true }); await tab(p, 'estadillo'); await p.waitForTimeout(800); }
   const te = await texto(p);
   ok(/ACUARTELAMIENTO X/.test(te) && /BASE SUR DOS/.test(te) && /✔/.test(te) && !/meses? sin dar/.test(te) && /Revisiones preventivas vencidas/.test(te), tag + 'estadillo mensual: unidades obligadas por contrato y revisiones vencidas');
   ok(errs.length === 0, tag + 'sin errores de página (SUIGE 2)', errs.join(' | '));
+  // Los dos procedimientos, separados y con su color; la primera pantalla agrupa (por mes, por unidad…) en vez de listar
+  await tab(p, 'panel'); await p.waitForTimeout(500);
+  const gInc = await p.$$eval('.gtabs.inc a', a => a.map(x => x.dataset.v)), gNec = await p.$$eval('.gtabs.nec a', a => a.map(x => x.dataset.v));
+  ok(gInc.includes('panel') && gInc.includes('estadisticas') && !gInc.includes('necesidades') && gNec.includes('necesidades') && gNec.includes('necprio') && !!(await p.$('.banda.inc')), tag + 'pestañas en dos bloques: INCIDENCIAS y NECESIDADES', JSON.stringify([gInc, gNec]));
+  ok((await p.$$('details.grp')).length > 0 && !!(await p.$('#panAgr')), tag + 'la primera pantalla agrupa los partes (por mes)');
+  await p.selectOption('#panAgr', 'unidad'); await p.waitForTimeout(400);
+  const gUni = await p.$$eval('details.grp > summary > b', b => b.map(x => x.textContent));
+  ok(gUni.includes('ACUARTELAMIENTO X'), tag + 'y por unidad (BAE)', gUni.join(','));
+  await p.selectOption('#panAgr', 'mes'); await p.waitForTimeout(300);
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1500 }); await p.screenshot({ path: process.env.FOTOS + 'panel-agrupado.png' }); }
   await c.close();
 
   // 6b. NECESIDADES: la unidad pide (sin datos clasificados, con la referencia del mensaje confidencial)
@@ -402,6 +418,19 @@ async function escenario(verbose) {
   await p.click('[data-prioregistrar]'); await p.waitForTimeout(2500);
   ok(!!nec()[1].COMUNICADAEMP && nec()[1].REFAUTORIZACION === 'AUT-7/26' && nec()[1].CONTRATOID === contratosL()[1].Id && /COMUNICADA A LA EMPRESA/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'queda registrada la comunicación a la empresa en la necesidad');
   ok(errs.length === 0, tag + 'sin errores de página (priorización)', errs.join(' | '));
+  // Comunicación libre con la empresa en la necesidad (con la cronología)
+  await cerrarDlg(p); await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300);
+  await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  ok(/SALIDA · AUTORIZACIÓN AUT-7\/26/.test(await p.textContent('#dlg')), tag + 'la autorización enviada aparece en la cronología de la comunicación con la empresa');
+  await p.selectOption('#ncTipo', 'CONSULTA'); await p.fill('#ncTxt', 'Indiquen la fecha prevista de inicio.'); await p.click('[data-ncom=salida]'); await p.waitForTimeout(2500);
+  ok(/SALIDA · CONSULTA: Indiquen la fecha prevista/.test(nec()[1].COMUNICACIONES || ''), tag + 'necesidad: comunicación libre a la empresa registrada');
+  await p.evaluate(() => { const d = document.querySelector('#ncETxt').closest('details'); if (d) d.open = true; });
+  await p.selectOption('#ncETipo', 'FECHA PREVISTA DE INICIO'); await p.fill('#ncETxt', 'Empezamos el lunes'); await p.click('[data-ncom=entrada]'); await p.waitForTimeout(2500);
+  ok(/ENTRADA · FECHA PREVISTA DE INICIO: Empezamos el lunes/.test(nec()[1].COMUNICACIONES || ''), tag + 'y lo que contesta la empresa');
+  await cerrarDlg(p); await tab(p, 'necprio'); await p.waitForTimeout(500);
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1300 }); await p.screenshot({ path: process.env.FOTOS + 'priorizar.png' }); await tab(p, 'necesidades'); await p.screenshot({ path: process.env.FOTOS + 'necesidades.png' }); await tab(p, 'necprio'); }
+  ok(!!(await p.$('#prioCaja #tPrio')) && !!(await p.$('.banda.nec')), tag + 'pestaña «Priorizar y empresa» en el bloque de NECESIDADES');
+  ok(errs.length === 0, tag + 'sin errores de página (comunicación de necesidades)', errs.join(' | '));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
