@@ -116,3 +116,8 @@ Desde ese momento, quien solo es de unidad (sin papel de SUIGE, DIACU, IGE ni ge
 
 Las unidades se asignan en **Accesos › Unidad de cada usuario** (tabla con quien está sin unidad) o al **aprobar** la
 solicitud de acceso; se propone la unidad que escribió el solicitante. Mientras la lista no exista, todo sigue como antes.
+
+**La unidad viene en la solicitud** (02/12/2026, versión 2026-12-02 · 1): quien pide acceso elige «Mando de 2.º nivel › Unidad»
+de M3N y la solicitud guarda también el número de la unidad (columna `UNIDADESM3N` de la lista común de solicitudes, que se
+crea sola al abrir Accesos con Control total). Al aprobar, su unidad sale ya marcada: se comprueba, se cambia o se añaden
+otras (Ctrl + clic) y se aprueba. Las solicitudes antiguas, sin número, proponen la unidad por su nombre.

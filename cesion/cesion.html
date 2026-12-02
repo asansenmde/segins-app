@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-01 · 2';
+  var VERSION = '2026-12-02 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1910,10 +1910,29 @@
   var SEL_ACC = ['Id', 'Title', 'Correo', 'Empleo', 'MandoSegundo', 'Unidad', 'Telefono', 'Papel', 'Motivo', 'Aplicacion', 'EstadoSolicitud', 'GrupoAsignado', 'Resolucion', 'FechaResolucion', 'Created', 'Modified',
     'Solicitante/Id', 'Solicitante/Title', 'Solicitante/EMail', 'ResueltoPor/Title'];
   var aSol = function (x) {
-    return { id: x.Id, nombre: x.Title || (x.Solicitante && x.Solicitante.Title) || '', sol: persona(x.Solicitante), correo: x.Correo || (x.Solicitante && x.Solicitante.EMail) || '', empleo: x.Empleo || '',
+    return { uids: String(x.UNIDADESM3N || '').split(/[;,]/).map(Number).filter(function (n) { return n > 0; }), id: x.Id, nombre: x.Title || (x.Solicitante && x.Solicitante.Title) || '', sol: persona(x.Solicitante), correo: x.Correo || (x.Solicitante && x.Solicitante.EMail) || '', empleo: x.Empleo || '',
       mando: x.MandoSegundo || '', unidad: x.Unidad || '', tel: x.Telefono || '', papel: x.Papel || '', motivo: x.Motivo || '', estado: String(x.EstadoSolicitud || 'PENDIENTE').toUpperCase(),
       grupo: x.GrupoAsignado || '', resolucion: x.Resolucion || '', resuelto: x.ResueltoPor && x.ResueltoPor.Title || '', fechaRes: x.FechaResolucion, creado: x.Created, modificado: x.Modified, aviso: x.AvisoCorreo || '' };
   };
+  // 02/12/2026: la unidad elegida en la solicitud se guarda también por su número (columna «UNIDADESM3N» de la lista común),
+  // para que al aprobar salga ya marcada. La columna la crea sola el administrador al abrir Accesos; sin ella, se busca por el nombre.
+  var accHayUni = false;
+  var CAMPO_UNI_ACC = '<Field Type="Text" Name="UNIDADESM3N" StaticName="UNIDADESM3N" DisplayName="Unidades M3N" />';
+  function asegurarColUni() {
+    return todas(urlAcc() + '/fields?$select=InternalName&$top=500').then(function (l) {
+      accHayUni = l.some(function (x) { return x.InternalName === 'UNIDADESM3N'; });
+      if (accHayUni || !esAdmin) return;
+      return enviarSP(urlAcc() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: CAMPO_UNI_ACC, Options: 8 } }, 'sin permiso').then(function () { accHayUni = true; });
+    }).catch(function () {});
+  }
+  // Apunta en la solicitud el número de la unidad elegida (si la columna no existe, no pasa nada)
+  function guardarUniSolicitud(id, m3) {
+    if (!id || !/^\d+$/.test(String(m3 || ''))) return;
+    api(urlAcc() + '?$select=ListItemEntityTypeFullName').then(function (l) {
+      return enviarSP(urlAcc() + '/items(' + id + ')', { __metadata: { type: l.ListItemEntityTypeFullName }, UNIDADESM3N: String(m3) }, 'sin permiso', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+    }).catch(function () {});
+  }
+
   // Mis solicitudes (con «leer solo sus elementos» en la lista, cada uno ve solo las suyas)
   function misSolicitudes() {
     return todas(urlAcc() + '/items?$top=50&$select=' + SEL_ACC.join(',') + '&$expand=Solicitante,ResueltoPor&$filter=' + encodeURIComponent('(SolicitanteId eq ' + yo.Id + ") and (Aplicacion eq '" + ACCESO.app + "')"))
@@ -1989,6 +2008,7 @@
     if (!q('empleo').value) faltan.push('empleo'); if (!q('m2').value) faltan.push('mando de 2.º nivel'); if (!unidad) faltan.push('unidad'); if (!q('papel').value) faltan.push('para qué necesitas el acceso');
     if (faltan.length) return err('Falta: ' + faltan.join(', ') + '.');
     boton.disabled = true;
+    var m3Sol = q('m3').value && q('m3').value !== 'otro' ? q('m3').value : '';
     var c = { Title: yo.Title, SolicitanteId: yo.Id, Correo: yo.Email, Empleo: q('empleo').value, MandoSegundo: mando || 'Otro', Unidad: unidad, Telefono: q('tel').value.trim(),
       Papel: q('papel').value, Motivo: q('motivo').value.trim(), Aplicacion: ACCESO.app, EstadoSolicitud: 'PENDIENTE' };
     var l0 = {};
@@ -1996,7 +2016,8 @@
       l0 = l;
       return enviarSP(urlAcc() + '/items', Object.assign({ __metadata: { type: l.ListItemEntityTypeFullName } }, c), 'No tienes permiso para escribir en la lista de solicitudes de acceso');
     }).then(function (n) {
-      var s = aSol(Object.assign({ Id: n && (n.Id || n.ID), Created: new Date().toISOString() }, c));
+      var s = aSol(Object.assign({ Id: n && (n.Id || n.ID), Created: new Date().toISOString() }, c, { UNIDADESM3N: m3Sol }));
+      guardarUniSolicitud(s.id, m3Sol);
       return correoAcceso('nueva', s).then(enviarCorreo).catch(function (e) { return { ok: false, n: 0, motivo: e.message || String(e), rechazados: [], desvios: [], llegaron: [] }; }).then(function (r) {
         // Queda apuntado en la solicitud (columna «AvisoCorreo», si existe) para que el administrador sepa si salió y por qué no
         if (s.id) enviarSP(urlAcc() + '/items(' + s.id + ')', { __metadata: { type: l0.ListItemEntityTypeFullName }, AvisoCorreo: fHora(new Date()) + ' · ' + textoAviso(r) }, 'sin permiso', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }).catch(function () {});
@@ -2231,7 +2252,7 @@
     ]).then(function () {
       if (!accInfo) { accSols = []; accAbierta = null; accFaltan = []; return; }
       guardarCuentaAviso();
-      return leerColumnas().then(asegurarColAviso).then(leerApertura).then(function () { if (accFaltan.length) { accSols = []; return; } return todas(urlAcc() + '/items?$top=500&$select=' + SEL_ACC.concat(accHayAviso ? ['AvisoCorreo'] : []).join(',') + '&$expand=Solicitante,ResueltoPor&$filter=' + encodeURIComponent("Aplicacion eq '" + ACCESO.app + "'"))
+      return leerColumnas().then(asegurarColUni).then(asegurarColAviso).then(leerApertura).then(function () { if (accFaltan.length) { accSols = []; return; } return todas(urlAcc() + '/items?$top=500&$select=' + SEL_ACC.concat(accHayAviso ? ['AvisoCorreo'] : [], accHayUni ? ['UNIDADESM3N'] : []).join(',') + '&$expand=Solicitante,ResueltoPor&$filter=' + encodeURIComponent("Aplicacion eq '" + ACCESO.app + "'"))
         .then(function (l) { accSols = l.map(aSol).sort(function (a, b) { return String(b.creado).localeCompare(String(a.creado)); }); }); });
     }).then(function () {
       return leerEscritura();
@@ -2316,7 +2337,7 @@
       var sug = grupoSugerido(s);
       return '<div class="card turno" data-sol="' + s.id + '">' + ficha(s) +
         '<div class="grid" style="margin-top:8px"><div><label class="lbl">Dar acceso en el grupo</label><select class="accGrupo">' + grupos.map(function (g) { return '<option' + (g === sug ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div>' +
-        (uuInfo ? '<div><label class="lbl">Su unidad (M3N), si es de unidad</label>' + uuSelect('accUni', null, s.unidad) + '</div>' : '') +
+        (uuInfo ? '<div><label class="lbl">Su unidad (M3N), si es de unidad</label>' + uuSelect('accUni', s.uids && s.uids.length ? s.uids : null, s.unidad) + '</div>' : '') +
         '<div><label class="lbl">Observación al aprobar (opcional, se le envía)</label><input class="accTxt"></div></div>' +
         '<label class="lbl">Motivo del rechazo <span class="muted">(obligatorio para denegar; se le envía por correo y lo verá al entrar)</span></label><textarea class="accMotivo" rows="2"></textarea>' +
         '<div class="acciones"><button class="verde" data-accaprobar="' + s.id + '">✔ Aprobar y dar acceso</button><button class="peligro" data-accdenegar="' + s.id + '">✕ Denegar</button></div><div class="accMsg"></div></div>';

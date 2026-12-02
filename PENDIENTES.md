@@ -141,3 +141,7 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   - en una de ellas, Accesos › «Activar: crear la lista» (vale para todas);
   - asignar la unidad de cada persona en «Unidad de cada usuario» **antes** de avisar a las unidades, porque sin unidad no
     podrán dar de alta.
+- **02/12/2026 · La unidad viene en la solicitud de acceso** (las seis, 2026-12-02 · 1): el solicitante elige su unidad de M3N y
+  al aprobar sale ya marcada; solo hay que comprobarla y aprobar. **Pendiente del usuario:** subir las seis copias (sustituyen a
+  las del 01/12) y abrir Accesos una vez en cualquiera de ellas (crea sola la columna «UNIDADESM3N» en la lista común de
+  solicitudes).

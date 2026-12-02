@@ -337,7 +337,30 @@ async function escenario(verbose) {
   await c.close();
   L['USUARIOS UNIDADES'] = undefined;
 
-  // 7. Sin acceso: formulario de solicitud
+  // 7. Sin acceso: formulario de solicitud (la unidad elegida queda guardada por su número y sale marcada al aprobar)
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(1500);
+  if (await p.$('[data-uucrear]')) { await p.click('[data-uucrear]'); await p.waitForTimeout(2500); }
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 40, { verbose }));
+  await p.waitForSelector('#fAcceso[data-listo]');
+  await p.selectOption('[name=empleo]', { index: 1 });
+  const m2v = await p.$$eval('[name=m2] option', o => o.map(x => x.value).filter(v => v && v !== 'otro'));
+  await p.selectOption('[name=m2]', m2v[0]); await p.waitForTimeout(300);
+  const m3v = await p.$$eval('[name=m3] option', o => o.map(x => [x.value, x.textContent]).filter(v => v[0] && v[0] !== 'otro'));
+  await p.selectOption('[name=m3]', m3v[0][0]);
+  await p.selectOption('[name=papel]', { index: 1 });
+  await p.click('[data-accsolicitar]'); await p.waitForTimeout(3000);
+  const solU = lista('SOLICITUDES ACCESO APLICACIONES').items.slice(-1)[0] || {};
+  ok(String(solU.UNIDADESM3N) === String(m3v[0][0]) && solU.Unidad === m3v[0][1], tag + 'la solicitud guarda la unidad elegida (' + m3v[0][1] + ') por su número', JSON.stringify([solU.UNIDADESM3N, solU.Unidad]));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(2500);
+  const marc = await p.$$eval('.accUni option:checked', o => o.map(x => x.value));
+  ok(marc.length === 1 && marc[0] === String(m3v[0][0]), tag + 'al aprobar, su unidad sale ya marcada', marc.join(','));
+  await c.close();
+  L['USUARIOS UNIDADES'] = undefined;
+  lista('SOLICITUDES ACCESO APLICACIONES').items = lista('SOLICITUDES ACCESO APLICACIONES').items.filter(x => x !== solU);
   ({ b: c, p, errs } = await abrir(b, 40, { verbose }));
   ok(/No tienes acceso/.test(await texto(p)) && !!(await p.$('[data-accsolicitar]')), tag + 'sin acceso: formulario de solicitud de acceso');
   ok(errs.length === 0, tag + 'sin errores de página (sin acceso)', errs.join(' | '));

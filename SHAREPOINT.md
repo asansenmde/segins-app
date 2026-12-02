@@ -144,6 +144,10 @@ En Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS hay una lista común 
 - **Accesos:** `lineaUU()` en Preparación (activar o ver quién está sin unidad), la tabla `vistaUU()` para asignar, el
   selector de unidad al aprobar la solicitud (`guardarUU(s.sol, ids)`, que propone la unidad escrita por el solicitante) y la
   lista en «Listas de la aplicación».
+- **Solicitud de acceso** (02/12/2026): `enviarSolicitud` guarda el id de M3N elegido en la columna `UNIDADESM3N` de la lista
+  común de solicitudes (MERGE aparte con `guardarUniSolicitud`, que no falla si la columna aún no existe; la crea
+  `asegurarColUni` al abrir Accesos el administrador). `aSol` lo lee en `s.uids` y `uuSelect('accUni', s.uids, s.unidad)` lo
+  deja marcado al aprobar.
 
 ## Control de acceso con solicitud (modelo: `vsa/vsa.html`, probado en Colabora)
 
