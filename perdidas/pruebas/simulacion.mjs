@@ -31,6 +31,7 @@ const sur = { MANDO1N: '1', MANDO2N: '1', MANDO3N: '1', OData__x004d_N1: 'FUTER'
 const nor = { MANDO1N: '1', MANDO2N: '2', MANDO3N: '2', OData__x004d_N1: 'FUTER', OData__x004d_N2: 'SUIGENOR', OData__x004d_N3: 'BASE NORTE' };
 const priv = { DNI: '12345678Z', Denunciante: 'PEREZ GOMEZ JUAN', UsuarioId: 70 };
 let reciclados = [];
+let uuDatos = null;   // lista común USUARIOS UNIDADES (null = no existe)
 let items, segCols, misGrupos = [], admin = false, correoDenegado = false;
 const nuevoStore = () => {
   items = [
@@ -55,6 +56,7 @@ async function prueba(verbose, esc) {
     const J = x => r.fulfill({ json: verbose ? { d: Array.isArray(x.value) ? { results: x.value, __next: x['odata.nextLink'] } : x } : x });
     const resto = u.split('/_api/')[1];
     const LISTA = "web/lists/getbytitle('PERDIDA DOCUMENTACION')";
+    if (resto.startsWith("web/lists/getbytitle('USUARIOS UNIDADES')")) { if (!uuDatos) return r.fulfill({ status: 404, json: { error: { message: { value: 'List does not exist.' } } } }); if (resto.includes('/items')) return J({ value: uuDatos.filter(x => !/PersonaId eq/.test(resto) || x.PersonaId === YO.Id) }); return J({ Id: 'uu', Title: 'USUARIOS UNIDADES', ListItemEntityTypeFullName: 'SP.Data.UsuariosListItem' }); }
     if (req.method() === 'POST') {
       posts.push({ ruta: resto, cab: req.headers(), cuerpo: req.postData() });
       { const rc = resto.match(/items\((\d+)\)\/recycle\(\)/); if (rc) { if (!admin) return r.fulfill({ status: 403, json: { error: { message: { value: 'Acceso denegado.' } } } }); items = items.filter(x => x.Id !== +rc[1]); reciclados.push(+rc[1]); return r.fulfill({ json: { d: { Recycle: 'guid' } } }); } }
@@ -119,6 +121,7 @@ async function prueba(verbose, esc) {
         let m;
         if ((m = c.match(/(\w+)Id eq (\d+)/))) return it[m[1]] && it[m[1]].Id === +m[2];
         if ((m = c.match(/SUIGES eq '([^']+)'/))) return it.SUIGES === m[1];
+        if ((m = c.match(/^\(?(\w+) eq '([^']*)'\)?$/))) return String(it[m[1]] == null ? '' : it[m[1]]) === m[2];
         if ((m = c.match(/substringof\('([^']+)',(\w+)\)/))) return String(it[m[2]] || '').includes(m[1]);
         if ((m = c.match(/Id eq (\d+)/))) return it.Id === +m[1];
         return false;
@@ -136,6 +139,16 @@ async function prueba(verbose, esc) {
   const merge = id => { const m = posts.filter(x => new RegExp('items\\(' + id + '\\)$').test(x.ruta) && x.cab['x-http-method'] === 'MERGE' && !/AVISO POR CORREO/.test(x.cuerpo)).pop(); return m && JSON.parse(m.cuerpo); };
   const privEnLista = () => getsLista.some(s => /(^|,)(DNI|Denunciante|UsuarioId|Usuario\/)/.test(s));
   await p.goto(O + WEB + '/Documentos%20compartidos/perdidas.html'); await p.waitForTimeout(1000);
+  if (esc === 'uu con unidad' || esc === 'uu sin unidad') {
+    await p.waitForTimeout(800);
+    const cab = (await p.textContent('#estadoCarga')).trim(), alc = (await p.textContent('body')).replace(/\s+/g, ' ');
+    await p.click('#nuevo'); await p.waitForTimeout(1500);
+    const m3 = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x)));
+    const bloqueo = /No tienes unidad asignada/.test(await p.textContent('#fError').catch(() => ''));
+    const ok = esc === 'uu con unidad' ? m3.length === 1 && m3[0] === 'ACUARTELAMIENTO X' && /todo lo de tu unidad/.test(alc) && !bloqueo : bloqueo;
+    console.log(tag, '| cabecera:', cab, '| unidades del formulario:', m3.join(',') || '(ninguna)', '| sin unidad bloquea:', bloqueo, '| errores:', errs, ok && !errs.length ? '| BIEN' : '| HAY FALLOS');
+    await b.close(); return;
+  }
   const pest = await p.$$eval('#tabs a .tx', a => a.map(x => x.textContent).join(' | '));
   console.log(tag, '| pestañas:', pest, '| ve:', items.filter(() => true) && await p.evaluate(() => document.querySelectorAll('#vista .inc').length), '| cabecera:', await p.textContent('#estadoCarga'));
   if (esc === 'diacu') {
@@ -270,6 +283,13 @@ for (const v of [false, true]) {
   misGrupos = ['SEGURIDAD_SUIGESUR']; await prueba(v, 'suige');
   misGrupos = ['SEGURIDAD_IGE']; await prueba(v, 'ige');
   misGrupos = []; await prueba(v, 'sin acceso');
+}
+// 01/12/2026: unidad de cada usuario (lista común USUARIOS UNIDADES)
+for (const v of [false, true]) {
+  segCols = SEG.slice(); misGrupos = ['INCIDENTES_UNIDADES']; admin = false;
+  uuDatos = [{ Id: 1, PersonaId: YO.Id, UNIDADESM3N: '1', NOMBRESM3N: 'ACUARTELAMIENTO X' }]; await prueba(v, 'uu con unidad');
+  uuDatos = []; await prueba(v, 'uu sin unidad');
+  uuDatos = null;
 }
 segCols = SEG.slice(); misGrupos = ['SEGURIDAD_SUIGESUR']; correoDenegado = true; await prueba(false, 'suige'); correoDenegado = false;
 segCols = SEG.slice(); misGrupos = ['SEGURIDAD_SUIGESUR']; admin = false; await prueba(false, 'eliminar'); admin = true; await prueba(false, 'eliminar'); await prueba(true, 'eliminar'); admin = false;

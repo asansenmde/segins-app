@@ -65,6 +65,11 @@ El usuario no quiere repetir errores ya resueltos. Antes de dar por buena una p�
    escribiendo «BORRAR <año>». Por defecto solo los cerrados; casilla para incluir los abiertos. Bloque `vistaHistorico` /
    `histExportar` / `histBorrar` (con su ZIP sin librerías), copiarlo de `cesion/cesion.html` y ajustar `HIST_APP` y `HIST_CERRADOS`; la versión general (varias listas a elegir,
    estado a medida o sin estado, lectura propia) está en `cuadrante/cuadrante.html` (`HIST_LISTAS`, `HIST_CERRADO`).
+12. **Unidad de cada usuario** (01/12/2026, obligatorio en toda aplicación de partes con unidades M3N): lista común del sitio
+   «USUARIOS UNIDADES» (persona + una o varias M3N). Si existe, quien solo es de unidad da de alta únicamente en sus unidades,
+   ve todo lo de ellas (de cualquier compañero) y sin unidad no puede dar de alta; SUIGE, DIACU e IGE como siempre. Se activa y
+   se asigna en Accesos (y al aprobar la solicitud). Bloque `cargarMisUnidades` / `soloUnidad` / `uuPermite` / `vistaUU`,
+   copiarlo de `meseins/meseins.html` (receta en `SHAREPOINT.md`).
 11. Entregar siempre: simulación ligero + *verbose* + copia cifrada con `PROXY=1`, README, PENDIENTES, commit, push y la
    copia cifrada al usuario. Respuestas breves.
 

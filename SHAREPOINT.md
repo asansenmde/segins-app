@@ -128,6 +128,23 @@ abiertos. 2) «Exportar» baja un ZIP propio (almacenado, sin comprimir; CRC32 e
 periodo para imprimirlo en PDF. 3) «Borrar» solo se activa si se exportó ese mismo filtro sin fallos y pide escribir
 «BORRAR <año>»; cada registro va a la papelera (`items(n)/recycle()`, se restaura unos 90 días).
 
+## Unidad de cada usuario (01/12/2026)
+
+En Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS hay una lista común del sitio, `USUARIOS UNIDADES`. Columnas:
+`Persona` (User), `UNIDADESM3N` (ids separados por «;»), `NOMBRESM3N` y `ASIGNADOPOR`. Funcionamiento:
+
+- **Al cargar**, `cargarMisUnidades()` lee la fila de `yo` con `$filter=PersonaId eq <id>`. Si la lista no existe, `uuInfo` vale
+  null y no cambia nada.
+- **`soloUnidad()`** es cierto cuando la lista existe y la persona no es admin, gestor, SUIGE, DIACU ni IGE.
+- **Lectura:** se añade `(MANDO3N eq <id>)` al filtro de lo que se ve. Va entre comillas cuando MANDO3N es de texto, como en
+  las listas que vienen del InfoPath. El respaldo `leerPorNumero` también compara MANDO3N.
+- **Formulario:** `hijos3` filtra con `uuPermite(id)` y `hijos2` deja solo los mandos con alguna unidad permitida. Sin unidad,
+  se desactivan los botones y sale el aviso; con una sola unidad, se deja elegida (también el M1N en las aplicaciones
+  antiguas).
+- **Accesos:** `lineaUU()` en Preparación (activar o ver quién está sin unidad), la tabla `vistaUU()` para asignar, el
+  selector de unidad al aprobar la solicitud (`guardarUU(s.sol, ids)`, que propone la unidad escrita por el solicitante) y la
+  lista en «Listas de la aplicación».
+
 ## Control de acceso con solicitud (modelo: `vsa/vsa.html`, probado en Colabora)
 
 **Ponerlo en toda aplicación nueva** (Permisos, registro, SIPERDEF…), salvo que el usuario diga lo contrario. Se copia

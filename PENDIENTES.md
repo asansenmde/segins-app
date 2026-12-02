@@ -134,3 +134,10 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   del usuario: subir las dos copias.
 - **01/12/2026 · Cesión 2026-12-01 · 1**: casilla obligatoria «la unidad ha guardado una copia de las imágenes para su entrega».
   Pendiente del usuario: subir la copia y pulsar «Crearlas» (2 columnas).
+- **01/12/2026 · Unidad de cada usuario** en Cesión (2026-12-01 · 2), MESEINS (· 3), CECONSEG (· 1), VSA, Pérdidas e Incidentes
+  (· 2). Lista común «USUARIOS UNIDADES»: quien solo es de unidad da de alta en sus unidades y ve todo lo de ellas; sin unidad
+  no da de alta. **Pendiente del usuario:**
+  - subir las seis copias;
+  - en una de ellas, Accesos › «Activar: crear la lista» (vale para todas);
+  - asignar la unidad de cada persona en «Unidad de cada usuario» **antes** de avisar a las unidades, porque sin unidad no
+    podrán dar de alta.
