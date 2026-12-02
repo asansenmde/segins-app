@@ -280,3 +280,16 @@ En **Ajustes** (Control total), «🗄️ Pasar a histórico»: elegir año y me
 de reciclaje de Colabora). Por defecto solo los expedientes cerrados; la casilla «Incluir también los abiertos» es para
 empezar de cero.
 
+## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 2)
+
+Hay una lista común del sitio, **«USUARIOS UNIDADES»**, con cada persona y su unidad o unidades de M3N. Es la misma para
+Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS. Se activa en **Accesos › Preparación › «Activar: crear la lista»**.
+Desde ese momento, quien solo es de unidad (sin papel de SUIGE, DIACU, IGE ni gestor):
+
+- da de alta **solo en sus unidades**: el formulario solo las ofrece y, si tiene una, la deja elegida;
+- **ve todo lo de sus unidades**, lo haya dado de alta quien sea, además de lo que ya veía;
+- **sin unidad asignada no puede dar de alta**.
+
+Las unidades se asignan en **Accesos › Unidad de cada usuario** o al **aprobar** la solicitud de acceso. Mientras la lista no
+exista, todo sigue como antes. En esta lista MANDO3N es de texto, así que el filtro va entre comillas; si Colabora no
+admite el filtro, el respaldo también tiene en cuenta la unidad.
