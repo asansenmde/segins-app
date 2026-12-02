@@ -87,6 +87,7 @@ async function abrir(b, yoId, opc) {
         if (dest.some(x => /@/.test(x))) return ERR(400, 'No se puede enviar el correo electrónico. Asegúrese de que tenga un destinatario válido.');
         correos.push({ to: pr.To.results, cc: (pr.CC || { results: [] }).results, asunto: pr.Subject, cuerpo: pr.Body }); return J({});
       }
+      if (resto === 'web/ensureuser' && c.logonName === 'c:0(.s|true') return J({ Id: 999, Title: 'Todos', LoginName: 'c:0(.s|true' });
       if (resto === 'web/ensureuser') { const pe = Object.values(GENTE).find(x => x.EMail === String(c.logonName).toLowerCase() || x.Name === c.logonName); return pe ? J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }) : ERR(404, 'no'); }
       if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); L[c.Title] = nuevaLista(c.Title, []); return J({ Title: c.Title }, 201); }
       if (lm) {
@@ -341,6 +342,10 @@ async function escenario(verbose) {
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'accesos'); await p.waitForTimeout(1500);
   if (await p.$('[data-uucrear]')) { await p.click('[data-uucrear]'); await p.waitForTimeout(2500); }
+  ok(/Quien solicita acceso no puede leer M1N, M2N, M3N/.test(await texto(p)) && !!(await p.$('[data-acclecuni]')), tag + 'Preparación avisa si quien solicita no puede leer M1N, M2N y M3N');
+  const permisos = []; p.on('request', q => { if (/addroleassignment|breakroleinheritance/.test(q.url())) permisos.push(decodeURIComponent(q.url())); });
+  await p.click('[data-acclecuni]'); await p.waitForTimeout(2500);
+  ok(['M1N', 'M2N', 'M3N'].every(n => permisos.some(u => u.includes("getbytitle('" + n + "')/roleassignments/addroleassignment") && /roledefid=/.test(u))), tag + '«Permitir que cualquiera lea las unidades» da «Leer» en las tres listas', permisos.join(' | '));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 40, { verbose }));
   await p.waitForSelector('#fAcceso[data-listo]');

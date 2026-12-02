@@ -144,4 +144,5 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **02/12/2026 · La unidad viene en la solicitud de acceso** (las seis, 2026-12-02 · 1): el solicitante elige su unidad de M3N y
   al aprobar sale ya marcada; solo hay que comprobarla y aprobar. **Pendiente del usuario:** subir las seis copias (sustituyen a
   las del 01/12) y abrir Accesos una vez en cualquiera de ellas (crea sola la columna «UNIDADESM3N» en la lista común de
-  solicitudes).
+  solicitudes). Si en Preparación sale «✕ Quien solicita acceso no puede leer M1N, M2N, M3N», pulsar «Permitir que cualquiera
+  lea las unidades» (una vez vale para todas las aplicaciones del sitio).

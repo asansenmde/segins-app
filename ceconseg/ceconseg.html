@@ -2052,6 +2052,7 @@
         '<div><label class="lbl">Teléfono</label><input name="tel" value="' + esc(P.telefono || '') + '" placeholder="RPV o fijo"></div></div>' +
         '<div class="grid"><div><label class="lbl req">Mando de 2.º nivel</label><select name="m2"><option value="">Seleccionar…</option>' + m2.map(function (x) { return '<option value="' + x.Id + '">' + esc(x.Title) + '</option>'; }).join('') + '<option value="otro">Otro / no aparece</option></select></div>' +
         '<div><label class="lbl req">Unidad</label><select name="m3" disabled><option value="">Elige primero el mando</option></select></div></div>' +
+        (!m2.length || !A.m3.length ? '<div class="aviso" id="accSinUni">Colabora no te deja leer la lista de mandos y unidades (todavía no tienes permiso en el sitio). Escribe tu unidad aquí debajo y elige «Otro / no aparece» en el mando; el administrador la comprobará.</div>' : '') +
         '<label class="lbl">Unidad, si no aparece en la lista</label><input name="unidadTxt" value="' + esc(P.departamento || '') + '" placeholder="Unidad, destino, negociado…">' +
         '<label class="lbl req">Para qué necesitas el acceso</label><select name="papel"><option value="">Seleccionar…</option>' + ACCESO.papeles.map(function (p) { return '<option>' + esc(p[0]) + '</option>'; }).join('') + '</select>' +
         '<label class="lbl">Motivo / observaciones</label><textarea name="motivo" placeholder="Por ejemplo: soy el jefe de seguridad de la unidad y tengo que enviar el parte de operadores CECONSEG…"></textarea>' +
@@ -2317,7 +2318,7 @@
     ]).then(function () {
       if (!accInfo) { accSols = []; accAbierta = null; accFaltan = []; return; }
       guardarCuentaAviso();
-      return leerColumnas().then(asegurarColUni).then(asegurarColAviso).then(leerApertura).then(function () { if (accFaltan.length) { accSols = []; return; } return todas(urlAcc() + '/items?$top=500&$select=' + SEL_ACC.concat(accHayAviso ? ['AvisoCorreo'] : [], accHayUni ? ['UNIDADESM3N'] : []).join(',') + '&$expand=Solicitante,ResueltoPor&$filter=' + encodeURIComponent("Aplicacion eq '" + ACCESO.app + "'"))
+      return leerColumnas().then(asegurarColUni).then(asegurarColAviso).then(leerApertura).then(leerLecturaUni).then(function () { if (accFaltan.length) { accSols = []; return; } return todas(urlAcc() + '/items?$top=500&$select=' + SEL_ACC.concat(accHayAviso ? ['AvisoCorreo'] : [], accHayUni ? ['UNIDADESM3N'] : []).join(',') + '&$expand=Solicitante,ResueltoPor&$filter=' + encodeURIComponent("Aplicacion eq '" + ACCESO.app + "'"))
         .then(function (l) { accSols = l.map(aSol).sort(function (a, b) { return String(b.creado).localeCompare(String(a.creado)); }); }); });
     }).then(function () {
       return leerEscritura();
@@ -2376,7 +2377,7 @@
         ' <button class="prim" data-accabrir="1">Permitir que cualquiera solicite acceso</button>') + '</p>' : '') +
       '<p class="small">' + (accGrupos.indexOf(ACCESO.grupoBae) >= 0 ? '✔ Grupo «' + esc(ACCESO.grupoBae) + '» creado (' + (accMiembros ? accMiembros.length : 0) + ' personas).' :
         '✕ Falta el grupo «' + esc(ACCESO.grupoBae) + '» para las unidades que envían el parte CECONSEG. <button class="prim" data-acccreargrupo="1">Crear el grupo</button>') + '</p>' +
-      lineaDiacu() + lineaUU() +
+      lineaLecturaUni() + lineaDiacu() + lineaUU() +
       (accInfo ? '<p class="small">📋 ' + (accInfo.RootFolder && accInfo.RootFolder.ServerRelativeUrl ? '<a href="' + esc(location.origin + accInfo.RootFolder.ServerRelativeUrl) + '" target="_blank" rel="noopener">Abrir la lista «' + esc(ACCESO.lista) + '»</a> · ' : '') +
         '<a href="' + esc(web + '/_layouts/15/SubNew.aspx?List=' + encodeURIComponent('{' + String(accInfo.Id).replace(/[{}]/g, '') + '}') + '&Source=' + encodeURIComponent(location.href)) + '" target="_blank" rel="noopener">🔔 Avisarme por correo de cada solicitud nueva (alerta de SharePoint)</a>' +
         '<br><span class="muted">El aviso de la página va a tu CUENTA, que queda guardada en la descripción de la lista' + (cuentasAviso(accInfo.Description)[String(yo.Email || '').toLowerCase()] ? ' (✔ guardada)' : (ACCESO.avisarCorreos || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(yo.Email || '').toLowerCase()) < 0 ?
@@ -2470,6 +2471,40 @@
   var PUEDE_ESCRIBIR = [3, 4, 5, 6];  // Colaborar, Diseño, Control total, Editar
   function asignaciones(url) {
     return todas(url + '/roleassignments?$expand=Member,RoleDefinitionBindings&$select=PrincipalId,Member/Title,Member/LoginName,Member/Id,RoleDefinitionBindings/RoleTypeKind,RoleDefinitionBindings/Name');
+  }
+  // 02/12/2026: quien pide acceso aún no tiene permiso en el sitio y Colabora no le deja leer M1N, M2N y M3N (le salen vacíos
+  // «Mando de 2.º nivel» y «Unidad»). Aquí se comprueba y se da «Leer» en esas tres listas a los usuarios del dominio.
+  var accLecUni = null;
+  var urlAux = function (n) { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')"; };
+  function leerLecturaUni() {
+    var ls = [AUX.m1, AUX.m2, AUX.m3];
+    return Promise.all(ls.map(function (n) {
+      return Promise.all([api(urlAux(n) + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlAux(n))]).then(function (r) {
+        var ok = r[1].some(function (x) { return esTodos(x.Member) && lista(x.RoleDefinitionBindings).some(function (b) { return [2, 3, 4, 5, 6].indexOf(Number(b.RoleTypeKind)) >= 0; }); });
+        return { n: n, ok: ok, propios: !!r[0].HasUniqueRoleAssignments };
+      }, function (e) { return { n: n, ok: false, error: e.message || String(e) }; });
+    })).then(function (r) { accLecUni = r; });
+  }
+  function lineaLecturaUni() {
+    var r = accLecUni; if (!r) return '';
+    var faltan = r.filter(function (x) { return !x.ok; });
+    return '<p class="small">' + (!faltan.length ? '✔ Cualquiera puede leer las unidades (' + esc(r.map(function (x) { return x.n; }).join(', ')) + '): quien solicita acceso elige su mando y su unidad de la lista.' :
+      '✕ <span class="txt-bad">Quien solicita acceso no puede leer ' + esc(faltan.map(function (x) { return x.n; }).join(', ')) + '</span>: le salen vacíos «Mando de 2.º nivel» y «Unidad» y tiene que escribir la unidad a mano. ' +
+      '<button class="prim" data-acclecuni="1">Permitir que cualquiera lea las unidades</button>') + '</p>';
+  }
+  function darLecturaUni(boton) {
+    var faltan = (accLecUni || []).filter(function (x) { return !x.ok; });
+    if (!faltan.length) return;
+    if (!window.confirm('Se dará el permiso «Leer» a los usuarios del dominio en las listas ' + faltan.map(function (x) { return x.n; }).join(', ') + ' (solo nombres de mandos y unidades). Los permisos que ya tienen se mantienen. ¿Seguir?')) return;
+    boton.disabled = true; toast('Dando permiso de lectura…');
+    Promise.all([buscarTodos(), api(web + '/_api/web/roledefinitions/getbytype(2)?$select=Id')]).then(function (r) {
+      if (!r[0]) throw new Error('No se encontró el grupo «Usuarios del dominio» ni «Todos»');
+      return faltan.reduce(function (p, x) {
+        return p.then(function () { return x.propios ? null : enviarSP(urlAux(x.n) + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, 'No tienes permiso para cambiar los permisos de la lista ' + x.n); })
+          .then(function () { return enviarSP(urlAux(x.n) + '/roleassignments/addroleassignment(principalid=' + Number(r[0]) + ',roledefid=' + Number(r[1].Id) + ')', {}, 'No tienes permiso para cambiar los permisos de la lista ' + x.n); });
+      }, Promise.resolve());
+    }).then(function () { return cargarAccesos(); }).then(function () { toast('Listo: cualquiera puede leer las unidades'); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e) + '. Hazlo a mano: Configuración de cada lista › Permisos › Conceder «Leer» a «Usuarios del dominio».'); });
   }
   function leerApertura() {
     return Promise.all([api(urlAcc() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlAcc())]).then(function (r) {
@@ -2776,6 +2811,7 @@
     if (el.closest('[data-acccolumnas]')) { crearColumnas(el.closest('[data-acccolumnas]')); return; }
     if (el.closest('[data-accseguridad]')) { ajustarSeguridad(el.closest('[data-accseguridad]')); return; }
     if (el.closest('[data-accabrir]')) { abrirListaAcceso(el.closest('[data-accabrir]')); return; }
+    if (el.closest('[data-acclecuni]')) { darLecturaUni(el.closest('[data-acclecuni]')); return; }
     if (el.closest('[data-accescritura]')) { darEscritura(el.closest('[data-accescritura]')); return; }
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }

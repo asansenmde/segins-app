@@ -148,6 +148,9 @@ En Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS hay una lista común 
   común de solicitudes (MERGE aparte con `guardarUniSolicitud`, que no falla si la columna aún no existe; la crea
   `asegurarColUni` al abrir Accesos el administrador). `aSol` lo lee en `s.uids` y `uuSelect('accUni', s.uids, s.unidad)` lo
   deja marcado al aprobar.
+- **Quien solicita no tiene permiso en el sitio** y no puede leer M1N/M2N/M3N: `leerLecturaUni` comprueba en Preparación si
+  «Todos» / «Usuarios del dominio» tiene Leer (RoleTypeKind 2 o más) y `darLecturaUni` rompe la herencia copiando permisos y
+  añade «Leer» (`roledefinitions/getbytype(2)`). El formulario avisa (`#accSinUni`) si las listas salen vacías.
 
 ## Control de acceso con solicitud (modelo: `vsa/vsa.html`, probado en Colabora)
 
