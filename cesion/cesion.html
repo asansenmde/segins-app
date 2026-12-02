@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-02 · 1';
+  var VERSION = '2026-12-02 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -604,7 +604,7 @@
   var abierto = function (t) { var f = fase(t); return f > 0 && f < 10; };
   var esMiSuige = function (t) { return !!t.suige && misSuiges.indexOf(t.suige) >= 0; };
   var esMio = function (t) { return soy(t.resp) || soy(t.autor); };
-  var resuelveSintseg = function () { return sintsegPropio ? esSintseg : esIge; };   // sin grupo SINTSEG, IGE registra su resolución
+  var resuelveSintseg = function () { return esIge || (sintsegPropio && esSintseg); };   // 02/12/2026: IGE registra siempre la resolución que SINTSEG le manda por oficio (aunque exista su grupo)
   var pBorrador = function (t) { return fase(t) === 0 && (esMio(t) || esGestor); };
   var pSuige = function (t) { return fase(t) === 1 && esMiSuige(t); };
   // DIACU solo está informada (27/11/2026): puede añadir su informe mientras la solicitud está abierta, sin pararla
@@ -1586,13 +1586,13 @@
     if (pDiacu(t)) h += '<div class="panel"><h3>' + (t.infDiacu ? 'Informe de DIACU (puedes cambiarlo)' : 'DIACU: informe opcional') + '</h3><p class="small muted">DIACU está informada: su informe llega a IGE, pero no para la solicitud.</p>' +
       selOps('vDiacu', INFORMES, 'Informe') + obs('oDiacu', 'Observaciones de DIACU', texto(t.obsDiacu)) + '<div class="acciones"><button data-acc="diacuIge">Añadir el informe de DIACU (aviso a IGE)</button></div></div>';
     if (pIge(t)) h += '<div class="panel' + (fase(t) === 3 ? ' turno' : '') + '"><h3>IGE: consultar a SINTSEG</h3>' + selOps('vIge', INFORMES, 'Propuesta de IGE (obligatoria)') + obs('oIge', 'Observaciones de IGE para SINTSEG') +
-      (sintsegPropio ? '<p class="small muted">SINTSEG la resolverá en la aplicación (grupo ' + esc(GRUPO_SINTSEG) + ').</p>' : '<label class="lbl">Referencia del oficio a SINTSEG (opcional)</label><input id="vRefConsulta"><p class="small muted">SINTSEG aún no está en Colabora: envíale la consulta por oficio y, cuando conteste, registra aquí su resolución.</p>') +
+      (sintsegPropio ? '<p class="small muted">SINTSEG la resolverá en la aplicación (grupo ' + esc(GRUPO_SINTSEG) + '); si te contesta por oficio, regístralo tú aquí.</p>' : '<label class="lbl">Referencia del oficio a SINTSEG (opcional)</label><input id="vRefConsulta"><p class="small muted">SINTSEG aún no está en Colabora: envíale la consulta por oficio y, cuando conteste, registra aquí su resolución.</p>') +
       '<div class="acciones"><button class="rojo" data-acc="igeSintseg">⚖️ Consultar a SINTSEG</button><button class="ambar" data-acc="igeDevolver">↩ Devolver a la SUIGE para corregir</button>' +
       '<button class="ambar" data-acc="igeRechazar" title="No se consulta a SINTSEG: la denegación baja a la SUIGE y a la unidad">✕ Rechazar (no pasa a SINTSEG)</button></div></div>';
-    if (pSintseg(t)) h += '<div class="panel turno"><h3>' + (sintsegPropio ? 'Resolución de SINTSEG' : 'Registrar la resolución de SINTSEG (recibida fuera de la aplicación)') + '</h3>' +
+    if (pSintseg(t)) h += '<div class="panel turno"><h3>' + (esSintseg ? 'Resolución de SINTSEG' : 'Registrar la resolución de SINTSEG (recibida fuera de la aplicación)') + '</h3>' +
       selOps('vRes', RESOLUCIONES, 'Resolución (obligatoria)') + obs('oSintseg', 'Condiciones u observaciones (obligatorias si hay condiciones o se deniega)') +
-      '<div class="grid"><div><label class="lbl">Referencia de la resolución' + (sintsegPropio ? '' : ' (obligatoria)') + '</label><input id="vRefSintseg"></div><div><label class="lbl">Fecha de la resolución</label><input type="date" id="vFResol" value="' + hoy() + '"></div></div>' +
-      (sintsegPropio ? '' : '<label class="lbl">Oficio de respuesta de SINTSEG</label><input type="file" id="accAdj" multiple>') +
+      '<div class="grid"><div><label class="lbl">Referencia de la resolución' + (esSintseg ? '' : ' (obligatoria)') + '</label><input id="vRefSintseg"></div><div><label class="lbl">Fecha de la resolución</label><input type="date" id="vFResol" value="' + hoy() + '"></div></div>' +
+      (esSintseg ? '' : '<label class="lbl">Oficio de respuesta de SINTSEG</label><input type="file" id="accAdj" multiple>') +
       '<div class="acciones"><button class="verde" data-acc="sintsegResolver">Guardar la resolución y avisar a IGE</button></div></div>';
     else if (fase(t) === 5) h += '<div class="panel"><h3>Consultado a SINTSEG</h3><p class="small">' + (sintsegPropio ? 'Pendiente de que SINTSEG la resuelva en la aplicación.' : 'SINTSEG la resuelve fuera de la aplicación; IGE registrará su respuesta.') + '</p></div>';
     if (pIgeBaja(t)) h += '<div class="panel turno"><h3>Trasladar la resolución a la SUIGE</h3><p class="small">Resolución de SINTSEG: ' + badgeVal(t.resolucion, '') + '</p>' + obs('oBaja', 'Comentario de IGE (opcional)') +
@@ -1653,10 +1653,10 @@
       } else if (a === 'sintsegResolver') {
         exige(v('vRes'), 'Elige la resolución de SINTSEG.'); txt = v('oSintseg');
         exige(v('vRes') === 'AUTORIZADA' || txt, 'Escribe las condiciones o el motivo de la denegación.');
-        exige(sintsegPropio || v('vRefSintseg'), 'Escribe la referencia del oficio de respuesta de SINTSEG.');
-        Object.assign(c, { RESOLUCIONSINTSEG: v('vRes'), OBSSINTSEG: txt, REFSINTSEG: v('vRefSintseg'), FECHARESOLUCION: aISO(v('vFResol')) || ahora, RESOLUCIONREGISTRADAPOR: yo.Title + (sintsegPropio ? '' : ' (IGE, por SINTSEG)'), ESTADO: ES.RR });
+        exige(esSintseg || v('vRefSintseg'), 'Escribe la referencia del oficio de respuesta de SINTSEG.');
+        Object.assign(c, { RESOLUCIONSINTSEG: v('vRes'), OBSSINTSEG: txt, REFSINTSEG: v('vRefSintseg'), FECHARESOLUCION: aISO(v('vFResol')) || ahora, RESOLUCIONREGISTRADAPOR: yo.Title + (esSintseg ? '' : ' (IGE, por SINTSEG)'), ESTADO: ES.RR });
         correo = 'resuelto'; ficheros = ficherosDe('accAdj');
-        nota = 'RESOLUCIÓN SINTSEG: ' + v('vRes') + (v('vRefSintseg') ? ' (ref. ' + v('vRefSintseg') + ')' : '') + (sintsegPropio ? '' : ' · registrada por IGE'); ok = 'Resolución de SINTSEG guardada: ' + v('vRes').toLowerCase() + '.';
+        nota = 'RESOLUCIÓN SINTSEG: ' + v('vRes') + (v('vRefSintseg') ? ' (ref. ' + v('vRefSintseg') + ')' : '') + (esSintseg ? '' : ' · registrada por IGE'); ok = 'Resolución de SINTSEG guardada: ' + v('vRes').toLowerCase() + '.';
       } else if (a === 'igeBaja') {
         txt = v('oBaja'); c.ESTADO = ES.RU; correo = 'bajaSuige'; nota = 'RESOLUCIÓN DE SINTSEG TRASLADADA A ' + t.suige + (txt ? ': ' + txt : ''); ok = 'Resolución trasladada a la SUIGE.';
       } else if (a === 'suigeUnidad') {

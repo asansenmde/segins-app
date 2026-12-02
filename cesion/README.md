@@ -126,3 +126,11 @@ Si a quien pide acceso le salen vacíos «Mando de 2.º nivel» y «Unidad», es
 (aún no tiene permiso en el sitio). En **Accesos › Preparación** sale «✕ Quien solicita acceso no puede leer…» con el botón
 **«Permitir que cualquiera lea las unidades»**: da «Leer» a los usuarios del dominio en esas tres listas y conserva sus
 permisos. Mientras tanto, el formulario le avisa y le deja escribir la unidad a mano.
+
+## SINTSEG contesta por oficio (02/12/2026, versión 2026-12-02 · 2)
+
+SINTSEG hoy no usa la plataforma: IGE le consulta por oficio, recibe su oficio de respuesta y lo registra en la solicitud
+(«Registrar la resolución de SINTSEG»: resolución, condiciones, referencia del oficio obligatoria, fecha y el oficio
+adjunto). El expediente sigue igual que si SINTSEG lo hubiera resuelto en la aplicación. Desde esta versión IGE puede
+hacerlo **siempre**, aunque se haya creado el grupo «SINTSEG_CESION».
+

@@ -307,6 +307,17 @@ async function escenario(verbose) {
   ok(!OCULTOS.has('SINTSEG_CESION') && !(await p.$('[data-accvisible]')), tag + '«Que todos vean sus miembros» lo arregla');
   ok(errs.length === 0, tag + 'sin errores de página (grupo SINTSEG)', errs.join(' | '));
   await c.close();
+  // 02/12/2026: aunque exista el grupo SINTSEG_CESION, si SINTSEG contesta por oficio IGE registra su resolución y sigue
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await abrirSol(p, sx.Id);
+  ok(/Registrar la resolución de SINTSEG/.test(await p.textContent('#dlg')), tag + 'con grupo SINTSEG, IGE puede registrar la resolución recibida por oficio');
+  await p.selectOption('#vRes', 'AUTORIZADA'); await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(600);
+  ok(/referencia del oficio/.test(await p.textContent('#accMsg')), tag + 'pide la referencia del oficio de SINTSEG');
+  await p.fill('#vRefSintseg', 'SINTSEG-OF-12/26'); await p.click('[data-acc=sintsegResolver]'); await p.waitForTimeout(2500);
+  const sxr = solicitudes().find(x => x.Id === sx.Id);
+  ok(sxr.ESTADO === 'RESUELTO POR SINTSEG' && sxr.REFSINTSEG === 'SINTSEG-OF-12/26' && /IGE, por SINTSEG/.test(sxr.RESOLUCIONREGISTRADAPOR), tag + 'IGE registra la autorización de SINTSEG y el expediente sigue', JSON.stringify([sxr.ESTADO, sxr.RESOLUCIONREGISTRADAPOR]));
+  ok(errs.length === 0, tag + 'sin errores de página (IGE registra por oficio)', errs.join(' | '));
+  await c.close();
   nuevoItem({ ESTADO: 'CONSULTADO A SINTSEG', INFORMEIGE: 'FAVORABLE', URGENTE: 'NO' });
   ({ b: c, p, errs } = await abrir(b, 50, { verbose }));
   ok(/\bSINTSEG\b/.test(await p.$$eval('.rolh', x => x.map(y => y.textContent).join(' '))) && !(await p.$('[data-accsolicitar]')), tag + 'quien está en SINTSEG_CESION entra como SINTSEG');

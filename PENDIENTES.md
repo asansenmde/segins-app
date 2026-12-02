@@ -152,3 +152,5 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **02/12/2026 · MESEINS 2026-12-02 · 3**: pestañas en dos bloques (INCIDENCIAS / NECESIDADES), primera pantalla agrupada (mes,
   unidad, SUIGE…) y comunicación libre con la empresa en partes (también cerrados) y necesidades. **Pendiente del usuario:**
   subir la copia (sustituye a la · 2) y pulsar «Crearlas» en Necesidades (4 columnas nuevas en total).
+- **02/12/2026 · Cesión 2026-12-02 · 2**: IGE registra siempre la resolución que SINTSEG le manda por oficio (aunque exista el
+  grupo SINTSEG_CESION). **Pendiente del usuario:** subir la copia.
