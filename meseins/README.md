@@ -228,6 +228,20 @@ Pestaña **🧾 Necesidades** con su lista `MESEINS NECESIDADES` (se crea desde 
   - La autorización enviada también queda en esa cronología.
   - Si el contrato basado no tiene el correo de la empresa, se usa el del acuerdo marco.
 
+## 2026-12-02 · 4: qué hace quien es solo de unidad
+
+Las unidades no gestionan.
+- **Lo que hacen:**
+  - dar de alta partes y necesidades, y corregir lo que les devuelvan;
+  - anotar la llegada del técnico y el «reparado»;
+  - dar la conformidad de la necesidad ejecutada;
+  - el estadillo «sin novedad»;
+  - comunicar con la empresa.
+- **Lo que ven:** lo suyo y, con «USUARIOS UNIDADES», todo lo de su unidad; sus estadísticas, su estadillo y su informe, con los
+  datos de su unidad.
+- **Lo que no pueden:** validar, reclamar, elevar, devolver, cerrar, penalizar, priorizar ni autorizar.
+- **Pestañas ocultas:** Contratos y Priorizar y empresa.
+
 ## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 3)
 
 Funciona igual que en Cesión, con la lista común del sitio «USUARIOS UNIDADES», que se activa en Accesos. Quien solo es de

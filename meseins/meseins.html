@@ -6433,7 +6433,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-02 · 3';
+  var VERSION = '2026-12-02 · 4';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6880,6 +6880,7 @@ var Cipher = {
   }
   // Alcance: DIACU e IGE (grupo SEGURIDAD_IGE) ven todo; cada SUIGE, los de su mando de 2.º nivel; el resto, los suyos
   var verTodo = function () { return esDiacu || esIge; };
+  var esDeUnidad = function () { return !esAdmin && !esGestor && !misSuiges.length && !esDiacu && !esIge; };
   function leerPartes() {
     var sel = selecion(), url = urlLista() + '/items?$top=500&$select=' + sel.join(',') + '&$expand=' + expandir();
     if (verTodo()) return todas(url);
@@ -7331,7 +7332,10 @@ var Cipher = {
     nec: '<div class="banda nec">🧾 PROCEDIMIENTO DE NECESIDADES <small>peticiones de medios de las unidades · sin datos clasificados</small></div>' };
   function render() {
     var vistas = [['panel', 'Partes'], ['necesidades', 'Necesidades'], ['necprio', 'Priorizar y empresa'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['informe', 'Informe detallado']]
-      .concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : []);
+      .concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : [])
+      // 02/12/2026: quien es solo de unidad no gestiona: da de alta partes y necesidades, sigue los suyos y los de su unidad y ve su análisis
+      .filter(function (v) { return !(cargadoEn && esDeUnidad() && (v[0] === 'contratos' || v[0] === 'necprio')); });
+    if (cargadoEn && esDeUnidad() && (pref.vista === 'contratos' || pref.vista === 'necprio')) pref.vista = 'panel';
     if ((pref.vista === 'ajustes' || pref.vista === 'accesos') && (!cargadoEn || !esAdmin)) pref.vista = 'panel';
     var cuenta = { pendientes: cargadoEn ? nPend() + nPendNec() : 0, necesidades: cargadoEn ? necs.filter(function (n) { return pNSuige(n) || pNIge(n); }).length : 0, accesos: nPendAcc() };
     var pesta = function (v) {

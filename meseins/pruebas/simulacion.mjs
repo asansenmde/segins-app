@@ -220,6 +220,7 @@ async function escenario(verbose) {
 
   // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('contratos') && !tv.includes('necprio') && !tv.includes('ajustes') && tv.includes('panel') && tv.includes('necesidades') && tv.includes('estadisticas'), tag + 'quien es solo de unidad no ve las pestañas de gestión (Contratos, Priorizar)', tv.join(',')); }
   const m1 = L.M1N; delete L.M1N;
   await p.click('#nuevo'); await p.waitForTimeout(1500);
   const av = await p.textContent('#dlg');
