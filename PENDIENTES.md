@@ -395,5 +395,7 @@ autoría.
     03/12/2026: SENDERO 2026-12-03 · 1 (pruebas), peticiones de los usuarios: (2) la constancia de la distribución dice de qué célula
       viene y a qué células se decreta («Decretado por … · De la célula X · A: Y, Z», también en el comentario y en el informe de
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
-      PENDIENTE DE ACLARAR: (1) qué célula tienen que «marcar siempre» (las células que se cargan ya se recuerdan); (4) «Su referencia»
-      nuestra que no encuentra: un ejemplo (forma de la referencia y qué dice la línea al terminar).
+      SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
+      la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      PENDIENTE DE ACLARAR: (4) «Su referencia» nuestra que no encuentra: un ejemplo (forma de la referencia, qué dice la línea al
+      terminar y si salió de una célula de quien busca o de otra del ámbito).
