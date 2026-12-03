@@ -152,6 +152,11 @@
   .pildoras { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
   .pildora { font-size: .82rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
   .pildora.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .pilEst { color: #9aa7b8; cursor: pointer; font-size: .95rem; }
+  .pilEst:hover { color: #e0a800; }
+  .pilEst.mia { color: #f2b705; }
+  .pildora.on .pilEst { color: rgba(255,255,255,.75); }
+  .pildora.on .pilEst.mia { color: #ffd34d; }
   tbody tr.noleido td.asunto { font-weight: 700; }
   tbody tr.visto { color: var(--muted); }
   td.ver { width: 34px; text-align: center; }
@@ -536,7 +541,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-03 · 1';
+  var VERSION = '2026-12-03 · 2';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2309,6 +2314,8 @@
     opciones('fOrgano', mensajes.map(organo), 'Todos');
     opciones('fAutoridad', mensajes.map(autoridad), 'Todas');
     opciones('fSitio', mensajes.map(sitioDe), 'Todos');
+    // 03/12/2026: «★ mi célula» sale elegida al abrir SENDERO (una vez; luego se cambia como siempre)
+    if (!miCelAplicada) { var mc = leer('miCelula', ''); if (mc && mensajes.some(function (m) { return sitioDe(m) === mc; })) { $('fSitio').value = mc; miCelAplicada = true; } }
     // Fuera los filtros sin datos (p. ej. canal u órgano en las bandejas)
     ['fTipo', 'fEstado', 'fCanal', 'fOrgano', 'fAutoridad'].forEach(function (id) { $(id).parentNode.style.display = !modoApi || $(id).options.length > 1 ? '' : 'none'; });
     if (modoApi) ['fTipo', 'fAutoridad'].forEach(function (id) { $(id).value = ''; $(id).parentNode.style.display = 'none'; });
@@ -2334,7 +2341,8 @@
     $('nColumnas').textContent = (CAMPOS.length + Object.keys(EXTRA).length) + ' leídas (' + Object.keys(EXTRA).length + ' propias de MENSADEF además de las habituales; ' + cols.length + ' con filtro)';
     filtrar();
   }
-  var fx = {}, SIN_VALOR = '\u0001sin';
+  var fx = {}, SIN_VALOR = '\u0001sin', miCelAplicada = false;
+  $('fSitio').addEventListener('change', function () { miCelAplicada = true; });
   var sitioDe = function (m) { return m._lista.sitio ? m._lista.sitio.titulo : ''; };
   $('fBorrador').checked = leer('ocultarBorradores', true);
   $('fBorrador').addEventListener('change', function () { guardar('ocultarBorradores', $('fBorrador').checked); });
@@ -2415,9 +2423,22 @@
     var cuenta = {}; mensajes.forEach(function (m) { var c = sitioDe(m); if (c) cuenta[c] = (cuenta[c] || 0) + 1; });
     var cs = Object.keys(cuenta).sort(function (a, b) { return a.localeCompare(b, 'es'); });
     $('pildoras').innerHTML = cs.length < 2 ? '' : '<span class="pildora' + (!st ? ' on' : '') + '" data-pil="">Todas · ' + mensajes.length + '</span>' +
-      cs.map(function (c) { return '<span class="pildora' + (st === c ? ' on' : '') + '" data-pil="' + esc(c) + '">' + esc(c.replace(/^ET \w+ /, '')) + ' · ' + cuenta[c] + '</span>'; }).join('');
+      cs.map(function (c) {
+        var mia = c === leer('miCelula', '');
+        return '<span class="pildora' + (st === c ? ' on' : '') + '" data-pil="' + esc(c) + '">' +
+          '<span class="pilEst' + (mia ? ' mia' : '') + '" data-est="' + esc(c) + '" title="' + (mia ? 'Es tu célula: sale elegida al abrir SENDERO. Pulsa para quitarla' : 'Marcar como mi célula: saldrá elegida al abrir SENDERO') + '">' + (mia ? '★' : '☆') + '</span> ' +
+          esc(c.replace(/^ET \w+ /, '')) + ' · ' + cuenta[c] + '</span>';
+      }).join('');
     Array.prototype.forEach.call($('pildoras').querySelectorAll('[data-pil]'), function (d) {
-      d.addEventListener('click', function () { $('fSitio').value = d.getAttribute('data-pil'); mostrar = 300; filtrar(); });
+      d.addEventListener('click', function () { miCelAplicada = true; $('fSitio').value = d.getAttribute('data-pil'); mostrar = 300; filtrar(); });
+    });
+    Array.prototype.forEach.call($('pildoras').querySelectorAll('[data-est]'), function (e) {
+      e.addEventListener('click', function (ev) {
+        ev.stopPropagation(); var c = e.getAttribute('data-est'), ya = leer('miCelula', '') === c;
+        guardar('miCelula', ya ? '' : c); miCelAplicada = true;
+        if (!ya) $('fSitio').value = c;
+        mostrar = 300; filtrar();
+      });
     });
   }
   function pintarChips() {

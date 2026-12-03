@@ -418,6 +418,18 @@ console.log('filtros extra:', await p.$$eval('#masFiltros label', l => l.map(x =
 await p.selectOption('#fSitio', 'SETEC SECRETARIA'); console.log('solo SECRETARIA:', await filas()); await p.selectOption('#fSitio', '');
 console.log('tarjetas:', await p.$$eval('#kpis .kpi', l => l.map(k => k.textContent)), '| píldoras:', await p.$$eval('#pildoras .pildora', l => l.map(k => k.textContent)));
 await p.click('#pildoras .pildora:has-text("SECRETARIA")'); console.log('píldora SECRETARIA:', await filas()); await p.click('#pildoras .pildora >> nth=0');
+// 03/12/2026: «★ mi célula»: la estrella la marca, al volver a abrir sale elegida y se puede cambiar; otra vez la estrella la quita
+{ const nTodas = await filas();
+  await p.click('#pildoras .pildora:has-text("SECRETARIA") .pilEst'); await p.waitForTimeout(300);
+  const marcada = await p.$eval('#pildoras .pildora:has-text("SECRETARIA") .pilEst', e => e.textContent + (e.classList.contains('mia') ? ' mia' : '')), sel1 = await p.inputValue('#fSitio');
+  await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForTimeout(2000);
+  const sel2 = await p.inputValue('#fSitio'), on = await p.$eval('#pildoras .pildora.on', e => e.textContent), n2 = await filas();
+  await p.click('#pildoras .pildora >> nth=0'); await p.waitForTimeout(300); const sel3 = await p.inputValue('#fSitio'), n3 = await filas();
+  await p.click('#pildoras .pildora:has-text("SECRETARIA") .pilEst'); await p.waitForTimeout(300);
+  const quitada = await p.$eval('#pildoras .pildora:has-text("SECRETARIA") .pilEst', e => e.textContent), guardada = await p.evaluate(M => localStorage.getItem(M + 'miCelula'), MEM);
+  await p.selectOption('#fSitio', ''); await p.waitForTimeout(300);
+  console.log('★ mi célula: marcada', marcada, '→ elegida', sel1, '| al abrir otra vez:', sel2, '(' + on.trim() + ', filas ' + n2 + ' de ' + nTodas + ') | cambiar a Todas:', JSON.stringify(sel3), n3, '| quitarla:', quitada, guardada);
+  if (!/★ mia/.test(marcada) || sel1 !== 'SETEC SECRETARIA' || sel2 !== 'SETEC SECRETARIA' || !/★/.test(on) || !(n2 < nTodas) || sel3 !== '' || n3 !== nTodas || quitada !== '☆' || guardada !== '""') console.log('Error: mi célula'); }
 await p.click('#kpis [data-kpi="noleidos"]'); console.log('tarjeta No leídos:', await filas()); await p.click('#kpis [data-kpi="todos"]');
 await p.click('#lista tbody tr[data-i] >> nth=0 >> [data-visto]'); await p.click('#lista tbody tr[data-i] >> nth=1 >> [data-visto]');
 console.log('2 vistos → Sin revisar:', await p.textContent('#kpis [data-kpi="sinver"] b'), '| detalle abierto al marcar?', !(await p.isHidden('#detalle')));
