@@ -422,7 +422,7 @@ await p.click('#pildoras .pildora:has-text("SECRETARIA")'); console.log('píldor
 { const nTodas = await filas();
   await p.click('#pildoras .pildora:has-text("SECRETARIA") .pilEst'); await p.waitForTimeout(300);
   const marcada = await p.$eval('#pildoras .pildora:has-text("SECRETARIA") .pilEst', e => e.textContent + (e.classList.contains('mia') ? ' mia' : '')), sel1 = await p.inputValue('#fSitio');
-  await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForTimeout(2000);
+  await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForSelector('#pildoras .pildora.on', { timeout: 45000 }); await p.waitForTimeout(500);
   const sel2 = await p.inputValue('#fSitio'), on = await p.$eval('#pildoras .pildora.on', e => e.textContent), n2 = await filas();
   await p.click('#pildoras .pildora >> nth=0'); await p.waitForTimeout(300); const sel3 = await p.inputValue('#fSitio'), n3 = await filas();
   await p.click('#pildoras .pildora:has-text("SECRETARIA") .pilEst'); await p.waitForTimeout(300);
