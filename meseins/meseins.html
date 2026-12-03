@@ -6433,7 +6433,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-03 · 2';
+  var VERSION = '2026-12-03 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6834,7 +6834,9 @@ var Cipher = {
       api(urlLista() + '?$select=Id,Title,Description,ListItemEntityTypeFullName,EffectiveBasePermissions').then(function (l) {
         listaInfo = l; leerConfig(l.Description);
         var low = Number(l.EffectiveBasePermissions && l.EffectiveBasePermissions.Low) || 0;
-        esGestor = (low & 0x800) !== 0; esAdmin = (low & 0x2000000) !== 0;
+        // 03/12/2026: gestiona solo quien tiene Control total (además de SUIGE, IGE y DIACU por sus grupos). Tener «Diseño» o poder
+        // gestionar listas en Colabora (p. ej. un administrador local) NO da gestión en MESEINS: es un usuario de unidad más.
+        esAdmin = (low & 0x2000000) !== 0; esGestor = esAdmin;
         if (l.EffectiveBasePermissions) { puedeAlta = (low & 0x2) !== 0; puedeEditar = (low & 0x4) !== 0; }
         if (!esAdmin) pref.correo = true;
       }, function (e) { listaInfo = null; errLista = e; })

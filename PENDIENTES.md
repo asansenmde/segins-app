@@ -110,6 +110,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
 - **03/12/2026 · Las 6 de IGE 2026-12-03 · 1**: la tabla «Unidad de cada usuario» de cada aplicación solo muestra a quien tiene
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
+- **03/12/2026 · MESEINS 2026-12-03 · 3**: quien solo tiene «Diseño» en Colabora (administrador local) ya no gestiona (no ve
+  Contratos ni Priorizar). **Pendiente del usuario:** subir la copia.
 - **03/12/2026 · Las 6 de IGE 2026-12-03 · 2**: «＋ Añadir una unidad» en Accesos › Preparación (la crea en M3N). **Pendiente del
   usuario:** subir las seis copias.
 - **03/12/2026 · Tareas Colabora/META 2026-12-03 · 1**: pantalla a todo el ancho; informe con la relación de asuntos primero y, si

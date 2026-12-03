@@ -241,6 +241,9 @@ Las unidades no gestionan.
   datos de su unidad.
 - **Lo que no pueden:** validar, reclamar, elevar, devolver, cerrar, penalizar, priorizar ni autorizar.
 - **Pestañas ocultas:** Contratos y Priorizar y empresa.
+- **Quién gestiona** (03/12/2026, versión 2026-12-03 · 3): solo SUIGE, IGE y DIACU (por sus grupos) y quien tiene **Control
+  total** en la lista. Tener «Diseño» o poder gestionar listas en Colabora (un administrador local, por ejemplo) no da
+  gestión: esa persona es un usuario de unidad más.
 
 ## Unidad de cada usuario (01/12/2026, versión 2026-12-01 · 3)
 

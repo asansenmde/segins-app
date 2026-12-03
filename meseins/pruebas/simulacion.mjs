@@ -78,7 +78,7 @@ async function abrir(b, yoId, opc) {
     const J = (x, st) => r.fulfill({ status: st || 200, contentType: 'application/json', body: JSON.stringify(acc.includes('verbose') ? { d: Array.isArray(x) ? { results: x } : x } : Array.isArray(x) ? { value: x } : x) });
     const NO = m => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { message: { value: m || 'List does not exist.' } } }) });
     const ERR = (st, m) => r.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify({ error: { message: { value: m } } }) });
-    const perm = { Low: String(admin ? 0x2000000 | 0x800 | 0xff : 0x7), High: '0' };
+    const perm = { Low: String(admin ? 0x2000000 | 0x800 | 0xff : opc.disenio ? 0x800 | 0xff : 0x7), High: '0' };
     const lg = resto.match(/^web\/lists\(guid'([^']+)'\)$/);
     if (lg && metodo === 'POST') { const Lg = Object.values(L).find(x => x.info.Id === lg[1]); if (!Lg) return NO(); Object.assign(Lg.info, { Hidden: JSON.parse(r.request().postData()).Hidden }); return r.fulfill({ status: 204, body: '' }); }
     const lm = resto.match(/^web\/lists\/getbytitle\('([^']+)'\)(.*)$/), Lx = lm && lista(lm[1]), sub = lm ? lm[2] : '';
@@ -219,6 +219,10 @@ async function escenario(verbose) {
   LC.items[0].HENTERADO = 2; LC.items[0].CORREOSCOPIA = 'jefe.contrato@et.mde.es';
 
   // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
+  // 03/12/2026: un «administrador local» con Diseño en Colabora (gestiona listas, sin Control total) es un usuario de unidad más
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose, disenio: true }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('contratos') && !tv.includes('necprio') && !tv.includes('accesos'), tag + 'con «Diseño» en Colabora (sin Control total) no se gestiona: sin Contratos ni Priorizar', tv.join(',')); }
+  await c.close();
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('contratos') && !tv.includes('necprio') && !tv.includes('ajustes') && tv.includes('panel') && tv.includes('necesidades') && tv.includes('estadisticas'), tag + 'quien es solo de unidad no ve las pestañas de gestión (Contratos, Priorizar)', tv.join(',')); }
   const m1 = L.M1N; delete L.M1N;
