@@ -392,3 +392,8 @@ autoría.
       arriba «Firmar en Rúbrica los N pendientes» y «Abrir el Portafirmas». (2) Anexos (en los dos diseños): «Abrir» lee el PDF, las
       imágenes y el texto y los abre en el visor del navegador; Word, Excel y PowerPoint, en su programa de Office en modo lectura
       (ms-word:ofv|u|…). PENDIENTE DEL USUARIO: probar con anexos reales (PDF y Word) si se abren sin descargar.
+    03/12/2026: SENDERO 2026-12-03 · 1 (pruebas), peticiones de los usuarios: (2) la constancia de la distribución dice de qué célula
+      viene y a qué células se decreta («Decretado por … · De la célula X · A: Y, Z», también en el comentario y en el informe de
+      distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
+      PENDIENTE DE ACLARAR: (1) qué célula tienen que «marcar siempre» (las células que se cargan ya se recuerdan); (4) «Su referencia»
+      nuestra que no encuentra: un ejemplo (forma de la referencia y qué dice la línea al terminar).

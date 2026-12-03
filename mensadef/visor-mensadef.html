@@ -536,7 +536,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-11-30 · 3';
+  var VERSION = '2026-12-03 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -1914,6 +1914,99 @@
   }
   // 🖨 Imprimir / PDF (18/11/2026): el mensaje con formato de oficio en una ventana nueva y la ventana de imprimir del
   // navegador («Guardar como PDF»). Con los destinatarios y anexos si ya se han leído (al abrir la ficha).
+  // ---------- 📦 Descargar todo el mensaje (03/12/2026, pedido por el usuario: archivar el expediente en local) ----------
+  // Un .zip con: el oficio (HTML: se abre en el navegador para leerlo, imprimirlo o «Guardar como PDF»), «datos del mensaje.txt»
+  // (datos, destinatarios, anexos, último comentario y enlace) y todos los anexos digitales tal cual (carpeta «anexos»). Se crea
+  // en el navegador, sin comprimir (los PDF ya lo están): no sale nada del equipo.
+  var CRC_T = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function crearZip(archivos) {
+    var enc = new TextEncoder(), partes = [], central = [], off = 0, t = new Date();
+    var hora = ((t.getHours() << 11) | (t.getMinutes() << 5) | (t.getSeconds() >> 1)) & 0xFFFF, dia = (((t.getFullYear() - 1980) << 9) | ((t.getMonth() + 1) << 5) | t.getDate()) & 0xFFFF;
+    archivos.forEach(function (f) {
+      var nom = enc.encode(f.nombre), d = f.datos, crc = crc32(d);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, hora, true); h.setUint16(12, dia, true);
+      h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nom.length, true); h.setUint16(28, 0, true);
+      partes.push(new Uint8Array(h.buffer), nom, d);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, hora, true); c.setUint16(14, dia, true);
+      c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, nom.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nom);
+      off += 30 + nom.length + d.length;
+    });
+    var tam = central.reduce(function (s2, x) { return s2 + x.length; }, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, archivos.length, true); e.setUint16(10, archivos.length, true); e.setUint32(12, tam, true); e.setUint32(16, off, true);
+    return new Blob(partes.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
+  }
+  var nombreArchivo = function (t) { return String(t || '').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); };
+  function descargarTodo(m, boton) {
+    var txt = boton.textContent, enc = new TextEncoder(), fallos = [];
+    boton.disabled = true; boton.textContent = 'Preparando…';
+    var listo = m._api && apiCtx ? cuerpoCompleto(m).catch(function () { return {}; }) : Promise.resolve(m._cuerpoCompleto || {});
+    listo.then(function (j) {
+      j = j || {};
+      if (j.Cuerpo && !m._cuerpo) m._cuerpo = texto(String(j.Cuerpo));
+      if (j.AnexosDigitales && !m._anexos) m._anexos = j.AnexosDigitales.filter(Boolean);
+      var d = datosCorreo(m), ref = nombreArchivo(d.ref || 'mensaje'), com = (m._x && m._x.UltimoComentario) || '';
+      var datos = ['MENSAJE DE MENSADEF', d.asunto, ''].concat(d.datos.map(function (r) { return r[0] + ': ' + r[1]; }), d.prio ? ['Prioridad: ' + d.prio] : [], d.bandera ? ['Bandera: ' + d.bandera] : [],
+        com ? ['', 'Último comentario: ' + com] : [], d.enlace ? ['', 'En MENSADEF: ' + d.enlace] : [],
+        ['', 'Anexos digitales (' + d.docs.length + '):'], d.docs.map(function (x) { return '  - ' + x.titulo + (x.nombre ? ' (' + x.nombre + ')' : '') + (x.detalle ? ' · ' + x.detalle : ''); }),
+        d.fisicos.length ? ['', 'Anexos en papel: ' + d.fisicos.join('; ')] : [], ['', 'TEXTO DEL MENSAJE', '-----------------', d.texto || '(sin texto)', '', 'Descargado con SENDERO el ' + new Date().toLocaleString('es-ES')]).join('\r\n');
+      var arch = [{ nombre: ref + ' - oficio.html', datos: enc.encode(oficioHtml(m, j)) }, { nombre: ref + ' - datos del mensaje.txt', datos: enc.encode('﻿' + datos) }], usados = {};
+      var an = m._anexos || [];
+      return an.reduce(function (p, a, i) { return p.then(function () {
+        var u = urlAnexo(a); if (!u) { fallos.push(a.Nombre || a.Titulo || 'anexo ' + (i + 1)); return; }
+        boton.textContent = 'Descargando anexos ' + (i + 1) + ' de ' + an.length + '…';
+        return fetch(u, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+          var n = nombreArchivo(a.Nombre || a.Titulo || 'anexo ' + (i + 1)) || 'anexo ' + (i + 1); if (usados[n]) n = (i + 1) + ' - ' + n; usados[n] = 1;
+          arch.push({ nombre: 'anexos/' + n, datos: new Uint8Array(buf) });
+        }, function () { fallos.push(a.Nombre || a.Titulo || 'anexo ' + (i + 1)); });
+      }); }, Promise.resolve()).then(function () { return { arch: arch, nombre: nombreArchivo((d.ref ? d.ref + ' ' : '') + d.asunto) || 'mensaje' }; });
+    }).then(function (r) {
+      if (fallos.length) r.arch.push({ nombre: 'ANEXOS QUE NO SE PUDIERON DESCARGAR.txt', datos: enc.encode('﻿' + fallos.join('\r\n')) });
+      var el = document.createElement('a'); el.href = URL.createObjectURL(crearZip(r.arch)); el.download = r.nombre + '.zip';
+      document.body.appendChild(el); el.click(); setTimeout(function () { URL.revokeObjectURL(el.href); el.remove(); }, 4000);
+      boton.textContent = fallos.length ? '⚠ Descargado (faltan ' + fallos.length + ' anexos)' : '✔ Descargado';
+      setTimeout(function () { boton.disabled = false; boton.textContent = txt; }, 4000);
+    }).catch(function (e) { boton.disabled = false; boton.textContent = txt; alert('No se pudo preparar la descarga: ' + (e.message || e)); });
+  }
+  // El oficio en HTML (para imprimir o guardarlo con el mensaje): se usa en «Imprimir / PDF» y en «Descargar todo»
+  function oficioHtml(m, j) {
+    j = j || {};
+      var x = m._x || {}, f = fechaDe(m);
+    var fh = function (v) { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + d.toLocaleTimeString('es-ES') : ''; };
+    var fl = function (v) { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES') : ''; };
+    var nombres = function (l) { return (l || []).map(function (d) { return d && (d.Nombre || d.nombre); }).filter(Boolean); };
+    var dest = nombres(j.Destinatarios), copia = nombres(j.DestinatariosCopia);
+    if (!dest.length && x.Destinatarios) dest = [String(x.Destinatarios)];
+    var firma = String(CLAVES.firma(m) || x.Firma || '').trim(), remit = autoridad(m) || x.CelulaRemitente || '';
+    var anexos = (m._anexos || []).map(function (a) { return a.Nombre || a.Titulo; }).filter(Boolean);
+    var registro = function (num, fecha, tipo) { return '<table class="reg"><tr><td>REGISTRO ELECTRÓNICO DEL MINISTERIO DE DEFENSA</td></tr><tr><td>' + esc(num || '—') + '</td></tr><tr><td>' + esc(fh(fecha) || '—') + '</td></tr><tr><td>' + tipo + '</td></tr></table>'; };
+    var filas = [['S/REF.', m.MensajeSu_referencia], ['N/REF.', x.Nref], ['FECHA', fl(f)], ['ASUNTO', m._asunto || m.Title], ['ANEXOS', anexos.join(' · ')], ['DESTINATARIO', dest.join(' · '), 1], ['COPIA', copia.join(' · '), 1]];
+    var h = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc('OFICIO ' + (x.NumeroRegistroSalida || m.MensajeNum_referencia || '') + ' · ' + (m._asunto || '')) + '</title><style>' +
+      '@page{size:A4;margin:12mm 12mm 14mm 8mm}body{font:9.5pt Arial,Helvetica,sans-serif;color:#000;margin:0;padding-left:14mm}' +
+      '.cab{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8mm;margin-bottom:6mm}.min{font-size:8.5pt;line-height:1.15;padding-top:6mm}' +
+      '.uso{border:3px double #1d5fa8;color:#1d5fa8;font:13pt Arial;letter-spacing:.06em;padding:1.5mm 4mm;margin-top:4mm}' +
+      '.der{background:#e6e6e6;font:7.5pt "Times New Roman",serif;padding:3mm 4mm;min-height:12mm;text-transform:uppercase}.der2{font:7.5pt "Times New Roman",serif;margin-top:3mm;text-transform:uppercase}' +
+      '.fila{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:3mm;margin-bottom:6mm}.firma{border:1px solid #000;padding:3mm;font-size:7.5pt;line-height:2;text-transform:uppercase}' +
+      'table.reg{border-collapse:collapse;width:100%;font-size:7.5pt;text-align:center}table.reg td{border:1px solid #000;padding:1.6mm 1mm}' +
+      '.ofi{position:relative;padding-left:2mm;margin:0 0 6mm}.ofi:before{content:"";position:absolute;left:-9mm;top:0;bottom:-3mm;width:7mm;border-top:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000}' +
+      '.ofi h2{font-size:9pt;letter-spacing:.45em;margin:0 0 2mm}table.dat{border-collapse:collapse;font-size:7.5pt}table.dat td{padding:1.4mm 2mm;vertical-align:top}table.dat td.k{width:38mm}table.dat td.b{font-weight:bold}' +
+      '.texto{font:11pt/1.5 "Times New Roman",serif;white-space:pre-wrap;text-align:justify;margin:0 6mm 8mm}.fin{text-align:center;font:7.5pt "Times New Roman",serif;text-transform:uppercase;line-height:2.2}' +
+      '.csv{position:fixed;left:4mm;bottom:30mm;transform:rotate(-90deg);transform-origin:left bottom;font:7pt "Times New Roman",serif;width:130mm;white-space:nowrap}' +
+      '.pie{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center}.noimp{text-align:center;margin:8mm}@media print{.noimp{display:none}}</style></head><body>' +
+      '<div class="cab"><div class="min"><b>MINISTERIO<br>DE DEFENSA</b></div><div class="uso">USO OFICIAL</div><div><div class="der">' + esc(remit) + '</div><div class="der2">' + esc(sitioDe(m) || '') + '</div></div></div>' +
+      '<div class="fila"><div class="firma">FIRMA ELECTRÓNICA MINISDEF-EC-WPG-PKI:<br>' + esc(firma || '—') + '<br>FECHA DE LA FIRMA: ' + esc(fl(x.FechaFirma || x.FechaRegistroSalida) || '—') + '</div>' +
+        registro(x.NumeroRegistroSalida, x.FechaRegistroSalida, 'SALIDA') + registro(x.NumeroRegistroEntrada, x.FechaRegistroEntrada, 'ENTRADA') + '</div>' +
+      '<div class="ofi"><h2>OFICIO</h2><table class="dat">' + filas.map(function (r) { return '<tr><td class="k' + (r[2] ? ' b' : '') + '">' + r[0] + '</td><td>' + esc(r[1] || '') + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="texto">' + esc(m._cuerpo || '(sin texto)') + '</div>' +
+      (firma ? '<div class="fin">' + esc(firma) + '</div>' : '') +
+      '<div class="csv">Copia impresa desde SENDERO el ' + esc(new Date().toLocaleString('es-ES')) + '. No es el documento firmado: el original está en MENSADEF.</div>' +
+      '<div class="pie"><div class="uso">USO OFICIAL</div></div>' +
+      '<p class="noimp"><button onclick="window.print()">🖨 Imprimir / Guardar como PDF</button></p></body></html>';
+    return h;
+  }
   function imprimirMensaje(m) {
     var w = window.open('', '_blank');
     if (!w) { alert('El navegador ha bloqueado la ventana. Permite las ventanas emergentes de MENSADEF.'); return; }
@@ -1926,37 +2019,7 @@
       j = j || {};
       if (j.Cuerpo && !m._cuerpo) m._cuerpo = texto(String(j.Cuerpo));
       if (j.AnexosDigitales && !m._anexos) m._anexos = j.AnexosDigitales.filter(Boolean);
-      var x = m._x || {}, f = fechaDe(m);
-      var fh = function (v) { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + d.toLocaleTimeString('es-ES') : ''; };
-      var fl = function (v) { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES') : ''; };
-      var nombres = function (l) { return (l || []).map(function (d) { return d && (d.Nombre || d.nombre); }).filter(Boolean); };
-      var dest = nombres(j.Destinatarios), copia = nombres(j.DestinatariosCopia);
-      if (!dest.length && x.Destinatarios) dest = [String(x.Destinatarios)];
-      var firma = String(CLAVES.firma(m) || x.Firma || '').trim(), remit = autoridad(m) || x.CelulaRemitente || '';
-      var anexos = (m._anexos || []).map(function (a) { return a.Nombre || a.Titulo; }).filter(Boolean);
-      var registro = function (num, fecha, tipo) { return '<table class="reg"><tr><td>REGISTRO ELECTRÓNICO DEL MINISTERIO DE DEFENSA</td></tr><tr><td>' + esc(num || '—') + '</td></tr><tr><td>' + esc(fh(fecha) || '—') + '</td></tr><tr><td>' + tipo + '</td></tr></table>'; };
-      var filas = [['S/REF.', m.MensajeSu_referencia], ['N/REF.', x.Nref], ['FECHA', fl(f)], ['ASUNTO', m._asunto || m.Title], ['ANEXOS', anexos.join(' · ')], ['DESTINATARIO', dest.join(' · '), 1], ['COPIA', copia.join(' · '), 1]];
-      var h = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc('OFICIO ' + (x.NumeroRegistroSalida || m.MensajeNum_referencia || '') + ' · ' + (m._asunto || '')) + '</title><style>' +
-        '@page{size:A4;margin:12mm 12mm 14mm 8mm}body{font:9.5pt Arial,Helvetica,sans-serif;color:#000;margin:0;padding-left:14mm}' +
-        '.cab{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8mm;margin-bottom:6mm}.min{font-size:8.5pt;line-height:1.15;padding-top:6mm}' +
-        '.uso{border:3px double #1d5fa8;color:#1d5fa8;font:13pt Arial;letter-spacing:.06em;padding:1.5mm 4mm;margin-top:4mm}' +
-        '.der{background:#e6e6e6;font:7.5pt "Times New Roman",serif;padding:3mm 4mm;min-height:12mm;text-transform:uppercase}.der2{font:7.5pt "Times New Roman",serif;margin-top:3mm;text-transform:uppercase}' +
-        '.fila{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:3mm;margin-bottom:6mm}.firma{border:1px solid #000;padding:3mm;font-size:7.5pt;line-height:2;text-transform:uppercase}' +
-        'table.reg{border-collapse:collapse;width:100%;font-size:7.5pt;text-align:center}table.reg td{border:1px solid #000;padding:1.6mm 1mm}' +
-        '.ofi{position:relative;padding-left:2mm;margin:0 0 6mm}.ofi:before{content:"";position:absolute;left:-9mm;top:0;bottom:-3mm;width:7mm;border-top:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000}' +
-        '.ofi h2{font-size:9pt;letter-spacing:.45em;margin:0 0 2mm}table.dat{border-collapse:collapse;font-size:7.5pt}table.dat td{padding:1.4mm 2mm;vertical-align:top}table.dat td.k{width:38mm}table.dat td.b{font-weight:bold}' +
-        '.texto{font:11pt/1.5 "Times New Roman",serif;white-space:pre-wrap;text-align:justify;margin:0 6mm 8mm}.fin{text-align:center;font:7.5pt "Times New Roman",serif;text-transform:uppercase;line-height:2.2}' +
-        '.csv{position:fixed;left:4mm;bottom:30mm;transform:rotate(-90deg);transform-origin:left bottom;font:7pt "Times New Roman",serif;width:130mm;white-space:nowrap}' +
-        '.pie{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center}.noimp{text-align:center;margin:8mm}@media print{.noimp{display:none}}</style></head><body>' +
-        '<div class="cab"><div class="min"><b>MINISTERIO<br>DE DEFENSA</b></div><div class="uso">USO OFICIAL</div><div><div class="der">' + esc(remit) + '</div><div class="der2">' + esc(sitioDe(m) || '') + '</div></div></div>' +
-        '<div class="fila"><div class="firma">FIRMA ELECTRÓNICA MINISDEF-EC-WPG-PKI:<br>' + esc(firma || '—') + '<br>FECHA DE LA FIRMA: ' + esc(fl(x.FechaFirma || x.FechaRegistroSalida) || '—') + '</div>' +
-          registro(x.NumeroRegistroSalida, x.FechaRegistroSalida, 'SALIDA') + registro(x.NumeroRegistroEntrada, x.FechaRegistroEntrada, 'ENTRADA') + '</div>' +
-        '<div class="ofi"><h2>OFICIO</h2><table class="dat">' + filas.map(function (r) { return '<tr><td class="k' + (r[2] ? ' b' : '') + '">' + r[0] + '</td><td>' + esc(r[1] || '') + '</td></tr>'; }).join('') + '</table></div>' +
-        '<div class="texto">' + esc(m._cuerpo || '(sin texto)') + '</div>' +
-        (firma ? '<div class="fin">' + esc(firma) + '</div>' : '') +
-        '<div class="csv">Copia impresa desde SENDERO el ' + esc(new Date().toLocaleString('es-ES')) + '. No es el documento firmado: el original está en MENSADEF.</div>' +
-        '<div class="pie"><div class="uso">USO OFICIAL</div></div>' +
-        '<p class="noimp"><button onclick="window.print()">🖨 Imprimir / Guardar como PDF</button></p></body></html>';
+      var h = oficioHtml(m, j);
       w.document.open(); w.document.write(h); w.document.close();
       setTimeout(function () { try { w.focus(); w.print(); } catch (e) { /* el usuario pulsa el botón */ } }, 400);
     });
@@ -2531,6 +2594,7 @@
       '<div class="utiles"><button type="button" id="verDet"' + (vistos[claveMensaje(m)] ? ' class="visto-on" title="Pulsa para quitar la marca">✓ Visto' : ' title="Marcar como visto (tecla V con la ficha ampliada)">✓ Marcar visto') + '</button>' + botonLeido(m) + '<span class="sepu"></span>' +
       '<button type="button" id="porCorreo" title="Envía el mensaje por correo desde Colabora: eliges a quién, con el texto completo, los datos, el enlace a MENSADEF y el de cada documento">✉ Correo</button>' +
       '<button type="button" id="imprimirMsg" title="Imprime el mensaje con formato de oficio; en la ventana de imprimir elige «Guardar como PDF»">🖨 Imprimir / PDF</button>' +
+      '<button type="button" id="descargarTodo" title="Descarga en un .zip el oficio, los datos, el texto y todos los anexos, para archivar el expediente">📦 Descargar todo</button>' +
       '<button type="button" id="copiarTarea" title="Copia asunto, referencia, fecha y autoridad para pegarlos en un gestor">📋 Copiar</button>' + (selectorBandera(m) ? '<span class="sepu"></span>' + selectorBandera(m) : '') + '</div></div></div><div id="colabora"></div>' +
       (m._api ? '<div class="cab-msg">' + (m._x.__es ? '<span class="tag st-azul">' + (m._x.__es === 'Entrada' ? '📥 ' : m._x.__es === 'Salida' ? '📤 ' : '') + esc(m._x.__es) + '</span>' : '') +
         (m.MensajeTipo_es ? '<span class="tag t-tipo">' + esc(m.MensajeTipo_es) + '</span>' : '') + (m.MensajeEstado ? '<span class="tag ' + claseEstado(m.MensajeEstado) + '">' + esc(m.MensajeEstado) + '</span>' : '') +
@@ -2580,6 +2644,7 @@
     $('verDet').addEventListener('click', function () { cambiarVisto(m, !vistos[claveMensaje(m)]); });
     $('porCorreo').addEventListener('click', function () { correoConDocs(m, this); });
     $('imprimirMsg').addEventListener('click', function () { imprimirMensaje(m); });
+    $('descargarTodo').addEventListener('click', function () { descargarTodo(m, this); });
     Array.prototype.forEach.call($('detalle').querySelectorAll('.irRef'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); irAReferencia(m, a.getAttribute('data-ref'), !!a.getAttribute('data-su'), a.getAttribute('data-msg')); }); });
     $('aColabora').addEventListener('click', function () { pasarAColabora(m, disp); });
     // 15/11/2026 (tarde): vuelve a pasar por META, que detecta la célula y lo lleva al PSIT, hasta que el PSIT acepte el paso
@@ -2927,12 +2992,16 @@
         '<label class="small" style="display:block">Comentario / instrucciones (obligatorio)<br><textarea id="distTexto" rows="3" style="width:100%" placeholder="Por ejemplo: para que preparen la respuesta antes del viernes"></textarea></label>' +
         '<p class="small" style="background:#fff3c4;border:1px solid #c9a84c;border-radius:8px;padding:6px 10px;margin:8px 0">Quedará constancia: <b id="distFirma"></b></p>' +
         '<p><button type="button" class="prim" id="distEnviar" disabled>↪ Distribuir</button> <span id="distMsg" class="small muted">Elige al menos una célula y escribe el comentario.</span></p>';
-      var firma = function () { var f = new Date(); return 'Decretado por ' + yo + ' el ' + f.toLocaleDateString('es-ES') + ' a las ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
+      // 03/12/2026 (usuario): la constancia dice también de qué célula viene el mensaje y a qué células se decreta
+      var origenCel = sitioDe(m) || ((m._lista && m._lista.sitio && m._lista.sitio.nombre) || '');
+      var destinosTxt = function () { var l = Object.keys(elegidas).map(function (k) { return elegidas[k]; }); return l.length ? l.join(', ') : '(elige las células)'; };
+      var firma = function () { var f = new Date(); return 'Decretado por ' + yo + ' el ' + f.toLocaleDateString('es-ES') + ' a las ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) +
+        ' · De la célula ' + (origenCel || '—') + ' · A: ' + destinosTxt(); };
       $('distFirma').textContent = firma();
       var esOtro = function () { var o = $('distMotivo').selectedOptions[0]; return !!o && /otro/i.test(o.textContent); };
       var revisar = function () {
         var n = Object.keys(elegidas).length, txt = $('distTexto').value.trim();
-        $('distOtroL').hidden = !esOtro();
+        $('distOtroL').hidden = !esOtro(); $('distFirma').textContent = firma();
         $('distEnviar').disabled = !n || !txt || (esOtro() && !$('distOtro').value.trim());
         $('distMsg').textContent = n ? n + ' célula' + (n === 1 ? '' : 's') + (txt ? '.' : ': falta el comentario.') : 'Elige al menos una célula y escribe el comentario.';
         $('distElegidas').innerHTML = Object.keys(elegidas).map(function (k) { return '<span class="tag st-azul" style="margin:0 4px 4px 0">' + esc(elegidas[k]) + ' <a href="#" data-quita="' + esc(k) + '">✕</a></span>'; }).join('');
@@ -2963,7 +3032,7 @@
           IdBuzonCelulaSaliente: m._idBuzon, BuzonPersonal: !!(m._rubrica && m._rubrica.personal) };
         escribirApi('mensajeDistribucionInternaEntrada/Crear', qUsuario(), JSON.stringify(cuerpo), 'distribuir este mensaje').then(function () {
           // Constancia también en el historial de comentarios del mensaje (si falla, la distribución ya está hecha)
-          return comentarEnMensadef(m, '↪ Distribuido a ' + nombres.join(', ') + ' · Motivo: ' + (otro || nomMotivo) + ' · ' + $('distTexto').value.trim() + ' · ' + constancia).then(function () { return ''; }, function (e) { return ' (no se pudo anotar el comentario: ' + (e.message || e) + ')'; });
+          return comentarEnMensadef(m, '↪ Distribuido de ' + (origenCel || '—') + ' a ' + nombres.join(', ') + ' · Motivo: ' + (otro || nomMotivo) + ' · ' + $('distTexto').value.trim() + ' · ' + constancia).then(function () { return ''; }, function (e) { return ' (no se pudo anotar el comentario: ' + (e.message || e) + ')'; });
         }).then(function (aviso) {
           m._x.MotivoDistribucion = otro || nomMotivo; m._decretado = constancia + ' · a ' + nombres.join(', ');
           $('distCuerpo').innerHTML = '<p class="bien">✔ Distribuido a ' + esc(nombres.join(', ')) + '.</p><p class="small">' + esc(constancia) + '. Queda en el comentario de la distribución y en los comentarios del mensaje.' + esc(aviso) + '</p><p><button type="button" class="prim" id="distFin">Cerrar</button></p>';
@@ -3466,10 +3535,10 @@
   }
   // Distribuciones: las hechas desde SENDERO dejan en el mensaje «↪ Distribuido a … · Motivo: … · Decretado por … el …»
   function distribucionesHtml() {
-    var l = mensajes.map(function (m) { var c = String((m._x && m._x.UltimoComentario) || ''), d = /↪ Distribuido a (.+?) · Motivo: (.+?) · .*?(Decretado por .+?)(?: \(|$)/.exec(c);
-      return d ? { m: m, a: d[1], mot: d[2], dec: d[3] } : (m._x && m._x.MotivoDistribucion ? { m: m, a: '', mot: m._x.MotivoDistribucion, dec: '' } : null); }).filter(Boolean);
-    return '<div class="dnTarj"><h3>↪ Distribuciones <small>· periodo cargado; «Decretado por» solo en las hechas desde SENDERO</small></h3>' + (l.length ? '<table><thead><tr><th>Fecha</th><th>Asunto</th><th>A</th><th>Motivo</th><th>Decretado</th></tr></thead><tbody>' +
-      l.map(function (x) { var f = fechaDe(x.m); return '<tr data-dnm="' + mensajes.indexOf(x.m) + '"><td class="nowrap">' + esc(f ? verFecha(f) : '') + '</td><td>' + esc(x.m._asunto || '') + '</td><td>' + esc(x.a || sitioDe(x.m) || '') + '</td><td>' + esc(x.mot) + '</td><td>' + esc(x.dec || '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No hay distribuciones en el periodo cargado.</p>') + '</div>';
+    var l = mensajes.map(function (m) { var c = String((m._x && m._x.UltimoComentario) || ''), d = /↪ Distribuido (?:de (.+?) )?a (.+?) · Motivo: (.+?) · .*?(Decretado por .+? a las \d\d:\d\d)/.exec(c);
+      return d ? { m: m, de: d[1] || sitioDe(m) || '', a: d[2], mot: d[3], dec: d[4] } : (m._x && m._x.MotivoDistribucion ? { m: m, de: sitioDe(m) || '', a: '', mot: m._x.MotivoDistribucion, dec: '' } : null); }).filter(Boolean);
+    return '<div class="dnTarj"><h3>↪ Distribuciones <small>· periodo cargado; «Decretado por» solo en las hechas desde SENDERO</small></h3>' + (l.length ? '<table><thead><tr><th>Fecha</th><th>Asunto</th><th>De</th><th>A</th><th>Motivo</th><th>Decretado</th></tr></thead><tbody>' +
+      l.map(function (x) { var f = fechaDe(x.m); return '<tr data-dnm="' + mensajes.indexOf(x.m) + '"><td class="nowrap">' + esc(f ? verFecha(f) : '') + '</td><td>' + esc(x.m._asunto || '') + '</td><td>' + esc(x.de || '') + '</td><td>' + esc(x.a || '—') + '</td><td>' + esc(x.mot) + '</td><td>' + esc(x.dec || '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No hay distribuciones en el periodo cargado.</p>') + '</div>';
   }
   function refrescarDiseno() {
     if (DISENO !== 'nuevo' || !$('dnLat')) return;
