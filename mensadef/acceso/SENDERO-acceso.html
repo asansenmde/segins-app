@@ -59,10 +59,16 @@
 <script>
 (function () {
   'use strict';
-  var VERSION = '2026-11-27 · 2';
+  var VERSION = '2026-12-03 · 1';
   // Solo se contesta a SENDERO, que funciona en MENSADEF (el favorito escribe su página sobre la de MENSADEF)
   var ORIGEN_SENDERO = 'https://mensadef.mdef.es';
   var L_AUT = 'SENDERO Autorizados', L_SOL = 'SENDERO Solicitudes', GRUPO = 'SENDERO Administradores';
+  // 03/12/2026: preferencias de cada uno (células que carga y «mi célula»): las guarda SENDERO y las recibe al comprobar el acceso.
+  // Título = correo; cada uno ve y edita solo la suya (como las solicitudes)
+  var L_PREF = 'SENDERO Preferencias';
+  var CAMPOS_PREF = [
+    '<Field Type="Note" Name="Celulas" StaticName="Celulas" DisplayName="Células que carga" NumLines="6" RichText="FALSE" />',
+    '<Field Type="Text" Name="MiCelula" StaticName="MiCelula" DisplayName="Mi célula" />'];
   var CAMPOS_AUT = [
     '<Field Type="Choice" Name="Tipo" StaticName="Tipo" DisplayName="Tipo" Format="Dropdown"><Default>Ámbito</Default><CHOICES><CHOICE>Ámbito</CHOICE><CHOICE>Persona</CHOICE><CHOICE>Bloqueo</CHOICE><CHOICE>Versión</CHOICE></CHOICES></Field>',
     '<Field Type="Boolean" Name="Activo" StaticName="Activo" DisplayName="Activo"><Default>1</Default></Field>',
@@ -350,7 +356,8 @@
         // 27/11/2026 (diseño nuevo de SENDERO): ¿administra SENDERO? (Control total del sitio o grupo «SENDERO Administradores»)
         // y, si lo es, cuántas solicitudes hay pendientes; para la sección «Administración»
         esAdminAcceso().then(function (ad) { return !ad ? { admin: false, pend: 0 } : todas(urlL(L_SOL) + '/items?$select=Id&$filter=' + encodeURIComponent("Estado eq 'Pendiente'") + '&$top=500')
-          .then(function (l) { return { admin: true, pend: l.length }; }, function () { return { admin: true, pend: 0 }; }); })
+          .then(function (l) { return { admin: true, pend: l.length }; }, function () { return { admin: true, pend: 0 }; }); }),
+        leerPreferencias(u.email)
       ]).then(function (r) {
         var reglas = r[0].filter(activo);
         var mia = function (t) { return reglas.filter(function (x) { return x.Tipo === t && norm(x.Title) === u.email; })[0]; };
@@ -360,20 +367,51 @@
         var sol = r[2].sort(function (a, b) { return b.Id - a.Id; })[0];
         return { ok: !bloq && !!(per || amb), motivo: bloq ? 'bloqueado' : per || amb ? '' : 'sin_regla', regla: per ? 'persona' : amb ? 'ámbito ' + amb.Title : '',
           email: u.email, nombre: u.nombre, ambito: ambito, vigente: r[1].vigente, caducidad: r[1].caducidad, minima: r[1].minima, gestores: gestoresDe(r[0], ambito),
-          admin: !!r[3].admin, solicitudesPendientes: r[3].pend,
+          admin: !!r[3].admin, solicitudesPendientes: r[3].pend, preferencias: r[4] ? r[4].datos : null,
           solicitud: sol ? { estado: sol.Estado || 'Pendiente', fecha: sol.Created, respuesta: sol.Respuesta || '', ambito: sol.Ambito || '' } : null };
       });
     });
   }
 
+  // ---------- Preferencias de cada uno (03/12/2026) ----------
+  // null si la lista no existe o no se puede leer (SENDERO se queda con lo de su navegador); { } si no hay nada guardado
+  var limpiarIds = function (l) { return (Array.isArray(l) ? l : []).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(function (x, i, t) { return /^[0-9a-z{}\-]{1,64}$/.test(x) && t.indexOf(x) === i; }).slice(0, 60); };
+  function leerPreferencias(email) {
+    return todas(urlL(L_PREF) + '/items?$select=Id,Title,Celulas,MiCelula&$filter=' + encodeURIComponent('Title eq ' + lit(email)) + '&$top=20').then(function (l) {
+      var x = l.filter(function (y) { return norm(y.Title) === norm(email); }).sort(function (a, b) { return b.Id - a.Id; })[0];
+      if (!x) return { id: null, datos: {} };
+      var c = []; try { c = JSON.parse(x.Celulas || '[]'); } catch (e) { c = String(x.Celulas || '').split(/[\s,;]+/); }
+      return { id: x.Id, datos: { celulas: limpiarIds(c), miCelula: String(x.MiCelula || '').slice(0, 200) } };
+    }, function () { return null; });
+  }
+  function modoPreferencias() {
+    $('app').innerHTML = '<div class="card">Guardando tus preferencias de SENDERO…</div>';
+    var c = limpiarIds(datos.c), mc = String(datos.m || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
+    var fin = function (r) {
+      r.tipo = 'sendero-acceso'; r.n = datos.n || ''; r.versionPagina = VERSION;
+      if (destino) { try { destino.postMessage(r, ORIGEN_SENDERO); } catch (e) { /* SENDERO cerrado */ } }
+      $('app').innerHTML = '<div class="card"><h2>' + (r.ok ? '<span class="bien">✔ Preferencias guardadas</span>' : '<span class="mal">No se han podido guardar</span>') + '</h2><p>' + esc(r.ok ? 'SENDERO las usará la próxima vez, en cualquier equipo.' : r.error) + '</p></div>';
+      if (window.opener && window.parent === window) setTimeout(function () { window.close(); }, r.ok ? 1500 : 6000);
+    };
+    return leerYo().then(function (u) {
+      if (!u.email) throw new Error('Colabora no tiene el correo de tu cuenta');
+      return leerPreferencias(u.email).then(function (p) {
+        if (!p) { var e = new Error('Falta crear la lista «' + L_PREF + '» (pestaña «Preparación» de SENDERO-acceso)'); throw e; }
+        var d = { Title: u.email, Celulas: JSON.stringify(c), MiCelula: mc };
+        return p.id ? cambiarElemento(L_PREF, p.id, d, 'Colabora no te deja guardar tus preferencias') : crearElemento(L_PREF, d, 'Colabora no te deja guardar tus preferencias');
+      });
+    }).then(function () { fin({ ok: true }); }, function (e) { fin({ ok: false, error: e.message || String(e) }); });
+  }
+
   // ---------- Arranque según cómo se abre ----------
-  var m = /^#(comprobar|solicitar|correo)=(.*)$/.exec(location.hash || ''), modo = m ? m[1] : 'pagina', datos = {};
+  var m = /^#(comprobar|solicitar|correo|preferencias)=(.*)$/.exec(location.hash || ''), modo = m ? m[1] : 'pagina', datos = {};
   if (m) { try { datos = JSON.parse(decodeURIComponent(m[2])) || {}; } catch (e) { datos = {}; } }
   var destino = window.parent !== window ? window.parent : window.opener;
   if (document.documentMode) { $('app').innerHTML = '<div class="card mal">Ábrelo en Microsoft Edge o Chrome (no en modo Internet Explorer).</div>'; return; }
 
   buscarWeb().then(function () {
     if (modo === 'comprobar') return modoComprobar();
+    if (modo === 'preferencias') return modoPreferencias();
     if (modo === 'solicitar') return leerYo().then(function () { return pintarSolicitud(datos.a || '', datos.v || ''); });
     if (modo === 'correo') return leerYo().then(modoCorreo);
     return modoPagina();
@@ -916,8 +954,8 @@
       });
   }
   // Solicitudes: todos pueden crear, cada uno ve y edita solo las suyas; el grupo (Diseño) ve todas
-  function abrirSolicitudes(est) {
-    var u = urlL(L_SOL);
+  function abrirSolicitudes(est, t) {
+    var u = urlL(t || L_SOL);
     return (est.info.HasUniqueRoleAssignments ? Promise.resolve() : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)', null, sinPerm))
       .then(function () { return Promise.all([idTodos(), idRol(3), idRol(4), grupo()]); })
       .then(function (r) {
@@ -937,8 +975,8 @@
   }
   var oculta = function (v) { return v === true || /^true$/i.test(String(v)); };
   function pintarPreparacion() {
-    return Promise.all([estadoLista(L_AUT, CAMPOS_AUT), estadoLista(L_SOL, CAMPOS_SOL), grupo(), leerBiblioteca()]).then(function (r) {
-      var a = r[0], s = r[1], g = r[2], bib = r[3];
+    return Promise.all([estadoLista(L_AUT, CAMPOS_AUT), estadoLista(L_SOL, CAMPOS_SOL), grupo(), leerBiblioteca(), estadoLista(L_PREF, CAMPOS_PREF)]).then(function (r) {
+      var a = r[0], s = r[1], g = r[2], bib = r[3], pf = r[4];
       var ok = function (b) { return b ? '<span class="bien">✔</span>' : '<span class="mal">✕</span>'; };
       var todosEn = function (est, pred) { return !!(est.asig || []).filter(function (x) { return esTodos(x.Member); }).filter(function (x) { return pred(rolesDe(x)); }).length; };
       var escritoresA = (a.asig || []).filter(function (x) { return esEscritor(x, g); });
@@ -947,7 +985,12 @@
       var gEn = function (est) { return !!(g && (est.asig || []).some(function (x) { return Number(x.PrincipalId) === Number(g.Id); })); };
       // Qué falta, para que se vea sin adivinar (solo nombres de grupos y niveles de permiso)
       var porque = function (est, falta) { return est.existe && falta.length ? '<div class="muted" style="flex-basis:100%;margin-left:22px">Falta: ' + esc(falta.join('; ')) + '.<br>Permisos ahora: ' + esc(verPermisos(est) || 'ninguno leído') + '</div>' : ''; };
-      var faltaA = [], faltaS = [];
+      var faltaA = [], faltaS = [], faltaP = [];
+      var pAbierta = pf.existe && todosEn(pf, function (rs) { return rs.some(function (y) { return ESCRIBE.indexOf(y) >= 0; }); }) && Number(pf.info.ReadSecurity) === 2 && Number(pf.info.WriteSecurity) === 2;
+      if (pf.existe) {
+        if (!todosEn(pf, function (rs) { return rs.some(function (y) { return ESCRIBE.indexOf(y) >= 0; }); })) faltaP.push('que todos puedan guardar las suyas');
+        if (Number(pf.info.ReadSecurity) !== 2 || Number(pf.info.WriteSecurity) !== 2) faltaP.push('que cada uno vea y edite solo las suyas');
+      }
       if (a.existe) {
         if (a.info.HasUniqueRoleAssignments === false) faltaA.push('todavía hereda los permisos del sitio');
         if (!todosEn(a, lee)) faltaA.push(todosEn(a, function () { return true; }) ? 'que todos puedan leerla («Usuarios del dominio» solo tiene «Acceso limitado», que no deja leer)' : 'que todos puedan leerla (no encuentro «Usuarios del dominio» ni «Todos» en sus permisos)');
@@ -965,10 +1008,12 @@
         '<div class="fila-prep">' + ok(!!g) + ' Grupo «' + esc(GRUPO) + '» (responsables de ámbito) ' + (g ? '<a href="' + esc(web + '/_layouts/15/people.aspx?MembershipGroupId=' + g.Id) + '" target="_blank" rel="noopener">añadir o quitar personas</a>' : '<button type="button" class="prim" data-p="grupo">Crear</button>') + '</div>' +
         '<div class="fila-prep">' + ok(aProt && (!g || gEn(a))) + ' «' + esc(L_AUT) + '»: todos la leen, solo tú' + (g ? ' y el grupo' : '') + ' la cambiáis ' + (a.existe ? '<button type="button" data-p="protA">' + (aProt && (!g || gEn(a)) ? 'Repetir' : 'Ajustarlo') + '</button>' : '') + porque(a, faltaA) + '</div>' +
         '<div class="fila-prep">' + ok(sAbierta && (!g || gEn(s))) + ' «' + esc(L_SOL) + '»: todos pueden solicitar y cada uno ve solo las suyas ' + (s.existe ? '<button type="button" data-p="abrirS">' + (sAbierta ? 'Repetir' : 'Ajustarlo') + '</button>' : '') + porque(s, faltaS) + '</div>' +
+        '<div class="fila-prep">' + ok(pf.existe && !pf.faltan.length) + ' Lista «' + esc(L_PREF) + '» <span class="muted">(células que carga cada uno y su célula; así no se pierden al cerrar el navegador)</span> ' + (!pf.existe ? '<button type="button" class="prim" data-p="crearP">Crear</button>' : pf.faltan.length ? '(faltan ' + esc(pf.faltan.join(', ')) + ') <button type="button" class="prim" data-p="colP">Crear columnas</button>' : '') + '</div>' +
+        '<div class="fila-prep">' + ok(pAbierta) + ' «' + esc(L_PREF) + '»: todos guardan las suyas y cada uno ve solo las suyas ' + (pf.existe ? '<button type="button" data-p="abrirP">' + (pAbierta ? 'Repetir' : 'Ajustarlo') + '</button>' : '') + porque(pf, faltaP) + '</div>' +
         '<div class="fila-prep">' + (s.existe ? '<a href="' + esc(web + '/_layouts/15/SubNew.aspx?List=' + encodeURIComponent('{' + String(s.info.Id).replace(/[{}]/g, '') + '}')) + '" target="_blank" rel="noopener">🔔 Aviso por correo de solicitudes nuevas</a> <span class="muted">(alerta de Colabora: «Se agregan nuevos elementos»)</span>' : '<span class="muted">🔔 Aviso por correo: cuando exista la lista de solicitudes</span>') + '</div>' +
         // Ocultar de «Contenido del sitio»
         '<div class="fila-prep" style="display:block"><b>👁 Que no se vean en «Contenido del sitio»</b> <span class="muted">(siguen funcionando igual; se abren con su dirección)</span>' +
-          [[bib, 'Biblioteca «' + (bib ? bib.Title : '') + '» (donde está esta página, SENDERO y las demás aplicaciones)'], [a.existe ? a.info : null, 'Lista «' + L_AUT + '»'], [s.existe ? s.info : null, 'Lista «' + L_SOL + '»']]
+          [[bib, 'Biblioteca «' + (bib ? bib.Title : '') + '» (donde está esta página, SENDERO y las demás aplicaciones)'], [a.existe ? a.info : null, 'Lista «' + L_AUT + '»'], [s.existe ? s.info : null, 'Lista «' + L_SOL + '»'], [pf.existe ? pf.info : null, 'Lista «' + L_PREF + '»']]
             .filter(function (x) { return x[0] && x[0].Id; }).map(function (x) {
               var o = oculta(x[0].Hidden);
               return '<div style="margin:4px 0 0 4px">' + (o ? '<span class="bien">✔ oculta</span>' : '<span class="muted">visible</span>') + ' · ' + esc(x[1]) + ' <button type="button" data-oc="' + esc(x[0].Id) + '" data-v="' + (o ? '0' : '1') + '">' + (o ? 'Volver a mostrarla' : 'Ocultarla') + '</button></div>';
@@ -989,7 +1034,10 @@
         colS: function () { return crearColumnas(L_SOL, CAMPOS_SOL, s.faltan); },
         grupo: function () { return enviarSP(web + '/_api/web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: GRUPO, Description: 'Responsables de ámbito de SENDERO: aprueban solicitudes de su ámbito' }, 'No tienes permiso para crear grupos'); },
         protA: function () { return protegerAutorizados(a); },
-        abrirS: function () { return abrirSolicitudes(s); }
+        abrirS: function () { return abrirSolicitudes(s); },
+        crearP: function () { return crearLista(L_PREF, CAMPOS_PREF, 'Preferencias de SENDERO de cada persona (células que carga y su célula). Página SENDERO-acceso.'); },
+        colP: function () { return crearColumnas(L_PREF, CAMPOS_PREF, pf.faltan); },
+        abrirP: function () { return abrirSolicitudes(pf, L_PREF); }
       };
       Array.prototype.forEach.call($('cont').querySelectorAll('[data-oc]'), function (b) { b.addEventListener('click', function () {
         var ocultar = b.getAttribute('data-v') === '1';

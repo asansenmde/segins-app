@@ -151,6 +151,7 @@ if (process.env.VENTANA) await p.evaluate(M => localStorage.setItem(M + 'sinAuto
 const estC = nuevoEstado({ xfo: !!process.env.XFO }); estC.admin = !!process.env.ADMIN;  /* ADMIN=1: administra SENDERO (sección «Administración») */ estC.usuario = { Id: 21, Title: 'PERSONA', Email: 'persona@pruebas.invalid' };
 // SINORG=1: el ámbito no tiene dadas de alta las direcciones de META y del PSIT (y la lista es antigua, sin esas columnas)
 estC.sinColumnasUrl = !!process.env.SINORG;
+estC.sinPreferencias = !!process.env.SINPREF;   // 03/12/2026: SINPREF=1: aún no se ha creado la lista «SENDERO Preferencias»
 const ORG_META = 'https://colabora.mdef.es/et/ORG/aplicaciones/META.html', ORG_PSIT = 'https://colabora.mdef.es/et/ORG/aplicaciones/puntos-situacion.html';
 listasPreparadas(estC, (process.env.NOAUT ? [] : [Object.assign({ Title: '2SUIGE', Tipo: 'Ámbito' }, process.env.SINORG ? {} : { UrlMeta: ORG_META, UrlPsit: ORG_PSIT })])
   .concat(process.env.CADUCIDAD ? [{ Title: 'Caducidad', Tipo: 'Versión', Nota: process.env.CADUCIDAD }] : [])
@@ -447,15 +448,37 @@ await p.click('#elegirCelulas'); console.log('selector:', (await p.textContent('
 await p.click('[data-cel="ninguna"]'); await p.check('#cajaCelulas label:has-text("SETEC SECRETARIA") input'); await p.click('#aplicarCelulas'); await p.waitForTimeout(800);
 console.log('solo SECRETARIA elegida:', await p.textContent('#resumenCelulas'), '|', await p.textContent('#estado'));
 await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForTimeout(1500); console.log('recordado:', await p.textContent('#resumenCelulas'));
+// 03/12/2026 (aviso del usuario: «cierro el navegador y no guarda la célula que quiero»): la elección se guarda en Colabora y
+// vuelve al comprobar el acceso aunque el navegador lo haya borrado todo
+if (process.env.SINPREF) { await p.click('#elegirCelulas'); await p.click('#aplicarCelulas'); await p.waitForTimeout(800); const msgP = await p.textContent('#msgPref'); console.log('sin la lista de preferencias:', msgP.trim().slice(0, 120));
+  if (!/falta que el administrador cree la lista/.test(msgP)) console.log('Error: aviso sin lista de preferencias'); }
+else { const pref = (estC.listas['SENDERO Preferencias'] || { items: [] }).items.find(x => x.Title === 'persona@pruebas.invalid') || {};
+  const msgP = await p.textContent('#msgPref');
+  // (se conserva solo la elección de diseño, que no va a Colabora, para que el resto de la prueba siga en el mismo)
+  await p.evaluate(M => { try { const d = localStorage.getItem(M + 'diseno'); localStorage.clear(); sessionStorage.clear(); if (d != null) localStorage.setItem(M + 'diseno', d); } catch (e) {} }, MEM);
+  await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForFunction(() => /Cargadas/.test(document.getElementById('resumenCelulas').textContent), null, { timeout: 45000 }).catch(() => 0);
+  const tras = await p.textContent('#resumenCelulas');
+  console.log('preferencias en Colabora:', pref.Celulas, '| aviso:', msgP.trim().slice(0, 60), '| con el navegador borrado:', tras.trim().slice(0, 80));
+  if (!/1111/.test(pref.Celulas || '') || /8d714e44/.test(pref.Celulas || '') || !/Cargadas 1 de tus \d+ células: (ET 2SUIGE )?SETEC SECRETARIA/.test(tras)) console.log('Error: preferencias en Colabora'); }
+// ☆ mi célula en el selector: marca su casilla y se guarda en Colabora al cargar
+if (!process.env.SINPREF) { await p.click('#elegirCelulas'); await p.click('#cajaCelulas label:has-text("SETEC SEGURIDAD") .selEst'); const marcadaSel = await p.isChecked('#cajaCelulas label:has-text("SETEC SEGURIDAD") input');
+  await p.click('#aplicarCelulas'); await p.waitForFunction(() => /Guardado en Colabora/.test(document.getElementById('msgPref').textContent), null, { timeout: 15000 }).catch(() => 0);
+  const pref = estC.listas['SENDERO Preferencias'].items.find(x => x.Title === 'persona@pruebas.invalid') || {};
+  console.log('★ en el selector: casilla marcada', marcadaSel, '| en Colabora:', pref.MiCelula, pref.Celulas, '|', (await p.textContent('#msgPref')).trim().slice(0, 50));
+  if (!marcadaSel || !/^(ET 2SUIGE )?SETEC SEGURIDAD$/.test(pref.MiCelula || '') || !/8d714e44/.test(pref.Celulas || '')) console.log('Error: mi célula en el selector');
+  // se deja como estaba: sin «mi célula» y SECRETARIA
+  await p.click('#elegirCelulas'); await p.click('#cajaCelulas label:has-text("SETEC SEGURIDAD") .selEst'); await p.uncheck('#cajaCelulas label:has-text("SETEC SEGURIDAD") input');
+  await p.click('#aplicarCelulas'); await p.waitForTimeout(1500); }
 await p.click('#elegirCelulas'); console.log('grupos:', await p.$$eval('#cajaCelulas p b, #cajaCelulas [data-cel]', l => l.map(x => x.textContent)));
 await p.click('[data-cel="g:registro"]'); console.log('solo Registro marca:', await p.$$eval('#cajaCelulas input:checked', l => l.length));
 // 14/11/2026: sin ninguna marcada lo dice (sin ventana) y no carga; luego se vuelve a la elección por defecto
 await p.click('[data-cel="ninguna"]'); await p.click('#aplicarCelulas'); await p.waitForTimeout(300);
 { const m = await p.textContent('#msgCelulas'); console.log('sin células marcadas:', m.trim().slice(0, 60), '| sin estrella:', !(await p.$('[data-cel="t4"]')) && !/★/.test(await p.textContent('#cajaCelulas')), '| botón:', (await p.textContent('#elegirCelulas')).trim());
   if (!/ninguna célula/.test(m) || /★/.test(await p.textContent('#cajaCelulas'))) console.log('Error: selector de células'); }
-await p.evaluate(M => { try { localStorage.removeItem(M + 'celulasElegidas'); } catch (e) {} }, MEM);
+await p.evaluate(M => { try { localStorage.removeItem(M + 'celulasElegidas'); } catch (e) {} }, MEM); if (estC.listas['SENDERO Preferencias']) estC.listas['SENDERO Preferencias'].items = [];
 await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForTimeout(1500);
 // Desde la página de una célula (sin elección guardada) se carga esa
+if (process.env.DEPURA) console.log('preferencias antes de entrar desde la célula:', JSON.stringify((estC.listas['SENDERO Preferencias'] || {}).items), await p.evaluate(M => localStorage.getItem(M + 'celulasElegidas'), MEM));
 const p2 = await ctx.newPage(); await p2.goto(O + WEB + '/SitePages/ambito.aspx#/celula/SETEC%20SECRETARIA/' + G2);
 await p2.evaluate(M => { try { localStorage.removeItem(M + 'celulasElegidas'); } catch (e) {} }, MEM);
 await consultasApp(p2); await p2.evaluate(codigo); await p2.waitForTimeout(1500); console.log('desde la célula SECRETARIA:', await p2.textContent('#resumenCelulas')); await p2.close();

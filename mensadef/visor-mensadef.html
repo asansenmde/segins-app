@@ -453,7 +453,7 @@
       <span id="ctlComent" hidden style="display:inline-flex;gap:10px;flex-wrap:wrap"><label class="check" title="Mientras SENDERO esté abierto, vuelve a leer MENSADEF cada 10 minutos (sin mover la ficha)"><input type="checkbox" id="autoAct"> Actualizar solo cada 10 min</label></span>
     </div>
     <div id="avisoComent" hidden style="margin-top:8px;background:#fff3c4;border:1px solid #c9a84c;border-radius:10px;padding:6px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div>
-    <div class="fila" id="filaCelulas" style="display:none;margin-top:8px"><button type="button" class="prim" id="elegirCelulas">📂 Cargar células…</button><span class="muted" id="resumenCelulas"></span></div>
+    <div class="fila" id="filaCelulas" style="display:none;margin-top:8px"><button type="button" class="prim" id="elegirCelulas">📂 Cargar células…</button><span class="muted" id="resumenCelulas"></span><span class="small" id="msgPref" style="margin-left:8px"></span></div>
     <div class="card" id="cajaCelulas" hidden style="margin:8px 0"></div>
     <div class="muted" id="estado">Preparando…</div>
     <div class="barra"><div id="progreso"></div></div>
@@ -541,7 +541,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-03 · 3';
+  var VERSION = '2026-12-03 · 4';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -588,7 +588,9 @@
   }
   // Pregunta a la página de acceso de Colabora: en un marco oculto o, con un clic, en una ventana pequeña
   var ORIGEN_ACCESO = function () { try { return new URL(URL_ACCESO).origin; } catch (e) { return ''; } };
-  function preguntarAcceso(ambito, enVentana, alTerminar) {
+  function preguntarAcceso(ambito, enVentana, alTerminar) { return hablarAcceso('comprobar', { a: ambito || '' }, enVentana, alTerminar); }
+  // 03/12/2026: también para guardar en Colabora las preferencias (células que se cargan y «★ mi célula»)
+  function hablarAcceso(modo, datos, enVentana, alTerminar) {
     var n = Math.random().toString(36).slice(2) + Date.now().toString(36), hecho = false, marco = null, ventana = null, reloj;
     var fin = function (r) {
       if (hecho) return; hecho = true; clearTimeout(reloj); window.removeEventListener('message', oir);
@@ -600,7 +602,7 @@
       fin(e.data);
     };
     window.addEventListener('message', oir);
-    var url = URL_ACCESO + '#comprobar=' + encodeURIComponent(JSON.stringify({ n: n, a: ambito || '', v: VERSION }));
+    var url = URL_ACCESO + '#' + modo + '=' + encodeURIComponent(JSON.stringify(Object.assign({ n: n, v: VERSION }, datos)));
     if (enVentana) {
       ventana = window.open(url, 'senderoAcceso', 'width=520,height=420');
       if (!ventana) { fin({ error: 'El navegador ha bloqueado la ventana: permite las ventanas emergentes de MENSADEF' }); return; }
@@ -617,6 +619,32 @@
   // 15/11/2026: META y Punto de Situación de la organización (los pone el Cte. o el responsable en la regla del ámbito, en
   // Colabora) y llegan con la autorización. Si faltan, se piden la primera vez y se guardan en este navegador.
   var ORG = (function () { var a = leer('acceso', null); return (a && a.gestores) || {}; })();
+  // 03/12/2026 (pedido por el usuario: «cierro el navegador y no guarda la célula que quiero»): las células que se cargan y
+  // «★ mi célula» se guardan en Colabora (lista «SENDERO Preferencias», cada uno solo la suya) y llegan al comprobar el
+  // acceso; así valen aunque el navegador borre lo suyo al cerrarse, en cualquier equipo y en los dos favoritos.
+  // preferencias: null = Colabora aún no tiene la lista (se queda lo del navegador); {} = nada guardado todavía
+  var prefColabora = null;
+  function recibirPreferencias(p) {
+    prefColabora = p && typeof p === 'object' ? p : null;
+    if (!prefColabora) return;
+    var c = Array.isArray(p.celulas) ? p.celulas.map(function (x) { return String(x).toLowerCase(); }).filter(Boolean) : [];
+    if (typeof p.miCelula === 'string') guardar('miCelula', p.miCelula);
+    if (c.length) { guardar('celulasElegidas', c); return; }
+    // Nada en Colabora todavía: si este navegador ya tenía una elección, se sube para la próxima vez
+    if ((leer('celulasElegidas', null) || []).length) setTimeout(function () { guardarPreferencias(null); }, 3000);
+  }
+  function guardarPreferencias(aviso) {
+    var pinta = function (t) { if (aviso) aviso(t); };
+    if (!URL_ACCESO) return pinta('');
+    if (!prefColabora) return pinta('<span class="muted">(guardado en este navegador; para guardarlo en Colabora falta que el administrador cree la lista de preferencias en SENDERO-acceso)</span>');
+    var datos = { c: (leer('celulasElegidas', null) || []).slice(0, 60), m: leer('miCelula', '') || '' };
+    var soloVentana = Date.now() - (Number(leer('soloVentana', 0)) || 0) < 7 * DIA;
+    pinta('<span class="muted">Guardando en Colabora…</span>');
+    hablarAcceso('preferencias', datos, soloVentana, function (r) {
+      if (r && r.ok) { prefColabora = { celulas: datos.c, miCelula: datos.m }; return pinta('<span style="color:#1e7b45;font-weight:700">✔ Guardado en Colabora: la próxima vez saldrá así, en este equipo y en cualquier otro.</span>'); }
+      pinta('<span style="color:#b3261e;font-weight:700">No se ha podido guardar en Colabora</span> <span class="muted">(' + esc(r && r.error ? r.error : 'no ha respondido') + '). Queda en este navegador.</span>');
+    });
+  }
   // Devuelve una promesa que solo se cumple si la cuenta está autorizada; si no, deja la pantalla de bloqueo hasta que lo esté
   function comprobarAcceso(ambito) {
     if (!URL_ACCESO) return Promise.resolve();
@@ -624,6 +652,7 @@
     return new Promise(function (seguir) {
       var dentro = function (r, enVentana) {
         ORG = r.gestores || {};
+        recibirPreferencias(r.preferencias);
         guardar('acceso', { ok: true, t: Date.now(), ambito: ambito, regla: r.regla || '', vigente: r.vigente || null, gestores: ORG, admin: !!r.admin, pendientesAcc: Number(r.solicitudesPendientes) || 0 });
         // Se recuerda si en este equipo solo contesta la ventana pequeña, para ofrecer el botón sin esperar al marco
         if (enVentana) guardar('soloVentana', Date.now()); else { try { localStorage.removeItem(MEMORIA + 'soloVentana'); } catch (e) { /* sin memoria */ } }
@@ -1182,7 +1211,7 @@
     var caja = $('cajaCelulas'), e = celulasElegidas().map(function (c) { return String(c.id).toLowerCase(); });
     if (!caja.hidden) { caja.hidden = true; return; }
     caja.hidden = false;
-    caja.innerHTML = '<p style="margin:0 0 6px"><b>Marca las células cuyos mensajes quieres ver y pulsa «Cargar las células marcadas»</b> <span class="muted">(se recuerda en este navegador)</span></p>' +
+    caja.innerHTML = '<p style="margin:0 0 6px"><b>Marca las células cuyos mensajes quieres ver y pulsa «Cargar las células marcadas»</b> <span class="muted">(se guarda en Colabora: la próxima vez saldrán estas, en cualquier equipo). Con ☆ eliges <b>tu célula</b>: SENDERO se abre ya filtrado por ella.</span></p>' +
       '<div class="fila" style="margin-bottom:6px"><button type="button" data-cel="todas">Todas</button><button type="button" data-cel="ninguna">Ninguna</button>' +
       GRUPOS.filter(function (g) { return apiCtx.celulas.some(function (c) { return grupoDe(c) === g[0]; }); }).map(function (g) { return '<button type="button" data-cel="g:' + g[0] + '">Solo ' + g[1] + '</button>'; }).join('') +
       '</div>' +
@@ -1190,18 +1219,30 @@
         var del = apiCtx.celulas.map(function (c, i) { return [c, i]; }).filter(function (x) { return grupoDe(x[0]) === g[0]; });
         return !del.length ? '' : '<p style="margin:8px 0 2px"><b>' + g[1] + '</b> <span class="muted">(' + del.length + ')</span></p><div style="columns:3 240px">' + del.map(function (x) {
           var c = x[0];
-          return '<label class="check" style="display:flex;gap:6px;padding:2px 0"><input type="checkbox" data-i="' + x[1] + '"' + (e.indexOf(String(c.id).toLowerCase()) >= 0 ? ' checked' : '') + '> ' + esc(c.nombre) + (String(c.id).toLowerCase() === apiCtx.dePagina ? ' <span class="muted">(la de la página)</span>' : '') + '</label>';
+          var mia = c.nombre === leer('miCelula', '');
+          return '<label class="check" style="display:flex;gap:6px;padding:2px 0"><span class="pilEst selEst' + (mia ? ' mia' : '') + '" data-selest="' + x[1] + '" title="' + (mia ? 'Es tu célula (pulsa para quitarla)' : 'Marcar como mi célula: SENDERO se abrirá ya filtrado por ella') + '">' + (mia ? '★' : '☆') + '</span><input type="checkbox" data-i="' + x[1] + '"' + (e.indexOf(String(c.id).toLowerCase()) >= 0 ? ' checked' : '') + '> ' + esc(c.nombre) + (String(c.id).toLowerCase() === apiCtx.dePagina ? ' <span class="muted">(la de la página)</span>' : '') + '</label>';
         }).join('') + '</div>';
       }).join('') + '</div>' +
       '<div class="fila" style="margin-top:8px"><button type="button" class="prim" id="aplicarCelulas">📂 Cargar las células marcadas</button><span id="msgCelulas" class="small"></span></div>';
     var marcar = function (f) { Array.prototype.forEach.call(caja.querySelectorAll('[data-i]'), function (x) { x.checked = f(apiCtx.celulas[+x.getAttribute('data-i')]); }); };
+    // ☆ mi célula en el selector: se marca también su casilla; se guarda al pulsar «Cargar las células marcadas»
+    var miSel = leer('miCelula', '');
+    Array.prototype.forEach.call(caja.querySelectorAll('[data-selest]'), function (st) {
+      st.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var c = apiCtx.celulas[+st.getAttribute('data-selest')]; miSel = miSel === c.nombre ? '' : c.nombre;
+        Array.prototype.forEach.call(caja.querySelectorAll('[data-selest]'), function (o) { var es = apiCtx.celulas[+o.getAttribute('data-selest')].nombre === miSel; o.textContent = es ? '★' : '☆'; o.classList.toggle('mia', es); });
+        if (miSel) { var cb = caja.querySelector('[data-i="' + st.getAttribute('data-selest') + '"]'); if (cb) cb.checked = true; }
+      });
+    });
     Array.prototype.forEach.call(caja.querySelectorAll('[data-cel]'), function (bt) {
       bt.addEventListener('click', function () { var k = bt.getAttribute('data-cel'); marcar(function (c) { return k === 'todas' || (k === 't4' && c.en4) || k === 'g:' + grupoDe(c); }); });
     });
     $('aplicarCelulas').addEventListener('click', function () {
       var ids = Array.prototype.filter.call(caja.querySelectorAll('[data-i]'), function (x) { return x.checked; }).map(function (x) { return String(apiCtx.celulas[+x.getAttribute('data-i')].id).toLowerCase(); });
       if (!ids.length) { $('msgCelulas').innerHTML = '<b class="bad">No has marcado ninguna célula.</b> Marca al menos una para cargar sus mensajes.'; return; }
-      guardar('celulasElegidas', ids); caja.hidden = true; pintarResumenCelulas(); $('fSitio').value = ''; cargar();
+      guardar('celulasElegidas', ids); guardar('miCelula', miSel); miCelAplicada = false; caja.hidden = true; pintarResumenCelulas(); $('fSitio').value = ''; cargar();
+      guardarPreferencias(function (t) { $('msgPref').innerHTML = t; });
     });
   });
   var GUID = /^\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?$/i;
@@ -2445,7 +2486,7 @@
     Array.prototype.forEach.call($('pildoras').querySelectorAll('[data-est]'), function (e) {
       e.addEventListener('click', function (ev) {
         ev.stopPropagation(); var c = e.getAttribute('data-est'), ya = leer('miCelula', '') === c;
-        guardar('miCelula', ya ? '' : c); miCelAplicada = true;
+        guardar('miCelula', ya ? '' : c); miCelAplicada = true; guardarPreferencias(function (t) { if ($('msgPref')) $('msgPref').innerHTML = t; });
         if (!ya) $('fSitio').value = c;
         mostrar = 300; filtrar();
       });

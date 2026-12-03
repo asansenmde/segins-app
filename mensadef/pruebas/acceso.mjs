@@ -37,11 +37,11 @@ async function preguntar(ambito, ver = '2026-11-15 · 1') {
 // 2. Preparación (Control total)
 await abrir();
 console.log('admin sin listas: pestaña', await p.$eval('.pestanas .on', e => e.textContent), '| ✕:', await p.$$eval('#cont .mal', l => l.length));
-for (const paso of ['crearA', 'crearS', 'grupo']) await pulsar(`[data-p="${paso}"]`);
+for (const paso of ['crearA', 'crearS', 'crearP', 'grupo']) await pulsar(`[data-p="${paso}"]`);
 { const t = await p.$eval('[data-p="protA"]', b => b.parentNode.textContent.replace(/\s+/g, ' '));
   console.log('antes de ajustar:', t.slice(0, 300)); if (!/Falta: todavía hereda.*Miembros colaborativo.*Permisos ahora: .*Colaborar/.test(t)) console.log('Error: explicación de lo que falta');
   if (process.env.LIMITADO && !/solo tiene «Acceso limitado»/.test(t)) console.log('Error: no explica el acceso limitado'); }
-for (const paso of ['protA', 'abrirS']) await pulsar(`[data-p="${paso}"]`);
+for (const paso of ['protA', 'abrirS', 'abrirP']) await pulsar(`[data-p="${paso}"]`);
 const foto = async n => { if (process.env.CAPTURAS) { await p.setViewportSize({ width: 1150, height: 560 }); await p.screenshot({ path: process.env.CAPTURAS + '/acceso-' + n + '.png' }); } };
 await foto('preparacion');
 { const oks = await p.$$eval('#cont .fila-prep .bien', l => l.length), mal = await p.$$eval('#cont .fila-prep .mal', l => l.length);
@@ -51,16 +51,22 @@ await foto('preparacion');
   console.log('preparación: ✔', oks, '✕', mal, '| columnas', A.campos.join(','), '/', S.campos.join(','));
   console.log('permisos Autorizados:', JSON.stringify(rolesA), '| Solicitudes:', JSON.stringify(rolesS), 'leer/editar solo suyos', S.RS, S.WS);
   if (mal || oks < 5 || !/(^|\+)2($|\+)/.test(rolesA['Usuarios del dominio'] || '') || rolesA['Miembros colaborativo'] !== '2' || rolesA['Propietarios colaborativo'] !== '5' || rolesA['SENDERO Administradores'] !== '3' ||
-    !/3/.test(rolesS['Usuarios del dominio']) || rolesS['SENDERO Administradores'] !== '4' || S.RS !== 2 || S.WS !== 2) error('preparación'); }
+    !/3/.test(rolesS['Usuarios del dominio']) || rolesS['SENDERO Administradores'] !== '4' || S.RS !== 2 || S.WS !== 2) error('preparación');
+  // 03/12/2026: lista «SENDERO Preferencias»: columnas, todos guardan las suyas y cada uno ve solo las suyas
+  const P = est.listas['SENDERO Preferencias'] || { campos: [], asig: [] };
+  const rolesP = Object.fromEntries(P.asig.map(a => [a.Member.Title, a.RoleDefinitionBindings.map(x => x.RoleTypeKind).join('+')]));
+  console.log('preferencias: columnas', P.campos.join(','), '| permisos', JSON.stringify(rolesP), 'solo suyos', P.RS, P.WS, '| ✔ en total', oks);
+  if (P.campos.join() !== 'Celulas,MiCelula' || !/3/.test(rolesP['Usuarios del dominio'] || '') || P.RS !== 2 || P.WS !== 2 || oks < 7) error('lista de preferencias'); }
 
 // 2b. (27/11/2026) Ocultar de «Contenido del sitio» la biblioteca y las dos listas, y volver a mostrar una
 { const nOc = await p.$$eval('[data-oc][data-v="1"]', l => l.length);
   for (let i = 0; i < nOc; i++) await pulsar('[data-oc][data-v="1"]');
   const A = est.listas['SENDERO Autorizados'], S = est.listas['SENDERO Solicitudes'];
-  const ocultas = [est.biblio && est.biblio.Hidden, A.Hidden, S.Hidden], txt = await p.textContent('#cont');
+  const P = est.listas['SENDERO Preferencias'] || {};
+  const ocultas = [est.biblio && est.biblio.Hidden, A.Hidden, S.Hidden, P.Hidden], txt = await p.textContent('#cont');
   await pulsar('[data-oc="' + S.Id + '"]'); const vuelta = S.Hidden;
-  console.log('ocultar: botones', nOc, '| biblioteca, Autorizados, Solicitudes ocultas:', JSON.stringify(ocultas), '| «✔ oculta» en la página:', (txt.match(/✔ oculta/g) || []).length, '| Solicitudes vuelve a verse:', vuelta === false);
-  if (nOc !== 3 || ocultas.some(x => !x) || (txt.match(/✔ oculta/g) || []).length !== 3 || vuelta !== false || !/biblioteca «aplicaciones»/i.test(txt)) error('ocultar listas y biblioteca'); }
+  console.log('ocultar: botones', nOc, '| biblioteca, Autorizados, Solicitudes, Preferencias ocultas:', JSON.stringify(ocultas), '| «✔ oculta» en la página:', (txt.match(/✔ oculta/g) || []).length, '| Solicitudes vuelve a verse:', vuelta === false);
+  if (nOc !== 4 || ocultas.some(x => !x) || (txt.match(/✔ oculta/g) || []).length !== 4 || vuelta !== false || !/biblioteca «aplicaciones»/i.test(txt)) error('ocultar listas y biblioteca'); }
 
 // 3. Reglas: ámbito 2SUIGE (responsable gestor), 3SUIGE desactivado (responsable gestor) y versión vigente
 await pulsar('[data-pest="reglas"]');

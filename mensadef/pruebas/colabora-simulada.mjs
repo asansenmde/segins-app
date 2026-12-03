@@ -19,6 +19,8 @@ export function nuevoEstado(opc = {}) {
 export function listasPreparadas(est, reglas = []) {
   est.listas['SENDERO Autorizados'] = { Id: 'aaaaaaaa-0000-0000-0000-000000000001', items: [], campos: ['Tipo', 'Activo', 'Responsables', 'Hasta', 'Nota'].concat(est.sinColumnasUrl ? [] : ['UrlMeta', 'UrlPsit']), unique: true, asig: [], RS: 1, WS: 1 };
   est.listas['SENDERO Solicitudes'] = { Id: 'aaaaaaaa-0000-0000-0000-000000000002', items: [], campos: ['Correo', 'Ambito', 'Motivo', 'Estado', 'Respuesta', 'RespondidoPor', 'VersionSendero'], unique: true, asig: [], RS: 2, WS: 2 };
+  // 03/12/2026: preferencias de cada uno (células que carga y «mi célula»); est.sinPreferencias: aún no se ha creado
+  if (!est.sinPreferencias) est.listas['SENDERO Preferencias'] = { Id: 'aaaaaaaa-0000-0000-0000-000000000003', items: [], campos: ['Celulas', 'MiCelula'], unique: true, asig: [], RS: 2, WS: 2 };
   reglas.forEach(r => est.listas['SENDERO Autorizados'].items.push(Object.assign({ Id: est.sigId++, Activo: true, Hasta: null, Nota: '', Responsables: '', AuthorId: 11, Created: new Date().toISOString() }, r)));
 }
 

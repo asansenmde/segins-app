@@ -397,6 +397,11 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      SENDERO 2026-12-03 · 4 (pruebas) + SENDERO-acceso 2026-12-03 · 1: el usuario vio que al cerrar el navegador se pierde la
+      elección (salían marcadas las de portafirmas, que es lo que se carga si no hay nada guardado) y propuso guardarla al
+      comprobar el acceso: las células que se cargan y «★ mi célula» se guardan en Colabora (lista «SENDERO Preferencias», que
+      hay que crear en Preparación) y vuelven al comprobar el acceso; ☆ también en el selector «Cargar células…».
+      PENDIENTE: que suba SENDERO-acceso, cree la lista en Preparación y lo pruebe cerrando el navegador.
       SENDERO 2026-12-03 · 3 (pruebas): (4) ejemplo del usuario «NG-SVsACTO\01\L20\261125 -RE-001-S-26-04743469 de 27/11/2026»
       (en MENSADEF se encuentra con el apartado «Búsqueda»): si el registro no está en la bandeja que toca, SENDERO busca otra vez
       en entradas y salidas de todas sus células. PENDIENTE: la consulta del apartado «Búsqueda» de MENSADEF (con «Escuchar

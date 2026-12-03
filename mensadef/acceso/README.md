@@ -17,6 +17,8 @@ Página que decide **quién puede usar SENDERO**. Se sube a Colabora, sitio `/et
   - «SENDERO Solicitudes»: `Title` (nombre), `Correo`, `Ambito`, `Motivo`, `Estado` (Pendiente, Aprobada, Denegada),
     `Respuesta`, `RespondidoPor`, `VersionSendero`, `Avisos`. Todos pueden **crear**; cada uno ve y edita solo las suyas; el grupo
     (Diseño) las ve todas.
+  - «SENDERO Preferencias» (03/12/2026): `Title` (correo), `Celulas` (células que carga, ids en JSON), `MiCelula` (nombre de
+    su célula). Todos pueden **guardar** la suya; cada uno ve y edita solo la suya (como las solicitudes).
 - **Reglas**: ámbito activo = todos los de ese ámbito de MENSADEF; ámbito inactivo con responsables = nadie en bloque, sus
   responsables aprueban una a una; persona; bloqueo (gana a todo). «Hasta» deja una regla sin efecto desde el día
   siguiente.
@@ -61,3 +63,8 @@ Página que decide **quién puede usar SENDERO**. Se sube a Colabora, sitio `/et
 - **2026-11-27 · 1**: en «Preparación», **«Que no se vean en «Contenido del sitio»»**: ocultar (o volver a mostrar) la biblioteca
   donde está la página («aplicaciones», con SENDERO y las demás aplicaciones) y las listas «SENDERO Autorizados» y «SENDERO
   Solicitudes» (MERGE `Hidden`, como en VSA e Incidentes). Siguen funcionando igual.
+- **2026-12-03 · 1**: **preferencias de cada uno en Colabora** (pedido por el usuario: al cerrar el navegador se perdía la
+  célula elegida). Lista «SENDERO Preferencias» (Preparación: «Crear» y «Ajustarlo»; también se puede ocultar). Al comprobar
+  el acceso (`#comprobar=`) se devuelven sus preferencias (`preferencias`: `null` si la lista no existe, `{}` si no hay nada).
+  SENDERO las guarda con `#preferencias=` (marco oculto o ventana pequeña): da de alta o cambia el elemento de quien la abre,
+  con los ids limpios (máximo 60) y el nombre de su célula. Sin la lista, SENDERO sigue igual (lo guarda en su navegador).
