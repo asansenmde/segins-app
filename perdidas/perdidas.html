@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-03 · 1';
+  var VERSION = '2026-12-03 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Pérdida de documentación · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -2315,7 +2315,7 @@
         ' <button class="prim" data-accabrir="1">Permitir que cualquiera solicite acceso</button>') + '</p>' : '') +
       '<p class="small">' + (accGrupos.indexOf(ACCESO.grupoBae) >= 0 ? '✔ Grupo «' + esc(ACCESO.grupoBae) + '» creado (' + (accMiembros ? accMiembros.length : 0) + ' personas).' :
         '✕ Falta el grupo «' + esc(ACCESO.grupoBae) + '» para las unidades que notifican incidentes. <button class="prim" data-acccreargrupo="1">Crear el grupo</button>') + '</p>' +
-      lineaLecturaUni() + lineaDiacu() + lineaUU() +
+      lineaLecturaUni() + lineaNuevaUni() + lineaDiacu() + lineaUU() +
       (accInfo ? '<p class="small">📋 ' + (accInfo.RootFolder && accInfo.RootFolder.ServerRelativeUrl ? '<a href="' + esc(location.origin + accInfo.RootFolder.ServerRelativeUrl) + '" target="_blank" rel="noopener">Abrir la lista «' + esc(ACCESO.lista) + '»</a> · ' : '') +
         '<a href="' + esc(web + '/_layouts/15/SubNew.aspx?List=' + encodeURIComponent('{' + String(accInfo.Id).replace(/[{}]/g, '') + '}') + '&Source=' + encodeURIComponent(location.href)) + '" target="_blank" rel="noopener">🔔 Avisarme por correo de cada solicitud nueva (alerta de SharePoint)</a>' +
         '<br><span class="muted">El aviso de la página va a tu CUENTA, que queda guardada en la descripción de la lista' + (cuentasAviso(accInfo.Description)[String(yo.Email || '').toLowerCase()] ? ' (✔ guardada)' : '') + '. Si Colabora no deja enviarlo a quien solicita, a esa persona le sale un botón para avisarte desde Outlook.</span></p>' : '') +
@@ -2409,6 +2409,43 @@
   // «Mando de 2.º nivel» y «Unidad»). Aquí se comprueba y se da «Leer» en esas tres listas a los usuarios del dominio.
   var accLecUni = null;
   var urlAux = function (n) { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')"; };
+  // 03/12/2026: añadir una unidad que no está en M3N sin entrar en SharePoint (sale en todas las aplicaciones del sitio)
+  var nuAbierto = false, nuCargando = false, nuMsg = '';
+  function lineaNuevaUni() {
+    if (!aux) { if (!nuCargando) { nuCargando = true; cargarAux().then(function () { nuCargando = false; if (pref.vista === 'accesos') render(); }, function () { nuCargando = false; }); } return ''; }
+    var m2 = (aux.m2 || []).slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); });
+    return '<details' + (nuAbierto ? ' open' : '') + ' data-nudet="1"><summary class="small" style="cursor:pointer"><b>＋ Añadir una unidad</b> <span class="muted">(si no aparece: se crea en la lista ' + esc(AUX.m3) + ' y sale en todas las aplicaciones del sitio)</span></summary>' +
+      (m2.length ? '<div class="grid"><div><label class="lbl">Mando de 2.º nivel del que depende</label><select id="nuM2"><option value="">Seleccionar…</option>' + m2.map(function (x) { return '<option value="' + x.Id + '">' + esc(x.Title) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label class="lbl">Nombre de la unidad</label><input id="nuNom" placeholder="Como debe salir, p. ej. ACUARTELAMIENTO X"></div></div>' +
+        '<div class="acciones"><button class="prim" data-nuevauni="1">＋ Añadir la unidad</button></div>' :
+        '<p class="small txt-bad">No se pudo leer la lista ' + esc(AUX.m2) + ' de mandos de 2.º nivel.</p>') +
+      (nuMsg ? '<div class="small" style="margin-top:6px">' + nuMsg + '</div>' : '') + '</details>';
+  }
+  function crearUnidad(boton) {
+    var m2Id = Number(($('#nuM2') || {}).value || 0), nom = String(($('#nuNom') || {}).value || '').trim().replace(/\s+/g, ' ');
+    var fin = function (m) { nuMsg = m; nuAbierto = true; render(); };
+    if (!m2Id) return fin('<span class="txt-bad">Elige el mando de 2.º nivel.</span>');
+    if (nom.length < 3) return fin('<span class="txt-bad">Escribe el nombre de la unidad.</span>');
+    var m2 = aux.m2.find(function (x) { return Number(x.Id) === m2Id; }), norm = function (t) { return sinTildes(String(t || '')).toUpperCase().trim(); };
+    var ya = aux.m3.find(function (x) { return norm(x.Title) === norm(nom) && (x.M2NId === undefined || Number(x.M2NId) === m2Id); });
+    if (ya) return fin('<span class="txt-bad">«' + esc(ya.Title) + '» ya existe en ' + esc(m2 ? m2.Title : 'ese mando') + '.</span>');
+    if (!window.confirm('Se añadirá la unidad «' + nom + '» (' + (m2 ? m2.Title : '') + ') a la lista ' + AUX.m3 + '. Saldrá en todas las aplicaciones del sitio. ¿Seguir?')) return;
+    boton.disabled = true;
+    var url = urlAux(AUX.m3);
+    api(url + '?$select=ListItemEntityTypeFullName').then(function (l) {
+      var c = { __metadata: { type: l.ListItemEntityTypeFullName }, Title: nom, M2NId: m2Id };
+      if (m2 && m2.ID_M1NId) c.M1NId = Number(m2.ID_M1NId);
+      return enviarSP(url + '/items', c, 'No tienes permiso para añadir elementos en la lista ' + AUX.m3).catch(function (e) {
+        if (!c.M1NId || /permiso/i.test(e.message || '')) throw e;
+        delete c.M1NId; return enviarSP(url + '/items', c, 'No tienes permiso para añadir elementos en la lista ' + AUX.m3);
+      });
+    }).then(function () {
+      aux = null; uuAux = null;
+      return cargarAux().then(function (A) { uuAux = A; });
+    }).then(function () {
+      fin('<span style="color:#2e7d32;font-weight:bold">✓ Unidad «' + esc(nom) + '» añadida en ' + esc(m2 ? m2.Title : '') + '.</span> Ya puedes asignarla a las personas y elegirla en los formularios.');
+    }).catch(function (e) { boton.disabled = false; fin('<span class="txt-bad">No se pudo añadir: ' + esc(e.message || e) + '. Puedes hacerlo en SharePoint: lista ' + esc(AUX.m3) + ' › Nuevo.</span>'); });
+  }
   function leerLecturaUni() {
     var ls = [AUX.m1, AUX.m2, AUX.m3];
     return Promise.all(ls.map(function (n) {
@@ -2706,6 +2743,8 @@
     if (el.closest('[data-acccolumnas]')) { crearColumnas(el.closest('[data-acccolumnas]')); return; }
     if (el.closest('[data-accseguridad]')) { ajustarSeguridad(el.closest('[data-accseguridad]')); return; }
     if (el.closest('[data-accabrir]')) { abrirListaAcceso(el.closest('[data-accabrir]')); return; }
+    if (el.closest('[data-nuevauni]')) { crearUnidad(el.closest('[data-nuevauni]')); return; }
+    if (el.closest('[data-nudet] > summary')) { nuAbierto = !el.closest('[data-nudet]').open; return; }
     if (el.closest('[data-acclecuni]')) { darLecturaUni(el.closest('[data-acclecuni]')); return; }
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }

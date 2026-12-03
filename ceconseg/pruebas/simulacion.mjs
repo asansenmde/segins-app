@@ -332,6 +332,16 @@ async function escenario(verbose) {
   await p.click('[data-uuotros]'); await p.waitForTimeout(500);
   ok(/SIN ACCESO \(sin acceso a esta aplicación\)/.test(await tUU()), tag + 'con la casilla salen también los de otras aplicaciones, marcados', (await tUU()).slice(-260));
   lista('USUARIOS UNIDADES').items.pop();
+  // 03/12/2026: «＋ Añadir una unidad» la crea en M3N (con su M2N y su M1N) y avisa si ya existe
+  const n3 = lista('M3N').items.length;
+  await p.evaluate(() => { const d = document.querySelector('[data-nudet]'); if (d) d.open = true; });
+  await p.selectOption('#nuM2', '2'); await p.fill('#nuNom', 'Destacamento Nuevo'); await p.click('[data-nuevauni]'); await p.waitForTimeout(2500);
+  const nu = lista('M3N').items[lista('M3N').items.length - 1];
+  ok(lista('M3N').items.length === n3 + 1 && nu.Title === 'Destacamento Nuevo' && nu.M2NId === 2 && nu.M1NId === 1 && /Unidad «Destacamento Nuevo» añadida/.test(await texto(p)), tag + '«Añadir una unidad» la crea en M3N con su mando', JSON.stringify(nu));
+  await p.evaluate(() => { const d = document.querySelector('[data-nudet]'); if (d) d.open = true; });
+  await p.selectOption('#nuM2', '1'); await p.fill('#nuNom', 'acuartelamiento x'); await p.click('[data-nuevauni]'); await p.waitForTimeout(800);
+  ok(lista('M3N').items.length === n3 + 1 && /ya existe en SUIGESUR/.test(await texto(p)), tag + 'no deja repetir una unidad que ya existe en ese mando');
+  lista('M3N').items.pop();
   await c.close();
   const deX = partes().filter(x => x.MANDO3N === uni).length;
   ({ b: c, p, errs } = await abrir(b, 12, { verbose }));

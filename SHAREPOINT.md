@@ -153,6 +153,8 @@ En Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS hay una lista común 
   añade «Leer» (`roledefinitions/getbytype(2)`). El formulario avisa (`#accSinUni`) si las listas salen vacías.
 - **Tabla de Accesos** (03/12/2026): `vistaUU` muestra solo a los miembros del grupo de la aplicación (`accMiembros`); los de la
   lista común sin acceso a ella solo salen con la casilla `data-uuotros`, marcados. `cargarUUTodas` pide también `Title` (nombre de respaldo).
+- **Añadir una unidad** (03/12/2026): `lineaNuevaUni` / `crearUnidad` dan de alta en M3N (`Title`, `M2NId` y `M1NId` sacado de
+  `ID_M1NId` del M2N; si la columna M1N falla, sin ella), comprueban duplicados y vacían `aux` / `uuAux` para releer.
 
 ## Control de acceso con solicitud (modelo: `vsa/vsa.html`, probado en Colabora)
 
