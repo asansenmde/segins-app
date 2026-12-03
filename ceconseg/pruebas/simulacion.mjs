@@ -323,6 +323,15 @@ async function escenario(verbose) {
   const uni = partes()[0].MANDO3N, nomUni = partes()[0].NOMBRE3N;
   for (const id of [10, 12]) { await p.click('[data-uuedit="' + id + '"]'); await p.waitForTimeout(500); await p.selectOption('.uuSel', [String(uni)]); await p.click('[data-uuguardar="' + id + '"]'); await p.waitForTimeout(1200); }
   ok(lista('USUARIOS UNIDADES').items.length === 2, tag + 'unidades asignadas en la lista común');
+  // 03/12/2026: alguien con unidad por otra aplicación (sin acceso a esta) no sale en la tabla salvo que se pida, y sale marcado
+  lista('USUARIOS UNIDADES').items.push({ Id: 99, Title: 'SIN ACCESO', PersonaId: 40, UNIDADESM3N: String(uni), NOMBRESM3N: nomUni, ASIGNADOPOR: 'OTRA APLICACIÓN', Created: new Date().toISOString(), Modified: new Date().toISOString() });
+  await c.close(); ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'accesos'); await p.waitForTimeout(2500);
+  const tUU = async () => (await p.$$eval('table', ts => ts.map(t => t.textContent).join(' ')));
+  ok(!/SIN ACCESO/.test(await tUU()) && !!(await p.$('[data-uuotros]')), tag + 'la tabla de unidades solo muestra a quien tiene acceso a esta aplicación', (await tUU()).slice(-300) + ' · casilla: ' + !!(await p.$('[data-uuotros]')));
+  await p.click('[data-uuotros]'); await p.waitForTimeout(500);
+  ok(/SIN ACCESO \(sin acceso a esta aplicación\)/.test(await tUU()), tag + 'con la casilla salen también los de otras aplicaciones, marcados', (await tUU()).slice(-260));
+  lista('USUARIOS UNIDADES').items.pop();
   await c.close();
   const deX = partes().filter(x => x.MANDO3N === uni).length;
   ({ b: c, p, errs } = await abrir(b, 12, { verbose }));

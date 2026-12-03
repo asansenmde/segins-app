@@ -127,6 +127,11 @@ Si a quien pide acceso le salen vacíos «Mando de 2.º nivel» y «Unidad», es
 **«Permitir que cualquiera lea las unidades»**: da «Leer» a los usuarios del dominio en esas tres listas y conserva sus
 permisos. Mientras tanto, el formulario le avisa y le deja escribir la unidad a mano.
 
+**Tabla «Unidad de cada usuario»** (03/12/2026, versión 2026-12-03 · 1): la lista «USUARIOS UNIDADES» es común a todas las
+aplicaciones, pero la tabla de cada una solo muestra a quien tiene acceso a ella (su grupo de unidades). Con la casilla «Ver
+también…» salen los que tienen unidad por otras aplicaciones, marcados «sin acceso a esta aplicación». Tener unidad no da acceso:
+el acceso lo da el grupo de cada aplicación.
+
 ## SINTSEG fuera del ciclo: IGE registra su oficio en un solo paso (02/12/2026, versión 2026-12-02 · 3)
 
 SINTSEG solo entra en el ciclo si existe el grupo «SINTSEG_CESION» **y tiene a alguien**. Mientras no, el circuito es:

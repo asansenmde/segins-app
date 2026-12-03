@@ -151,6 +151,8 @@ En Incidentes, VSA, Pérdidas, CECONSEG, Cesión y MESEINS hay una lista común 
 - **Quien solicita no tiene permiso en el sitio** y no puede leer M1N/M2N/M3N: `leerLecturaUni` comprueba en Preparación si
   «Todos» / «Usuarios del dominio» tiene Leer (RoleTypeKind 2 o más) y `darLecturaUni` rompe la herencia copiando permisos y
   añade «Leer» (`roledefinitions/getbytype(2)`). El formulario avisa (`#accSinUni`) si las listas salen vacías.
+- **Tabla de Accesos** (03/12/2026): `vistaUU` muestra solo a los miembros del grupo de la aplicación (`accMiembros`); los de la
+  lista común sin acceso a ella solo salen con la casilla `data-uuotros`, marcados. `cargarUUTodas` pide también `Title` (nombre de respaldo).
 
 ## Control de acceso con solicitud (modelo: `vsa/vsa.html`, probado en Colabora)
 

@@ -227,7 +227,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-02 · 1';
+  var VERSION = '2026-12-03 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Pérdida de documentación · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -2192,13 +2192,13 @@
   var uuInfo = null, uuTodas = null, misUnidades = [], uuAux = null, uuEdit = null, uuMsg = '';
   var urlUU = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(UU_LISTA) + "')"; };
   var uuIds = function (x) { return String(x || '').split(/[;,\s]+/).filter(function (v) { return /^\d+$/.test(v); }).map(Number); };
-  var aUU = function (x) { return { id: x.Id, persona: x.Persona && x.Persona.Id ? { Id: x.Persona.Id, Title: x.Persona.Title || '', Email: x.Persona.EMail || '' } : { Id: x.PersonaId, Title: '', Email: '' }, ids: uuIds(x.UNIDADESM3N), nombres: String(x.NOMBRESM3N || '').split(/\s*;\s*/).filter(Boolean) }; };
+  var aUU = function (x) { return { id: x.Id, persona: x.Persona && x.Persona.Id ? { Id: x.Persona.Id, Title: x.Persona.Title || x.Title || '', Email: x.Persona.EMail || '' } : { Id: x.PersonaId, Title: x.Title || '', Email: '' }, ids: uuIds(x.UNIDADESM3N), nombres: String(x.NOMBRESM3N || '').split(/\s*;\s*/).filter(Boolean) }; };
   var soloUnidad = function () { return !!uuInfo && !esAdmin && !esGestor && !misSuiges.length && !esDiacu && !esIge && !(typeof esSintseg !== 'undefined' && esSintseg); };
   var uuPermite = function (id) { return !soloUnidad() || misUnidades.some(function (u) { return u.id === Number(id); }); };
   function cargarMisUnidades() {
     return api(urlUU() + '?$select=Id,ListItemEntityTypeFullName').then(function (l) {
       uuInfo = l;
-      return todas(urlUU() + '/items?$top=50&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N&$filter=' + encodeURIComponent('PersonaId eq ' + yo.Id));
+      return todas(urlUU() + '/items?$top=50&$select=Id,Title,PersonaId,UNIDADESM3N,NOMBRESM3N&$filter=' + encodeURIComponent('PersonaId eq ' + yo.Id));
     }).then(function (l) {
       misUnidades = [];
       (l || []).forEach(function (x) { var u = aUU(x); u.ids.forEach(function (id, i) { if (!misUnidades.some(function (z) { return z.id === id; })) misUnidades.push({ id: id, nombre: u.nombres[i] || '' }); }); });
@@ -2206,7 +2206,7 @@
   }
   function cargarUUTodas() {
     if (!uuInfo) { uuTodas = []; return Promise.resolve(); }
-    return Promise.all([todas(urlUU() + '/items?$top=2000&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N,Persona/Id,Persona/Title,Persona/EMail&$expand=Persona').catch(function () { return todas(urlUU() + '/items?$top=2000&$select=Id,PersonaId,UNIDADESM3N,NOMBRESM3N'); }),
+    return Promise.all([todas(urlUU() + '/items?$top=2000&$select=Id,Title,PersonaId,UNIDADESM3N,NOMBRESM3N,Persona/Id,Persona/Title,Persona/EMail&$expand=Persona').catch(function () { return todas(urlUU() + '/items?$top=2000&$select=Id,Title,PersonaId,UNIDADESM3N,NOMBRESM3N'); }),
       cargarAux().then(function (A) { uuAux = A; }, function () { uuAux = null; })]).then(function (r) { uuTodas = r[0].map(aUU); }, function () { uuTodas = []; });
   }
   var uuNombreUni = function (id) { var A = uuAux || { m2: [], m3: [] }, x = A.m3.find(function (y) { return Number(y.Id) === Number(id); }); if (!x) return 'unidad ' + id; var m2 = A.m2.find(function (y) { return Number(y.Id) === Number(x.M2NId); }); return (m2 ? m2.Title + ' › ' : '') + x.Title; };
@@ -2239,17 +2239,22 @@
     var sin = (accMiembros || []).filter(function (m) { return !(uuTodas || []).some(function (u) { return u.persona.Id === m.Id && u.ids.length; }); }).length;
     return '<p class="small">' + (sin ? '⚠ ' : '✔ ') + 'Unidad de cada usuario activada (lista común «' + esc(UU_LISTA) + '»)' + (sin ? ': <b class="txt-bad">' + sin + ' persona' + (sin === 1 ? '' : 's') + ' de ' + esc(ACCESO.grupoBae) + ' sin unidad</b> (no pueden dar de alta). Asígnalas abajo.' : '.') + '</p>';
   }
+  var uuVerOtros = false;
   function vistaUU() {
     if (!uuInfo) return '';
     if (uuTodas === null) { cargarUUTodas().then(function () { if (pref.vista === 'accesos') render(); }); return '<div class="card"><p class="muted">Leyendo las unidades de los usuarios…</p></div>'; }
     var gente = (accMiembros || []).map(function (m) { return { Id: m.Id, Title: m.Title, Email: m.Email || '' }; });
-    uuTodas.forEach(function (u) { if (!gente.some(function (g) { return g.Id === u.persona.Id; })) gente.push(u.persona); });
+    // 03/12/2026: la lista «USUARIOS UNIDADES» es común a todas las aplicaciones; aquí solo salen quienes tienen acceso a esta
+    // (su grupo de unidades). Con la casilla, también los de otras aplicaciones, marcados (tener unidad no da acceso).
+    var conAcceso = gente.map(function (g) { return g.Id; }), otros = uuTodas.filter(function (u) { return conAcceso.indexOf(u.persona.Id) < 0; });
+    if (uuVerOtros) otros.forEach(function (u) { if (!gente.some(function (g) { return g.Id === u.persona.Id; })) gente.push(u.persona); });
     gente.sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); });
-    return '<div class="sec"><span>🏠 Unidad de cada usuario</span><span>' + gente.length + '</span></div><div class="card"><p class="small muted">Común a todas las aplicaciones del sitio. Quien solo es de unidad da de alta en sus unidades y ve todo lo de ellas; sin unidad no puede dar de alta.</p>' +
+    return '<div class="sec"><span>🏠 Unidad de cada usuario</span><span>' + gente.length + '</span></div><div class="card">' +
+      (otros.length ? '<p class="small"><label class="check" style="display:inline"><input type="checkbox" data-uuotros="1"' + (uuVerOtros ? ' checked' : '') + '> Ver también a las ' + otros.length + ' personas de la lista común que tienen unidad por otras aplicaciones</label> <span class="muted">(tener unidad no da acceso a esta aplicación)</span></p>' : '') + '<p class="small muted">Común a todas las aplicaciones del sitio. Quien solo es de unidad da de alta en sus unidades y ve todo lo de ellas; sin unidad no puede dar de alta.</p>' +
       '<table class="t"><tr><th>Persona</th><th>Unidades</th><th></th></tr>' + gente.map(function (g) {
         var u = uuTodas.find(function (x) { return x.persona.Id === g.Id; }), ids = u ? u.ids : [];
         if (uuEdit === g.Id) return '<tr><td><b>' + esc(g.Title || 'Persona ' + g.Id) + '</b></td><td colspan="2">' + uuSelect('uuSel', ids) + '<div class="acciones"><button class="prim" data-uuguardar="' + g.Id + '" data-nombre="' + esc(g.Title) + '">💾 Guardar</button><button data-uucancelar="1">Cancelar</button></div></td></tr>';
-        return '<tr><td>' + esc(g.Title || 'Persona ' + g.Id) + '</td><td>' + (ids.length ? esc(ids.map(uuNombreUni).join(' · ')) : '<span class="txt-bad">Sin unidad</span>') + '</td><td><button data-uuedit="' + g.Id + '">' + (ids.length ? '✎ Cambiar' : '＋ Asignar') + '</button></td></tr>';
+        return '<tr><td>' + esc(g.Title || 'Persona ' + g.Id) + (conAcceso.indexOf(g.Id) < 0 ? ' <span class="small muted">(sin acceso a esta aplicación)</span>' : '') + '</td><td>' + (ids.length ? esc(ids.map(uuNombreUni).join(' · ')) : '<span class="txt-bad">Sin unidad</span>') + '</td><td><button data-uuedit="' + g.Id + '">' + (ids.length ? '✎ Cambiar' : '＋ Asignar') + '</button></td></tr>';
       }).join('') + '</table>' + (uuMsg ? '<div class="aviso">' + uuMsg + '</div>' : '') + '</div>';
   }
   var _vaccSinUU = vistaAccesos;
@@ -2259,6 +2264,7 @@
     if ((x = el.closest('[data-uucrear]'))) { crearListaUU(x); return; }
     if ((x = el.closest('[data-uuedit]'))) { uuEdit = Number(x.dataset.uuedit); uuMsg = ''; if (!uuAux) cargarUUTodas().then(render); render(); return; }
     if (el.closest('[data-uucancelar]')) { uuEdit = null; render(); return; }
+    if ((x = el.closest('[data-uuotros]'))) { uuVerOtros = x.checked; render(); return; }
     if ((x = el.closest('[data-uuguardar]'))) {
       var ids = Array.prototype.slice.call((x.closest('td').querySelector('.uuSel') || { selectedOptions: [] }).selectedOptions).map(function (o) { return Number(o.value); });
       x.disabled = true;
