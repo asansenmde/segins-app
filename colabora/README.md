@@ -360,7 +360,11 @@ En **Ajustes** (Control total), «🗄️ Pasar a histórico», en el Gestor de 
 «Exportar» (ZIP con el Excel de todas las columnas, los adjuntos y `REGISTRO.txt`) y «Borrar lo exportado» (escribiendo
 «BORRAR <año>»; va a la papelera de reciclaje de Colabora).
 
-## Informe agrupado con detalle (30/11/2026, versión 2026-11-30 · 2)
+## Informe: relación y, aparte, el detalle agrupado (03/12/2026, versión 2026-12-03 · 1)
 
-Con «Detalle de cada asunto» marcado, el informe sale **agrupado** (por negociado, estado, responsable o prioridad) con cada
-asunto y su detalle debajo de su grupo («RELACIÓN DE ASUNTOS CON SU DETALLE»). Sin marcarlo, la relación en tabla como antes.
+El informe saca primero la **relación de asuntos** en tabla, agrupada (por negociado, estado, responsable o prioridad), como
+antes. Con «Detalle de cada asunto» marcado, después y en página aparte va el **detalle de los asuntos**, agrupado igual que la
+relación. El detalle no repite lo que ya dice la cabecera del grupo (p. ej. el negociado) y no lleva ni el personal ni los
+negociados implicados.
+
+La pantalla ocupa todo el ancho, como META.

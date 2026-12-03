@@ -388,15 +388,16 @@ async function prueba() {
     console.log('sin «Editar elementos»:', msg.slice(0, 90), '| sin MERGE:', sinMerge, posts.slice(nP).map(x => x.ruta + ' ' + (x.cab['x-http-method'] || '')).join(', '), !!b);
     if (!/Editar elementos/.test(msg) || !sinMerge) console.log('HAY FALLOS: sin editar');
     sinEditarLista = false; admin = adminAntes; }
-  // 30/11/2026: informe agrupado por negociado con detalle: cada negociado lleva sus asuntos con su detalle debajo
+  // 03/12/2026: primero la relación de asuntos por negociado y, aparte, el detalle agrupado igual (sin negociado ni personal implicado)
   { await p.goto('https://colabora.mdef.es' + WEB + '/seguridad/Documentos%20compartidos/tareas-nlt-colabora.html'); await p.waitForTimeout(1800);
     await p.click('#tabs [data-v=informes]'); await p.waitForTimeout(500);
     await p.fill('#infOpts [name=desde]', '2000-01-01'); await p.fill('#infOpts [name=hasta]', '2030-12-31');
     await p.selectOption('#infOpts [name=criterio]', { index: 0 }).catch(() => {});
     await p.selectOption('#infOpts [name=agrupar]', 'negociado'); await p.check('#infOpts [name=detalle]'); await p.dispatchEvent('#infOpts [name=detalle]', 'change'); await p.waitForTimeout(600);
     const d = await p.innerHTML('#informeDoc');
-    const bien = /RELACIÓN DE ASUNTOS CON SU DETALLE/.test(d) && !/\. DETALLE</.test(d) && !/\. RELACIÓN DE ASUNTOS</.test(d) && /border-left:4px[^>]*>[^<]+\(\d+\)<\/p><div/.test(d);
-    console.log('informe por negociado con detalle dentro de cada negociado:', bien ? 'bien' : 'MAL');
+    const iRel = d.indexOf('. RELACIÓN DE ASUNTOS<'), iDet = d.indexOf('. DETALLE DE LOS ASUNTOS<'), det = d.slice(iDet);
+    const bien = iRel > 0 && iDet > iRel && /border-left:4px[^>]*>[^<]+\(\d+\)<\/p><div/.test(det) && !/Personal implicado/.test(det) && !/implicados/i.test(det);
+    console.log('informe: relación por negociado y después el detalle agrupado igual, sin implicados:', bien ? 'bien' : 'MAL');
     if (!bien) console.log('HAY FALLOS: informe agrupado con detalle', d.slice(0, 600)); }
   console.log('errores:', errs);
   await b.close();

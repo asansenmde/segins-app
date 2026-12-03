@@ -59,7 +59,7 @@
   nav.tabs a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .9rem; cursor: pointer; }
   nav.tabs a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   @media (max-width: 560px) { nav.tabs { overflow-x: auto; } nav.tabs a { flex: 1 0 auto; font-size: .8rem; padding: 8px 6px; } }
-  main { max-width: 1000px; margin: 0 auto; padding: 0 16px 60px; }
+  main { max-width: none; margin: 0 auto; padding: 0 clamp(12px, 2.2vw, 36px) 60px; }   /* 03/12/2026: tan ancha como META */
   /* META (17/11/2026): la pantalla principal ocupa todo el ancho y las tarjetas se reparten en columnas según el tamaño */
   .tema-mensadef main { max-width: none; padding: 0 clamp(12px, 2.2vw, 36px) 60px; }
   @media (min-width: 1200px) { .tema-mensadef details.grupo > .cuerpo:has(> div.tarea) { display: grid; grid-template-columns: repeat(auto-fill, minmax(540px, 1fr)); gap: 0 12px; align-items: start; } }
@@ -301,7 +301,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-11-30 · 2';
+  var VERSION = '2026-12-03 · 1';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -1330,9 +1330,10 @@
             ['Vencidos sin terminar', r.vencidas], ['Críticos abiertos', r.criticas]])
           .map(function (x) { return '<tr><td ' + td + ' ><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>';
     }
-    // Con «Detalle» marcado, cada grupo (negociado, estado…) lleva sus asuntos con su detalle debajo (30/11/2026, petición del
-    // usuario); sin él, la relación en tabla como hasta ahora.
-    if (o.tabla && !o.detalle) {
+    // 03/12/2026 (petición del usuario): primero la relación de asuntos, como antes; con «Detalle» marcado, después y aparte, el
+    // detalle de cada asunto agrupado igual que la relación (p. ej. por negociado). El detalle no repite el negociado (va en la
+    // cabecera del grupo) ni el personal ni los negociados implicados.
+    if (o.tabla) {
       h += '<h3 style="color:#3b4a2f">' + (n++) + '. RELACIÓN DE ASUNTOS</h3>';
       grupos(ts, o).forEach(function (g) {
         if (g[0]) h += '<p style="font-weight:bold;margin:12px 0 4px">' + esc(g[0]) + ' (' + g[1].length + ')</p>';
@@ -1346,13 +1347,16 @@
       });
     }
     if (o.detalle) {
-      h += '<h3 style="color:#3b4a2f">' + (n++) + '. RELACIÓN DE ASUNTOS CON SU DETALLE</h3>';
+      h += '<h3 style="color:#3b4a2f;page-break-before:always">' + (n++) + '. DETALLE DE LOS ASUNTOS</h3>';
       var detalleDe = function (t) {
         var f = fila(t);
+        if (o.agrupar === 'negociado') f.neg = '';
+        if (o.agrupar === 'estado') f.estado = '';
+        if (o.agrupar === 'responsable') f.resp = '';
+        if (o.agrupar === 'prioridad') f.prio = '';
         return '<div style="margin:0 0 10px 12px;page-break-inside:avoid"><p style="font-weight:bold;color:#3b4a2f;margin:10px 0 2px">' + esc((t.expediente ? t.expediente + ' · ' : '') + t.asunto) + '</p><p style="margin:0 0 4px;font-size:9pt">' +
-          esc([f.resp, f.neg, f.prio, 'NLT ' + f.nlt, f.estado, f.situacion].filter(Boolean).join(' · ')) + '</p><table class="t" style="border-collapse:collapse;width:100%;font-size:9pt">' +
-          [['Descripción', t.descripcion], ['Personal implicado', t.implicados.join(', ')], [tx('Departamentos implicados'), t.negociados.join(', ')],
-            ['Fecha de inicio', fCorta(t.inicio)], ['Observaciones', t.observaciones], ['Registro de actividad', t.registro]]
+          esc([f.resp === '—' ? '' : f.resp, f.neg, f.prio, 'NLT ' + f.nlt, f.estado, f.situacion].filter(Boolean).join(' · ')) + '</p><table class="t" style="border-collapse:collapse;width:100%;font-size:9pt">' +
+          [['Descripción', t.descripcion], ['Fecha de inicio', fCorta(t.inicio)], ['Observaciones', t.observaciones], ['Registro de actividad', t.registro]]
             .filter(function (x) { return x[1]; })
             .map(function (x) { return '<tr><td ' + td + ' width="25%"><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table></div>';
       };

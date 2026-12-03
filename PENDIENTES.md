@@ -108,8 +108,9 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **30/11/2026 · Pasar a histórico también en Permisos, Tareas Colabora, META y Cuadrante** (2026-11-30 · 1): subir
   `permisos/colabora/permisos.html`, `colabora/colabora/tareas-nlt-colabora.html`, `colabora/colabora/META.html` y
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
-- **30/11/2026 · Tareas Colabora/META 2026-11-30 · 2**: informe agrupado por negociado con el detalle de cada tarea dentro de su
-  negociado. Pendiente del usuario: subir tareas-nlt-colabora.html y META.html.
+- **03/12/2026 · Tareas Colabora/META 2026-12-03 · 1**: pantalla a todo el ancho; informe con la relación de asuntos primero y, si
+  se marca, el detalle aparte agrupado igual (sin negociado repetido ni implicados). Pendiente del usuario: subir
+  tareas-nlt-colabora.html y META.html (sustituyen a las del 30/11).
 - **30/11/2026 · MESEINS 2026-11-30 · 1** (nueva, `meseins/`): partes de MESEINS con plazos del contrato, reclamaciones a la
   empresa (Outlook + oficio PDF con AutoFirma), elevación a IGE (acuerdo marco) con DIACU informada, estadillo mensual,
   revisiones preventivas y cumplimiento por empresa. **Pendiente del usuario:**
