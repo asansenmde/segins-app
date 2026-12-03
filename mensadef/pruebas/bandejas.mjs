@@ -43,6 +43,10 @@ const bandeja = (cel, es, pag, tam) => {
     if (cel === G1 && es === '1' && /0{10}22$/.test(e.IdMensaje)) e.EstadoMensaje = 'Registrado';
     if (cel === G2 && es === '2' && /0{11}0$/.test(e.IdMensaje)) { e.Sref = 'Su escrito RE-001-E-26-05320937'; e.NumeroRegistroSalida = 'RE-001-S-26-09990000'; e.Asunto = 'Salida que contesta'; }   // salida: su «Su referencia» es una ENTRADA nuestra
     if (cel === G1 && es === '1' && /0{10}12$/.test(e.IdMensaje)) e.Sref = 'S/REF RE-001-E-26 ESTADILLO MENSUAL';
+    // 03/12/2026 (caso real del usuario): nuestro registro de salida citado tras «Nuestra referencia» con barras; el mensaje
+    // no está en las salidas sino en una ENTRADA de REGISTRO → «busca en todo» (entradas y salidas)
+    if (cel === G1 && es === '1' && /0{10}13$/.test(e.IdMensaje)) e.Sref = 'NG-SVsACTO\\01\\L20\\261125 -RE-001-S-26-04743469 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES');
+    if (cel === G4 && es === '1' && /0{9}101$/.test(e.IdMensaje)) e.NumeroRegistroSalida = 'RE-001-S-26-04743469';
     if (cel === G1 && es === '1' && /0{11}6$/.test(e.IdMensaje)) e.Sref = '550/PC/OS-RE-001-S-26-04675075 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES'); });
   return { ListaElementos: els, ListaAgrupaciones: [], IndicePagina: pag, TamanoPagina: tam, TotalRegistros: total };
 };
@@ -830,6 +834,12 @@ for (const n of [0, 40]) {
   if (process.env.DEPURA) console.log('llamadas:', llamadas.slice(-30).join(' | '));
   console.log('referencia: registro RE-001-S-26-… →', /RE-001-S-26-04675075/.test(a5) ? 'encontrado' : 'NO', '| aviso:', avance5.slice(0, 90));
   if (!/RE-001-S-26-04675075/.test(a5) || !/Es un mensaje de entrada: busco su «Su referencia» en nuestras salidas del .* hacia atrás|✔ Encontrado: salida de /.test(avance5)) console.log('Error: referencia por registro');
+  // 03/12/2026: «busca en todo»: no está en nuestras salidas → se mira en entradas y salidas de todas las células
+  { let a13 = '', av13 = ''; await p.fill('#buscar', 'RE-13'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
+    await p.click('#detalle .irRef[data-msg="msgRef"]').catch(() => 0);
+    await p.waitForSelector('#refModal', { timeout: 30000 }).catch(() => 0); av13 = await p.textContent('#msgRef').catch(() => ''); await elegir('msgRef'); a13 = await p.textContent('#refModal').catch(() => ''); await cerrar();
+    console.log('referencia: «busca en todo» (NG-SVsACTO\\…-RE-001-S-26-04743469 en una entrada) →', /RE-001-S-26-04743469/.test(a13) ? 'encontrado' : 'NO', '|', av13.slice(0, 80));
+    if (!/RE-001-S-26-04743469/.test(a13)) console.log('Error: buscar en todo'); }
   // Con el registro exacto, el buscador de MENSADEF lo encuentra sin recorrer bandejas
   let a6 = ''; await p.fill('#buscar', 'RE-8'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
   await p.click('#detalle .irRef[data-msg="msgRef"]').catch(() => 0); await p.waitForSelector('#refModal', { timeout: 20000 }).catch(() => 0); await elegir('msgRef'); a6 = await p.textContent('#refModal').catch(() => ''); await cerrar();

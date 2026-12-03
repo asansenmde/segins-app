@@ -397,5 +397,7 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
-      PENDIENTE DE ACLARAR: (4) «Su referencia» nuestra que no encuentra: un ejemplo (forma de la referencia, qué dice la línea al
-      terminar y si salió de una célula de quien busca o de otra del ámbito).
+      SENDERO 2026-12-03 · 3 (pruebas): (4) ejemplo del usuario «NG-SVsACTO\01\L20\261125 -RE-001-S-26-04743469 de 27/11/2026»
+      (en MENSADEF se encuentra con el apartado «Búsqueda»): si el registro no está en la bandeja que toca, SENDERO busca otra vez
+      en entradas y salidas de todas sus células. PENDIENTE: la consulta del apartado «Búsqueda» de MENSADEF (con «Escuchar
+      MENSADEF») para buscar en todo el ámbito, no solo en las células de quien busca.
