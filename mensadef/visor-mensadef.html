@@ -541,7 +541,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-03 · 4';
+  var VERSION = '2026-12-04 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2146,7 +2146,7 @@
   }
   function usarAnexo(m, i, modo, boton) {
     var a = (m._anexos || [])[i]; if (!a) return;
-    var u = urlAnexo(a), nom = a.Nombre || a.Titulo || 'anexo';
+    var u = urlAnexo(a), nom = a.Nombre || a.Titulo || 'anexo', aviso = '';
     // 30/11/2026 (usuario: «muchas veces no los abre y me los tengo que descargar»): Colabora/MENSADEF suele mandar el archivo
     // «para descargar». PDF, imágenes y texto: SENDERO lo lee y lo abre en el visor del navegador (con su tipo puesto). Word, Excel y
     // PowerPoint: en el programa de Office, en modo lectura (ms-word:ofv|u|…). Lo demás, como antes.
@@ -2154,8 +2154,11 @@
       var ext = ((/\.([a-z0-9]+)$/i.exec(nom) || [])[1] || '').toLowerCase();
       var TIPO = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', txt: 'text/plain;charset=utf-8', xml: 'text/xml', htm: 'text/plain', html: 'text/plain' }[ext];
       var OFFICE = { doc: 'ms-word', docx: 'ms-word', rtf: 'ms-word', odt: 'ms-word', xls: 'ms-excel', xlsx: 'ms-excel', csv: 'ms-excel', ods: 'ms-excel', ppt: 'ms-powerpoint', pptx: 'ms-powerpoint', odp: 'ms-powerpoint' }[ext];
-      var abs = new URL(u, location.href).href;
-      if (OFFICE) { location.href = OFFICE + ':ofv|u|' + abs; return; }
+      // 04/12/2026 (al jefe le salió en Word «Office ha bloqueado este contenido porque utiliza un método de inicio de sesión que
+      // puede ser inseguro»): Word no puede entrar él solo en MENSADEF por la política de seguridad. Se descarga con la sesión del
+      // navegador (que sí vale) y se abre desde la barra de descargas. No hay que tocar el Centro de confianza.
+      if (OFFICE) { modo = 'descargar'; aviso = 'Word, Excel y PowerPoint no pueden abrir directamente los documentos de MENSADEF (lo impide la seguridad de Office): se descarga y se abre desde la barra de descargas del navegador.'; }
+      else {
       if (!TIPO) { window.open(u, '_blank'); return; }
       var w = window.open('', '_blank');
       if (!w) { alert('El navegador ha bloqueado la ventana. Permite las ventanas emergentes de MENSADEF.'); return; }
@@ -2164,8 +2167,9 @@
         w.location.href = URL.createObjectURL(new Blob([buf], { type: TIPO }));
       }).catch(function (e) { try { w.close(); } catch (x) { /* */ } alert('No se pudo abrir el anexo (' + (e.message || e) + '). Prueba con «⬇ Descargar».'); });
       return;
+      }
     }
-    var txt = boton.textContent; boton.disabled = true; boton.textContent = 'Descargando…';
+    var txt = boton.textContent; boton.disabled = true; boton.textContent = 'Descargando…'; if (aviso) boton.title = aviso;
     fetch(u, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (bl) {
       var el = document.createElement('a'); el.href = URL.createObjectURL(bl); el.download = nom; document.body.appendChild(el); el.click();
       setTimeout(function () { URL.revokeObjectURL(el.href); el.remove(); }, 2000);

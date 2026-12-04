@@ -92,7 +92,7 @@ await ctx.route(API + '/**', r => {
   // Cuerpo del mensaje con sus anexos (como el real: solo responde con el modoVer que usa la aplicación)
   if (ruta === 'mensaje/ObtenerCuerpo') return q.modoVer !== 'true' ? r.fulfill({ status: 400, headers: H, body: '' }) : r.fulfill({ headers: H, json: { ID: q.id, UrlCarpeta: '/SMDMDMensajesDocumentos_20261105/' + q.id, Cuerpo: 'Texto completo', Destinatarios: Array.from({ length: 9 }, (_, k) => ({ ID: k, Nombre: (process.env.PRESENTA ? ['GENERAL JEFE DE LA SUIGESUR', 'JEFE DE LA SECCIÓN DE SEGURIDAD', 'JEFE DEL NEGOCIADO DE INSTALACIONES'][k % 3] + ' ' + (k + 1) : 'DESTINATARIO <b>' + k + '</b>'), TipoDestinatario: 'Autoridad' })), DestinatariosCopia: [{ Nombre: 'COPIA UNO' }], UrlCarpeta: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id, AnexosFisicos: [{}],
     AnexosDigitales: [{ Titulo: process.env.PRESENTA ? 'Calendario de revistas 2027' : 'Informe <b>anexo</b>', Nombre: process.env.PRESENTA ? 'calendario revistas 2027.pdf' : 'informe anexo.pdf', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/informe anexo.pdf', TipoDocumento: 'Informe', TamanoMB: '0,2', Firma: 'Firmado' },
-      { Titulo: process.env.PRESENTA ? 'Relación de instalaciones' : 'Datos', Nombre: process.env.PRESENTA ? 'relacion instalaciones.7z.cif' : 'datos.7z.cif', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/datos.7z.cif', TamanoMB: '0,1' }] } });
+      { Titulo: process.env.PRESENTA ? 'Relación de instalaciones' : 'Datos', Nombre: process.env.PRESENTA ? 'relacion instalaciones.7z.cif' : 'datos.7z.cif', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/datos.7z.cif', TamanoMB: '0,1' }].concat(/0{11}5$/.test(q.id) ? [{ Titulo: 'Oficio', Nombre: 'oficio.docx', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/oficio.docx', TamanoMB: '0,1' }] : []) } });   // 04/12/2026: un Word en el mensaje 5
   if (ruta === 'mensaje/EnvioAPortafirmas' && process.env.RUB500) return r.fulfill({ status: 500, headers: H, json: { Message: 'No se ha informado la firma.' } });
   if (ruta === 'mensaje/EnvioAPortafirmas') { rubricas.push({ metodo: r.request().method(), q: [...u.searchParams.keys()].join(','), id: q.idMensaje, personal: q.buzonPersonal, cuerpo: r.request().postData() || '', passcode: hd.passcode === PASS }); return r.fulfill({ headers: H, json: rubricas.length === 1 ? { Correcto: false, MensajeInformativo: 'El mensaje no está en <b>validación</b>', ListaRespuestas: [] } : { Correcto: true, MensajeInformativo: 'Enviado al portafirmas', ListaRespuestas: [] } }); }
   if (ruta === 'etiqueta/EtiquetaMensajeGuardar') { banderasPuestas.push({ metodo: r.request().method(), q: [...u.searchParams.keys()].join(','), idBuzon: q.idBuzonCelula, idEtiqueta: q.idEtiqueta, cuerpo: r.request().postData() || '', passcode: hd.passcode === PASS }); return r.fulfill({ headers: H, body: '' }); }
@@ -454,8 +454,9 @@ if (process.env.SINPREF) { await p.click('#elegirCelulas'); await p.click('#apli
   if (!/falta que el administrador cree la lista/.test(msgP)) console.log('Error: aviso sin lista de preferencias'); }
 else { const pref = (estC.listas['SENDERO Preferencias'] || { items: [] }).items.find(x => x.Title === 'persona@pruebas.invalid') || {};
   const msgP = await p.textContent('#msgPref');
-  // (se conserva solo la elección de diseño, que no va a Colabora, para que el resto de la prueba siga en el mismo)
-  await p.evaluate(M => { try { const d = localStorage.getItem(M + 'diseno'); localStorage.clear(); sessionStorage.clear(); if (d != null) localStorage.setItem(M + 'diseno', d); } catch (e) {} }, MEM);
+  // (se borra lo que ahora va a Colabora y la autorización recordada; lo demás, como el periodo «Al abrir» o el diseño, se deja
+  // para que el resto de la prueba siga igual: si no, a primera hora «Hoy» trae pocos mensajes)
+  await p.evaluate(M => { try { ['celulasElegidas', 'miCelula', 'acceso'].forEach(k => localStorage.removeItem(M + k)); sessionStorage.clear(); } catch (e) {} }, MEM);
   await p.reload(); await consultasApp(p); await p.evaluate(codigo); await p.waitForFunction(() => /Cargadas/.test(document.getElementById('resumenCelulas').textContent), null, { timeout: 45000 }).catch(() => 0);
   const tras = await p.textContent('#resumenCelulas');
   console.log('preferencias en Colabora:', pref.Celulas, '| aviso:', msgP.trim().slice(0, 60), '| con el navegador borrado:', tras.trim().slice(0, 80));
@@ -576,6 +577,14 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   await p.waitForFunction(() => window.__blobs.length, null, { timeout: 8000 }).catch(() => 0); const tipos = await p.evaluate(() => window.__blobs);
   console.log('abrir anexo PDF → se entrega al visor como', JSON.stringify(tipos)); if (!tipos.includes('application/pdf')) console.log('Error: abrir el PDF en el visor'); await pop.close().catch(() => {}); }
 { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#adjuntos [data-anexo="1"][data-modo="bajar"]')]); console.log('descargar cifrado →', dl.suggestedFilename(), '| botón abrir en el cifrado:', !!(await p.$('#adjuntos [data-anexo="1"][data-modo="abrir"]'))); }
+// 04/12/2026 (a su jefe, Word le dijo «Office ha bloqueado este contenido porque utiliza un método de inicio de sesión que puede
+// ser inseguro»): «Abrir» en un Word ya no lo manda a Word (ms-word:…): lo descarga con la sesión del navegador
+{ const nav = []; p.on('framenavigated', f => { if (/^ms-/.test(f.url())) nav.push(f.url()); });
+  const hay = !!(await p.$('#adjuntos [data-anexo="2"][data-modo="abrir"]'));
+  const [dl] = hay ? await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#adjuntos [data-anexo="2"][data-modo="abrir"]')]) : [null];
+  await p.waitForTimeout(300); const tit = hay ? await p.getAttribute('#adjuntos [data-anexo="2"][data-modo="abrir"]', 'title') : '';
+  console.log('abrir anexo Word → descarga', dl && dl.suggestedFilename(), '| a Word directo:', nav.length, '| aviso:', String(tit || '').slice(0, 60));
+  if (!dl || dl.suggestedFilename() !== 'oficio.docx' || nav.length || !/seguridad de Office/.test(tit || '')) console.log('Error: abrir un Word'); }
 console.log('¿lo ha marcado como leído en MENSADEF?', marcadoLeido > 0, '(sí: al abrir los no leídos)');
 // Leído en MENSADEF: abrir uno no leído lo marca (PUT estado=true) y quita la negrita; «Marcar no leído» lo deshace
 {
@@ -786,6 +795,7 @@ await p.selectOption('[data-x="Bandera"]', '');
 await p.evaluate(() => { const o = window.open; window.open = (url, n) => o.call(window, url.replace('#', '?app=1#'), n); });
 for (const n of [0, 40]) {
   await p.fill('#buscar', 'RE-' + n); await p.waitForTimeout(400);
+  if (process.env.DEPURA) console.log('RE-' + n + ':', await p.$$eval('#lista tbody tr[data-i]', l => l.length), '|', await p.textContent('#estado'), '|', p.url().slice(0, 80), '| páginas', ctx.pages().length);
   await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(200);
   const [pest] = await Promise.all([ctx.waitForEvent('page'), p.click('#abrirMensadef')]);
   await pest.waitForFunction(() => window.abierto || (document.getElementById('avisoVisor') || {}).style?.background === 'rgb(138, 28, 28)', null, { timeout: 30000 }).catch(() => 0);
