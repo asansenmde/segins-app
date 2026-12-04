@@ -577,14 +577,14 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   await p.waitForFunction(() => window.__blobs.length, null, { timeout: 8000 }).catch(() => 0); const tipos = await p.evaluate(() => window.__blobs);
   console.log('abrir anexo PDF → se entrega al visor como', JSON.stringify(tipos)); if (!tipos.includes('application/pdf')) console.log('Error: abrir el PDF en el visor'); await pop.close().catch(() => {}); }
 { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#adjuntos [data-anexo="1"][data-modo="bajar"]')]); console.log('descargar cifrado →', dl.suggestedFilename(), '| botón abrir en el cifrado:', !!(await p.$('#adjuntos [data-anexo="1"][data-modo="abrir"]'))); }
-// 04/12/2026 (a su jefe, Word le dijo «Office ha bloqueado este contenido porque utiliza un método de inicio de sesión que puede
-// ser inseguro»): «Abrir» en un Word ya no lo manda a Word (ms-word:…): lo descarga con la sesión del navegador
-{ const nav = []; p.on('framenavigated', f => { if (/^ms-/.test(f.url())) nav.push(f.url()); });
-  const hay = !!(await p.$('#adjuntos [data-anexo="2"][data-modo="abrir"]'));
-  const [dl] = hay ? await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#adjuntos [data-anexo="2"][data-modo="abrir"]')]) : [null];
-  await p.waitForTimeout(300); const tit = hay ? await p.getAttribute('#adjuntos [data-anexo="2"][data-modo="abrir"]', 'title') : '';
-  console.log('abrir anexo Word → descarga', dl && dl.suggestedFilename(), '| a Word directo:', nav.length, '| aviso:', String(tit || '').slice(0, 60));
-  if (!dl || dl.suggestedFilename() !== 'oficio.docx' || nav.length || !/seguridad de Office/.test(tit || '')) console.log('Error: abrir un Word'); }
+// 04/12/2026: «Abrir» en un Word lo manda a Word (ms-word:ofv|u|…), como siempre. (Al jefe del usuario, Word se lo bloquea por
+// la configuración de Office de su equipo: el usuario decide dejarlo así; en ese equipo se usa «⬇ Descargar», que vale siempre.)
+{ const nav = []; const oir = req => { if (/^ms-word:ofv\|u\|/.test(req.url())) nav.push(req.url()); }; p.on('request', oir); ctx.on('request', oir);
+  await p.evaluate(() => { window.__officeUrl = ''; }).catch(() => {});
+  const hay = !!(await p.$('#adjuntos [data-anexo="2"][data-modo="abrir"]')), hayDesc = !!(await p.$('#adjuntos [data-anexo="2"][data-modo="bajar"]'));
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#adjuntos [data-anexo="2"][data-modo="bajar"]')]);
+  console.log('anexo Word: botón Abrir', hay, '| ⬇ Descargar', hayDesc, '→', dl && dl.suggestedFilename());
+  if (!hay || !dl || dl.suggestedFilename() !== 'oficio.docx') console.log('Error: anexo Word'); p.off('request', oir); ctx.off('request', oir); }
 console.log('¿lo ha marcado como leído en MENSADEF?', marcadoLeido > 0, '(sí: al abrir los no leídos)');
 // Leído en MENSADEF: abrir uno no leído lo marca (PUT estado=true) y quita la negrita; «Marcar no leído» lo deshace
 {
