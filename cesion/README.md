@@ -157,3 +157,10 @@ SINTSEG hoy no usa la plataforma: IGE le consulta por oficio, recibe su oficio d
 adjunto). El expediente sigue igual que si SINTSEG lo hubiera resuelto en la aplicación. Desde esta versión IGE puede
 hacerlo **siempre**, aunque se haya creado el grupo «SINTSEG_CESION».
 
+**04/12/2026 (versión 2026-12-04 · 2):**
+- **Aviso de las solicitudes de acceso:** en el sitio de IGE, Colabora no deja enviar correos desde la página a los usuarios
+  normales. Si el aviso no sale, se abre **Outlook solo** con el aviso al administrador ya escrito y quien solicita solo pulsa
+  «Enviar» (queda también el botón).
+- **Pantalla a todo el ancho del monitor**, como META.
+- **Primera pestaña agrupada en vez de una lista** (como en MESEINS): por mes (el más reciente, abierto), unidad (BAE), SUIGE,
+  situación y, donde hay datos, provincia o tipo, con filtro por año. Cada grupo muestra total, abiertos, borradores y terminados.

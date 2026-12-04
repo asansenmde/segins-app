@@ -27,14 +27,14 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .oficial { background: #fff; border-bottom: 1px solid var(--line); }
-  .oficial > div { max-width: 1180px; margin: 0 auto; padding: 6px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .oficial > div { max-width: none; margin: 0 auto; padding: 6px clamp(12px, 2.2vw, 36px); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
   .oficial .izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .oficial .minisdef { height: 46px; }
   .oficial .org { flex: 1; font-size: .78rem; color: #333; letter-spacing: .06em; line-height: 1.3; border-left: 1px solid #bbb; padding-left: 12px; }
   .oficial .org b { font-size: .86rem; letter-spacing: .08em; }
   .oficial .uso { height: 28px; }
   .top { position: sticky; top: 0; z-index: 5; background: linear-gradient(90deg, #102840, var(--brand) 55%, #24507a); color: var(--on-brand); border-bottom: 4px solid var(--oro); box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-  .top > div { max-width: 1180px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .top > div { max-width: none; margin: 0 auto; padding: 8px clamp(12px, 2.2vw, 36px); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .top .tit { flex: 1; min-width: 240px; }
   .top h1 { margin: 0; font-size: 1.25rem; letter-spacing: .05em; font-weight: 800; }
   .top .sub { display: block; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; color: #e6d9a8; }
@@ -42,12 +42,19 @@
   .top button, .top a.btn { background: rgba(255,255,255,.12); color: inherit; border: 1px solid rgba(232,215,160,.5); }
   .quien { font-size: .85rem; font-weight: 700; background: rgba(255,255,255,.14); border: 1px solid rgba(232,215,160,.5); border-radius: 9px; padding: 5px 10px; }
   @media (max-width: 600px) { .oficial .org { display: none; } .oficial > div { grid-template-columns: auto 1fr; } .oficial .uso { justify-self: end; } .top h1 { font-size: 1rem; } }
-  main { max-width: 1180px; margin: 0 auto; padding: 0 16px 60px; }
-  .autor { max-width: 1180px; margin: -40px auto 0; padding: 12px 16px 24px; text-align: center; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); }
+  main { max-width: none; margin: 0 auto; padding: 0 clamp(12px, 2.2vw, 36px) 60px; }   /* 04/12/2026: a todo el ancho del monitor, como META */
+  .autor { max-width: none; margin: -40px auto 0; padding: 12px 16px 24px; text-align: center; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); }
   @media print { .autor { display: none; } }
   nav.tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 12px; margin: 12px 0; flex-wrap: wrap; }
   nav.tabs a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .9rem; cursor: pointer; white-space: nowrap; }
   nav.tabs a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  /* 04/12/2026: primera pestaña agrupada (mes, unidad, SUIGE…) en vez de una lista */
+  details.grp { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; }
+  details.grp > summary { cursor: pointer; padding: 9px 12px; display: grid; grid-template-columns: minmax(140px, 2fr) repeat(4, minmax(56px, 1fr)); gap: 6px; align-items: center; }
+  details.grp > summary b { font-size: .95rem; } details.grp > summary span { text-align: center; font-size: .85rem; } details.grp > summary span em { display: block; font-style: normal; font-size: .68rem; color: var(--muted); }
+  details.grp[open] > summary { border-bottom: 1px solid var(--line); } details.grp > div { padding: 6px 10px; }
+  .grpcab { display: grid; grid-template-columns: minmax(140px, 2fr) repeat(4, minmax(56px, 1fr)); gap: 6px; padding: 0 12px; font-size: .7rem; color: var(--muted); text-transform: uppercase; }
+  .grpcab span { text-align: center; }
   nav.tabs a i { font-style: normal; background: var(--bad); color: #fff; border-radius: 999px; padding: 0 7px; margin-left: 4px; font-size: .78rem; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
   .muted { color: var(--muted); } .small { font-size: .85rem; }
@@ -6388,7 +6395,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-03 · 2';
+  var VERSION = '2026-12-04 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cuestionario de calidad VSA · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6770,6 +6777,34 @@ var Cipher = {
   function misPapeles() {
     return misSuiges.map(function (s) { return 'SUIGE ' + s; }).concat(esDiacu ? ['DIACU'] : [], esIge ? ['IGE'] : [], esAdmin ? ['Control total'] : esGestor ? ['Gestor de la lista'] : []);
   }
+  // ---------- Primera pestaña agrupada en vez de una lista (04/12/2026, como en MESEINS) ----------
+  var MESES_MIN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var nombreMesG = function (k) { var m = /^(\d{4})-(\d{2})$/.exec(k); return m ? MESES_MIN[Number(m[2]) - 1] + ' ' + m[1] : k; };
+  var unidadDe = function (t) { return t.unidad || (t.cadena && t.cadena.filter(Boolean).slice(-1)[0]) || ''; };
+  var CLAVES_G = { mes: ['Mes', function (t) { return t.creado ? String(t.creado).slice(0, 7) : ''; }], unidad: ['Unidad (BAE)', unidadDe], suige: ['SUIGE', function (t) { return t.suige; }],
+    situacion: ['Situación', function (t) { return String(faseTxt(t) || '').replace(/\s*\([^)]*\)\s*$/, ''); }], provincia: ['Provincia', function (t) { return t.provincia; }], tipo: ['Tipo', function (t) { return t.tipo; }] };
+  function bloqueAgrupado(ls) {
+    var ops = Object.keys(CLAVES_G).filter(function (k) { return k === 'mes' || k === 'situacion' || ls.some(function (t) { return CLAVES_G[k][1](t); }); });
+    var agr = ops.indexOf(pref.panAgr) >= 0 ? pref.panAgr : 'mes', anio = pref.panAnio == null ? String(new Date().getFullYear()) : pref.panAnio;
+    var anios = Object.keys(ls.reduce(function (m, t) { if (t.creado) m[String(t.creado).slice(0, 4)] = 1; return m; }, {})).sort().reverse();
+    if (anio && anios.indexOf(anio) < 0) anio = '';
+    var sel2 = ls.filter(function (t) { return !anio || String(t.creado || '').slice(0, 4) === anio; }), fk = CLAVES_G[agr][1], m = {};
+    sel2.forEach(function (t) { var k = fk(t) || '(sin dato)'; (m[k] = m[k] || []).push(t); });
+    var grupos = Object.keys(m).sort(function (a, b) { return agr === 'mes' ? b.localeCompare(a) : m[b].length - m[a].length || a.localeCompare(b, 'es'); });
+    var cols = [['Total', function (l) { return l.length; }], ['Abiertos', function (l) { return l.filter(abierto).length; }], ['Borradores', function (l) { return l.filter(function (t) { return fase(t) === 0; }).length; }],
+      ['Terminados', function (l) { return l.filter(function (t) { return fase(t) > 0 && !abierto(t); }).length; }]];
+    return '<div class="sec"><span>Agrupados</span><span>' + sel2.length + '</span></div>' +
+      '<div class="card"><div class="grid"><div><label class="lbl">Agrupar por</label><select id="panAgr">' + ops.map(function (k) { return '<option value="' + k + '"' + (k === agr ? ' selected' : '') + '>' + esc(CLAVES_G[k][0]) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="lbl">Año</label><select id="panAnio"><option value="">Todos los años</option>' + anios.map(function (a) { return '<option' + (a === anio ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div></div>' +
+      '<p class="small muted">Pulsa un grupo para ver lo que contiene.</p></div>' +
+      (grupos.length ? '<div class="grpcab"><span style="text-align:left">Grupo</span>' + cols.map(function (c) { return '<span>' + c[0] + '</span>'; }).join('') + '</div>' +
+        grupos.map(function (k, i) {
+          var l = m[k].slice().sort(function (a, b) { return String(b.creado).localeCompare(String(a.creado)); });
+          return '<details class="grp"' + (agr === 'mes' && i === 0 ? ' open' : '') + '><summary><b>' + esc(agr === 'mes' ? nombreMesG(k) : k) + '</b>' + cols.map(function (c) { return '<span>' + c[1](l) + '<em>' + c[0] + '</em></span>'; }).join('') + '</summary>' +
+            '<div>' + l.slice(0, 100).map(function (t) { return tarjeta(t); }).join('') + (l.length > 100 ? '<p class="small muted">… y ' + (l.length - 100) + ' más: usa «Búsqueda y consulta».</p>' : '') + '</div></details>';
+        }).join('') : '<div class="card vacio">Nada en este año.</div>');
+  }
+  document.addEventListener('change', function (e) { if (e.target.id === 'panAgr') { pref.panAgr = e.target.value; guardarPref(); render(); } else if (e.target.id === 'panAnio') { pref.panAnio = e.target.value; guardarPref(); render(); } });
   function vistaPanel() {
     var n = function (f) { return items.filter(f).length; };
     var anio = String(new Date().getFullYear());
@@ -6789,8 +6824,7 @@ var Cipher = {
       '<div class="kpis">' +
       '<div class="kpi ambar" data-ir="nov:CON NOVEDAD">Con novedad<b>' + n(function (t) { return /CON/.test(t.novedades); }) + '</b></div>' +
       '<div class="kpi gris" data-ir="anio:' + anio + '">Cuestionarios ' + anio + '<b>' + n(function (t) { return String(t.anio || String(t.fecha).slice(0, 4)) === anio; }) + '</b></div></div>' +
-      '<div class="sec"><span>Últimos cuestionarios</span><span>' + Math.min(10, items.length) + ' de ' + items.length + '</span></div>' +
-      (items.slice().sort(function (a, b) { return String(b.creado).localeCompare(String(a.creado)); }).slice(0, 10).map(function (t) { return tarjeta(t); }).join('') || '<div class="card vacio">No hay cuestionarios.</div>');
+      (items.length ? bloqueAgrupado(items) : '<div class="card vacio">No hay cuestionarios.</div>');
   }
   var pendVista = 'pendientes';
   function vistaPendientes() {
@@ -8322,8 +8356,11 @@ var Cipher = {
         var bien = r.ok && !(r.rechazados && r.rechazados.length);
         msgSolAcc = bien ? '<div class="okmsg" style="margin-top:8px">✓ Se ha avisado por correo al administrador de los accesos.</div>' :
           '<div class="aviso" style="margin-top:8px;border:2px solid #e67e22"><b>⚠ Falta un paso: avisa al administrador.</b> Tu solicitud está guardada, pero Colabora no ha dejado enviar el aviso desde tu cuenta' +
-          ' (quien aún no tiene acceso no siempre puede enviar correos). Pulsa el botón: se abre Outlook con el correo ya escrito y solo tienes que darle a «Enviar».' +
+          ' (quien aún no tiene acceso no siempre puede enviar correos). Se ha abierto <b>Outlook</b> con el aviso ya escrito: solo tienes que darle a <b>«Enviar»</b>. Si no se ha abierto, pulsa el botón.' +
           '<div style="margin:10px 0 4px">' + botonOutlook(s, true) + '</div><div class="small muted">' + msgCorreo(Object.assign({}, r, { mailto: '' })) + '</div></div>';
+        // 04/12/2026: en el sitio de IGE Colabora no deja enviar correos desde la página a los usuarios normales: se abre Outlook
+        // solo, con el aviso al administrador ya escrito, para que quien solicita solo tenga que pulsar «Enviar»
+        if (!bien) setTimeout(function () { try { location.href = mailtoSolicitud(s); } catch (e) { /* queda el botón */ } }, 400);
         pantallaAcceso();
       });
     }).catch(function (e) { boton.disabled = false; err('No se pudo enviar la solicitud: ' + (e.message || e)); });

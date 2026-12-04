@@ -27,7 +27,7 @@ const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + 
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
 
 // ---------- Listas ----------
-let L, correos;
+let L, correos, correoBloqueado = false;   // como en el sitio de IGE: Colabora no deja enviar correos desde la página
 const nuevaLista = (titulo, campos, items) => ({ titulo, campos: ['Title'].concat(campos || []).map(n => typeof n === 'string' ? { InternalName: n, TypeAsString: 'Text' } : n), items: items || [], n: (items || []).length,
   info: { Id: 'g' + Math.random().toString(16).slice(2), Title: titulo, ListItemEntityTypeFullName: 'SP.Data.' + titulo.replace(/\W/g, '') + 'ListItem', Description: 'Lista común', ReadSecurity: 2, WriteSecurity: 2 } });
 function servidor() {
@@ -83,6 +83,7 @@ async function abrir(b, yoId, opc) {
       let c = {}; try { c = JSON.parse(req.postData() || '{}'); } catch (e) { c = {}; }
       if (resto === 'contextinfo') return J({ GetContextWebInformation: { FormDigestValue: 'D', FormDigestTimeoutSeconds: 1800 } });
       if (resto.startsWith('SP.Utilities.Utility.SendEmail')) {
+        if (correoBloqueado) return ERR(403, 'Access denied. You do not have permission to perform this action or access this resource.');
         const pr = c.properties, dest = [pr.To, pr.CC, pr.BCC].flatMap(x => x ? x.results : []);
         if (dest.some(x => /@/.test(x))) return ERR(400, 'No se puede enviar el correo electrónico. Asegúrese de que tenga un destinatario válido.');
         correos.push({ to: pr.To.results, cc: (pr.CC || { results: [] }).results, asunto: pr.Subject, cuerpo: pr.Body }); return J({});
@@ -357,6 +358,13 @@ async function escenario(verbose) {
   await c.close();
   L['USUARIOS UNIDADES'] = undefined;
 
+  // 04/12/2026: la primera pestaña agrupa (por mes, por unidad…) en vez de listar
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose })); await p.waitForTimeout(1500);
+  ok((await p.$$('details.grp')).length > 0 && !!(await p.$('#panAgr')), tag + 'la primera pestaña agrupa los partes (por mes)', (await p.textContent('#vista')).replace(/\s+/g, ' ').slice(-400));
+  await p.selectOption('#panAgr', 'unidad'); await p.waitForTimeout(400);
+  { const g = await p.$$eval('details.grp > summary > b', b => b.map(x => x.textContent)); ok(g.includes('ACUARTELAMIENTO X'), tag + 'y por unidad (BAE)', g.join(',')); }
+  await p.selectOption('#panAgr', 'mes'); await c.close();
+
   // 7. Sin acceso: formulario de solicitud (la unidad elegida queda guardada por su número y sale marcada al aprobar)
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'accesos'); await p.waitForTimeout(1500);
@@ -374,7 +382,10 @@ async function escenario(verbose) {
   const m3v = await p.$$eval('[name=m3] option', o => o.map(x => [x.value, x.textContent]).filter(v => v[0] && v[0] !== 'otro'));
   await p.selectOption('[name=m3]', m3v[0][0]);
   await p.selectOption('[name=papel]', { index: 1 });
+  correoBloqueado = true;
   await p.click('[data-accsolicitar]'); await p.waitForTimeout(3000);
+  correoBloqueado = false;
+  ok(/Se ha abierto Outlook/.test(await texto(p)) && !!(await p.$('a[href^="mailto:"]')), tag + 'si Colabora no deja enviar el aviso, se abre Outlook con el aviso al administrador (y queda el botón)');
   const solU = lista('SOLICITUDES ACCESO APLICACIONES').items.slice(-1)[0] || {};
   ok(String(solU.UNIDADESM3N) === String(m3v[0][0]) && solU.Unidad === m3v[0][1], tag + 'la solicitud guarda la unidad elegida (' + m3v[0][1] + ') por su número', JSON.stringify([solU.UNIDADESM3N, solU.Unidad]));
   await c.close();
