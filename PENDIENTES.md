@@ -397,6 +397,9 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      04/12/2026: SENDERO 2026-12-04 · 1 (pruebas): «📍 Ver en SENDERO» en la ventana del mensaje referenciado (y de «Buscar en todo
+      MENSADEF»): lo abre en la ficha de SENDERO con todas sus gestiones y lo localiza en la lista (su referencia en «Buscar»; si es
+      de otro periodo u otra célula, se trae a la lista hasta la próxima carga). «Abrir en MENSADEF» sigue igual.
       04/12/2026: a su jefe, Word le dijo «Office ha bloqueado este contenido porque utiliza un método de inicio de sesión que
       puede ser inseguro» al abrir un anexo (ms-word:ofv|u|…); al usuario no le pasa. Decide dejarlo como está (es la configuración
       de Office de ese equipo): allí se usa «⬇ Descargar». No se cambia nada en SENDERO.

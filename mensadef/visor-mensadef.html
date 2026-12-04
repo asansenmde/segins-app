@@ -541,7 +541,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-03 · 4';
+  var VERSION = '2026-12-04 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -1899,7 +1899,7 @@
       ['Firma', CLAVES.firma(x) || ''], ['Célula', sitioDe(x) || ''], ['Estado', x.MensajeEstado || '']].filter(function (r) { return r[1]; });
     d.innerHTML = '<div class="card" style="max-width:900px;width:100%;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.35)">' +
       '<div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px"><b style="color:#12315a">🔗 Mensaje referenciado</b>' +
-      '<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="refImprimir">🖨 Imprimir / PDF</button>' + (x._api ? '<button type="button" id="refMensadef">Abrir en MENSADEF</button>' : '') +
+      '<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button type="button" id="refImprimir">🖨 Imprimir / PDF</button>' + (x._api ? '<button type="button" id="refSendero" title="Lo abre en SENDERO con su ficha y todas sus gestiones (tarea, distribuir, comentar…), sin salir de aquí">📍 Ver en SENDERO</button><button type="button" id="refMensadef">Abrir en MENSADEF</button>' : '') +
       (volver ? '<button type="button" id="refVolver">← Resultados</button>' : '') + '<button type="button" class="prim" id="refCerrar">✕ Cerrar y volver</button></span></div>' +
       '<h2 style="margin:0 0 8px;font-size:1.1rem">' + esc(x._asunto || x.Title || '(sin asunto)') + '</h2>' +
       '<dl class="ficha-campos">' + filas.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
@@ -1914,6 +1914,7 @@
     if (volver) $('refVolver').addEventListener('click', function () { cerrar(); volver(); });
     $('refImprimir').addEventListener('click', function () { imprimirMensaje(x); });
     if ($('refMensadef')) $('refMensadef').addEventListener('click', function () { localizarEnMensadef(x); });
+    if ($('refSendero')) $('refSendero').addEventListener('click', function () { cerrar(); verEnSendero(x); });
     if (!x._api || !apiCtx) { $('refAnexos').textContent = ''; return; }
     cuerpoCompleto(x).then(function (j) {
       if (!$('refModal')) return;
@@ -1925,6 +1926,22 @@
       Array.prototype.forEach.call($('refAnexos').querySelectorAll('[data-refanexo]'), function (b) { b.addEventListener('click', function () { usarAnexo(x, Number(b.getAttribute('data-refanexo')), b.getAttribute('data-modo'), b); }); });
       if (!$('refTexto').textContent) $('refTexto').textContent = '(sin texto)';
     }, function () { if ($('refAnexos')) $('refAnexos').textContent = 'No se pudieron leer el texto y los anexos: ábrelo en MENSADEF.'; });
+  }
+  // 📍 Ver en SENDERO (04/12/2026, pedido por el usuario: «quiero que me lo localice en SENDERO y seguir trabajando aquí, no en
+  // MENSADEF»): el mensaje referenciado o encontrado se abre en la ficha de SENDERO con todas sus gestiones. Si ya está en lo
+  // cargado, se usa ese; si no (otro periodo u otra célula), se añade a la lista marcado como «traído» hasta la próxima carga.
+  function verEnSendero(x) {
+    var m = mensajes.filter(function (y) { return y.MensajeId && y.MensajeId === x.MensajeId && (y._x || {}).__es === (x._x || {}).__es; })[0] ||
+      mensajes.filter(function (y) { return y.MensajeId && y.MensajeId === x.MensajeId; })[0];
+    if (!m) { m = x; m._traido = true; mensajes.push(m); pintarTodo(); }
+    try { if (document.documentElement.classList.contains('dn') && vistaD !== 'bandejas' && vistaD !== 'firma') irSeccion('bandejas'); } catch (e) { /* diseño clásico */ }
+    // Se localiza en la lista: su referencia en «Buscar» (sin filtro de célula ni de tarjeta); «Limpiar» vuelve a la lista entera
+    var q = m.MensajeNum_referencia || xDe(m).NumeroRegistroSalida || xDe(m).NumeroRegistroEntrada || m._asunto || '';
+    if (q) { $('buscar').value = q; $('fSitio').value = ''; kpiSel = ''; miCelAplicada = true; mostrar = 300; filtrar(); }
+    abrir(m);
+    $('estado').textContent = m._traido ? '📍 Abierto en SENDERO: es de ' + (sitioDe(m) || 'otra célula') + ' del ' + (fechaDe(m) ? fechaDe(m).toLocaleDateString('es-ES') : '?') + ' (fuera de lo cargado: está en la lista hasta que vuelvas a cargar).' : '📍 Abierto en SENDERO.';
+    var tr = $('lista').querySelector('tr.sel'); if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'center' });
+    if ($('detalle').scrollIntoView && window.innerWidth < 1000) $('detalle').scrollIntoView({ block: 'start' });
   }
   // 🔎 Buscar en todo MENSADEF (19/11/2026): lo escrito en «Buscar» va al buscador de MENSADEF (criterioBusqueda) en todas las
   // células, entrada y salida, de cualquier fecha, sin cargar más días. Resultados en una ventana encima; pulsar uno lo abre en

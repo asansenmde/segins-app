@@ -873,6 +873,20 @@ for (const n of [0, 40]) {
     await p.waitForSelector('#refModal', { timeout: 30000 }).catch(() => 0); av13 = await p.textContent('#msgRef').catch(() => ''); await elegir('msgRef'); a13 = await p.textContent('#refModal').catch(() => ''); await cerrar();
     console.log('referencia: «busca en todo» (NG-SVsACTO\\…-RE-001-S-26-04743469 en una entrada) →', /RE-001-S-26-04743469/.test(a13) ? 'encontrado' : 'NO', '|', av13.slice(0, 80));
     if (!/RE-001-S-26-04743469/.test(a13)) console.log('Error: buscar en todo'); }
+  // 04/12/2026: «📍 Ver en SENDERO» en la ventana del mensaje referenciado: lo abre en la ficha de SENDERO (sin ir a MENSADEF).
+  // (a) el de REGISTRO, que no está cargado: se trae a la lista; (b) RE-1, que ya está cargado: se abre ese mismo
+  for (const [busca, quiere, traido] of [['RE-6', 'RE-001-S-26-04675075', true], ['RE-3', 'RE-1', false]]) {
+    const antes = await p.evaluate(() => document.querySelectorAll('#lista tbody tr[data-i]').length);
+    await p.fill('#buscar', busca); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
+    await p.click('#detalle .irRef[data-msg="msgRef"]').catch(() => 0); await p.waitForSelector('#refModal', { timeout: 20000 }).catch(() => 0); await elegir('msgRef');
+    const boton = !!(await p.$('#refSendero')), mensadef = !!(await p.$('#refMensadef')); const paginas = ctx.pages().length;
+    if (boton) await p.click('#refSendero'); await p.waitForTimeout(800);
+    const ficha = (await p.textContent('#detalle').catch(() => '')).replace(/\s+/g, ' '), est = await p.textContent('#estado'), modal = !!(await p.$('#refModal'));
+    const fila = await p.$$eval('#lista tr.sel', l => l.map(t => t.textContent)).then(l => l.join('')), enBuscar = await p.inputValue('#buscar');
+    await p.fill('#buscar', ''); await p.waitForTimeout(400);
+    console.log('📍 Ver en SENDERO (' + busca + '): botón', boton, '(y MENSADEF', mensadef + ') | ventana cerrada', !modal, '| ficha de', quiere, ficha.includes(quiere), '| sin abrir pestañas', ctx.pages().length === paginas, '| aviso:', est.slice(0, 70), '| fila marcada', !!fila, '| Buscar:', enBuscar);
+    if (!boton || modal || !ficha.includes(quiere) || ctx.pages().length !== paginas || (traido ? !/fuera de lo cargado/.test(est) : /fuera de lo cargado/.test(est)) || !fila || enBuscar !== quiere) console.log('Error: ver en SENDERO');
+  }
   // Con el registro exacto, el buscador de MENSADEF lo encuentra sin recorrer bandejas
   let a6 = ''; await p.fill('#buscar', 'RE-8'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
   await p.click('#detalle .irRef[data-msg="msgRef"]').catch(() => 0); await p.waitForSelector('#refModal', { timeout: 20000 }).catch(() => 0); await elegir('msgRef'); a6 = await p.textContent('#refModal').catch(() => ''); await cerrar();
