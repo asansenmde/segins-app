@@ -171,12 +171,12 @@ def generar(fuente, salida, nombre, titulo, intro, pasos, pruebas=False):
     print(salida + ':', len(marcador), 'caracteres de marcador')
 
 
-ESCUCHAR = ('escuchar-mensadef.js', 'marcador-escuchar-mensadef.html', 'Escuchar MENSADEF', 'Escuchar MENSADEF (diagnóstico)',
+ESCUCHAR = ('escuchar-mensadef.js', 'marcador-escuchar-mensadef.html', 'Escuchar MENSADEF v9', 'Escuchar MENSADEF v9 (diagnóstico)',
             'Un <b>favorito de diagnóstico</b> que, sin cambiar la página de MENSADEF, anota qué consultas hace la aplicación al '
             'enseñarte tu célula y tu bandeja: rutas, nombres de campos y número de elementos, <b>nunca sus valores</b>. Sirve '
             'para saber de dónde saca MENSADEF tus mensajes y adaptar el visor. No envía nada a ningún sitio.',
             ['Abre MENSADEF (la portada de tu ámbito) y espera a que cargue.',
-             'Pulsa el favorito <b>Escuchar MENSADEF</b>: sale un recuadro con borde rojo abajo a la derecha.',
+             'Pulsa el favorito <b>Escuchar MENSADEF v9</b> (en el recuadro debe poner v9): sale un recuadro con borde rojo abajo a la derecha.',
              'Ahora, sin recargar, entra en tu célula y abre tu <b>bandeja de mensajes</b>; cambia de célula o de carpeta para '
              'que se vuelvan a cargar.',
              'Para los <b>anexos</b> (versión 6): abre un mensaje que tenga anexo (📎) y pulsa el anexo para verlo o '
