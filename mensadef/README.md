@@ -568,3 +568,10 @@ con el formato *verbose* de SharePoint 2013.
   (motivos y visibilidad del asistente básico, favoritas), `GET ambito/Celula?tipoCelula=4` y `POST mensajeDistribucionInternaEntrada/Crear`
   con `CelulasSeleccionadas: [{ IdTipoMotivoDistribucion, IdDestino, OtroMotivo }]`. Queda siempre quién lo decreta: en el comentario
   de la distribución y en un comentario del mensaje. Prueba en `pruebas/bandejas.mjs`.
+- **2026-12-10 · 1: «🧭 Trazabilidad»** (pedida por el usuario: todo el recorrido del mensaje). Plegada bajo «Añadir comentario» y en
+  la ventana del mensaje localizado; se recuerda si se deja abierta y solo consulta al abrirla. Consultas de solo lectura de
+  «visualizar mensaje» (escucha v7): `mensajeDistribucionInternaEntrada/DistribucionesMensaje` (`Trazas`: de/a célula, quién decreta,
+  motivo, visibilidad, estado, fecha tope, comentario, deshecha), `mensaje/MensajeHistoricoRegistroObtener` (`Registros`),
+  `mensajevisibilidad/Obtener` (`Visibilidades`) y `geiser/HistorialTrazasGeiser` (`Mensajes`), todas las páginas de 50. Debajo,
+  «📋 Más datos de MENSADEF» (los campos sencillos de `ObtenerCuerpo` que no salen en la ficha, sin ids). En el .zip de «Descargar
+  todo», «trazabilidad.txt». En las salidas, las distribuciones pueden ir por otra consulta (falta escucharla).

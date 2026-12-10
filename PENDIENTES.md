@@ -397,6 +397,11 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      10/12/2026: SENDERO 2026-12-10 · 1 (pruebas): «🧭 Trazabilidad» plegada bajo «Añadir comentario» (y en la ventana del mensaje
+      localizado): distribuciones y decretos (de/a, quién decreta, motivo, estado, fecha tope, comentario, deshechas tachadas),
+      registros, quién puede verlo, Geiser y «Más datos de MENSADEF». Consultas de la escucha v7 (solo lectura, todas las páginas).
+      También «trazabilidad.txt» en el .zip. PENDIENTE: escucha con un mensaje de SALIDA (sus distribuciones pueden ir por otra
+      consulta) y probarlo en real.
       04/12/2026: SENDERO 2026-12-04 · 1 (pruebas): «📍 Ver en SENDERO» en la ventana del mensaje referenciado (y de «Buscar en todo
       MENSADEF»): lo abre en la ficha de SENDERO con todas sus gestiones y lo localiza en la lista (su referencia en «Buscar»; si es
       de otro periodo u otra célula, se trae a la lista hasta la próxima carga). «Abrir en MENSADEF» sigue igual.

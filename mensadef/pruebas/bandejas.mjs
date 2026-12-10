@@ -4,6 +4,7 @@
 // (Playwright no aplica CORS a las respuestas simuladas: el «primero sin cookies, luego con la sesión» no se puede comprobar aquí.)
 import { createRequire } from 'module';
 import { simularColabora, nuevoEstado, listasPreparadas } from './colabora-simulada.mjs';
+const trazasPedidas = [];   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
 const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const O = 'https://mensadef.mdef.es', API = 'https://mensadefapi.mdef.es', WEB = '/ambito/2SUIGE';
@@ -90,7 +91,20 @@ await ctx.route(API + '/**', r => {
   if (ruta === 'mensajeDistribucionInternaEntrada/Crear') { distribuciones.push({ metodo: r.request().method(), q: [...u.searchParams.keys()].join(','), cuerpo: JSON.parse(r.request().postData() || '{}'), passcode: hd.passcode === PASS }); return r.fulfill({ headers: H, json: true }); }
   if (ruta === 'etiqueta/EtiquetasObtener') return r.fulfill({ headers: H, json: [{ IdEtiqueta: 1, Nombre: 'Urgente', Color: '#FF0000' }, { IdEtiqueta: 4, Nombre: 'Finalizado', Color: 'verde' }, { IdEtiqueta: 5, Nombre: 'Seguimiento', Color: 'x;}<b>' }] });
   // Cuerpo del mensaje con sus anexos (como el real: solo responde con el modoVer que usa la aplicación)
-  if (ruta === 'mensaje/ObtenerCuerpo') return q.modoVer !== 'true' ? r.fulfill({ status: 400, headers: H, body: '' }) : r.fulfill({ headers: H, json: { ID: q.id, UrlCarpeta: '/SMDMDMensajesDocumentos_20261105/' + q.id, Cuerpo: 'Texto completo', Destinatarios: Array.from({ length: 9 }, (_, k) => ({ ID: k, Nombre: (process.env.PRESENTA ? ['GENERAL JEFE DE LA SUIGESUR', 'JEFE DE LA SECCIÓN DE SEGURIDAD', 'JEFE DEL NEGOCIADO DE INSTALACIONES'][k % 3] + ' ' + (k + 1) : 'DESTINATARIO <b>' + k + '</b>'), TipoDestinatario: 'Autoridad' })), DestinatariosCopia: [{ Nombre: 'COPIA UNO' }], UrlCarpeta: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id, AnexosFisicos: [{}],
+  // 10/12/2026: trazabilidad, como el real (escucha v7): paginado (aquí como mucho 5 por página, para probar que se leen todas)
+  const pagina = (l) => { const n = Number(q.indicePagina) || 1, t = Math.min(Number(q.tamanoPagina) || 5, 5); return l.slice((n - 1) * t, n * t); };
+  if (/^(mensajeDistribucionInternaEntrada\/DistribucionesMensaje|mensaje\/MensajeHistoricoRegistroObtener|mensajevisibilidad\/Obtener|geiser\/HistorialTrazasGeiser)$/.test(ruta)) {
+    trazasPedidas.push(ruta + ' p' + q.indicePagina + ' ' + (q.idMensaje || '').slice(-4));
+    const con = /0{11}5$/.test(q.idMensaje || ''), dia = k => new Date(Date.UTC(2026, 6, 24, 10 + k, 5)).toISOString();
+    if (ruta.startsWith('mensajeDistribucion')) { const l = con ? Array.from({ length: 7 }, (_, k) => ({ IdDistribucionInternaEntrada: 'd' + k, IdMensaje: q.idMensaje, IdTipoMotivoDistribucion: 1, NombreMotivoDistribucion: 'Para conocimiento', NombreVisibilidad: 'Célula', NombreCelulaRemitente: k ? 'ET 2SUIGE JEFATURA' : 'ET 2SUIGE REGISTRO', NombreCelulaDestinataria: 'CÉLULA DESTINO ' + (6 - k), NombreUsuarioRemitente: 'DECRETA ' + (6 - k), NombreEstado: k % 2 ? 'Leído' : 'Pendiente', FechaAsignacion: dia(6 - k), FechaTope: k === 2 ? dia(30) : null, Comentario: k === 0 ? 'Ver <b>urgente</b>' : '', DesHecha: k === 3, MotivoDeshacer: k === 3 ? 'Error de célula' : null })) : [];
+      return r.fulfill({ headers: H, json: { Trazas: pagina(l), TotalRegistros: l.length } }); }
+    if (ruta.startsWith('mensaje/')) { const l = con ? [{ IdAmbito: 'a', NombreAmbito: '2SUIGE', FechaRegistro: dia(0), IdRegistro: 'RE-001-E-26-03263891' }, { IdAmbito: 'b', NombreAmbito: 'DIGEREM', FechaRegistro: dia(-2), IdRegistro: 'RE-099-S-26-00000001' }] : [];
+      return r.fulfill({ headers: H, json: { Registros: pagina(l), TotalRegistros: l.length } }); }
+    if (ruta.startsWith('mensajevisibilidad')) { const l = con ? [{ ID: 'v1', TipoVisibilidad: 'Célula', Nombre: 'ET 2SUIGE SETEC SEGURIDAD', Asignador: 'DECRETA 0', CreadoEn: dia(1) }] : [];
+      return r.fulfill({ headers: H, json: { Visibilidades: pagina(l), TotalRegistros: l.length } }); }
+    return r.fulfill({ headers: H, json: { Mensajes: [], TotalRegistros: 0 } });
+  }
+  if (ruta === 'mensaje/ObtenerCuerpo') return q.modoVer !== 'true' ? r.fulfill({ status: 400, headers: H, body: '' }) : r.fulfill({ headers: H, json: { ID: q.id, ...(/0{11}5$/.test(q.id) ? { ValorTipoUso: 'Oficial', ValorTipoMensaje: 'Oficio', CreadoEn: '2026-07-24T10:00:00', Seguimiento: false, IdCelulaOrigen: '11111111-2222-3333-4444-555555555555', Autoridad: { NombreCompleto: 'JEFE <i>SIMULADO</i>', CabeceraNivel_1: 'EJÉRCITO DE TIERRA' } } : {}), UrlCarpeta: '/SMDMDMensajesDocumentos_20261105/' + q.id, Cuerpo: 'Texto completo', Destinatarios: Array.from({ length: 9 }, (_, k) => ({ ID: k, Nombre: (process.env.PRESENTA ? ['GENERAL JEFE DE LA SUIGESUR', 'JEFE DE LA SECCIÓN DE SEGURIDAD', 'JEFE DEL NEGOCIADO DE INSTALACIONES'][k % 3] + ' ' + (k + 1) : 'DESTINATARIO <b>' + k + '</b>'), TipoDestinatario: 'Autoridad' })), DestinatariosCopia: [{ Nombre: 'COPIA UNO' }], UrlCarpeta: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id, AnexosFisicos: [{}],
     AnexosDigitales: [{ Titulo: process.env.PRESENTA ? 'Calendario de revistas 2027' : 'Informe <b>anexo</b>', Nombre: process.env.PRESENTA ? 'calendario revistas 2027.pdf' : 'informe anexo.pdf', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/informe anexo.pdf', TipoDocumento: 'Informe', TamanoMB: '0,2', Firma: 'Firmado' },
       { Titulo: process.env.PRESENTA ? 'Relación de instalaciones' : 'Datos', Nombre: process.env.PRESENTA ? 'relacion instalaciones.7z.cif' : 'datos.7z.cif', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/datos.7z.cif', TamanoMB: '0,1' }].concat(/0{11}5$/.test(q.id) ? [{ Titulo: 'Oficio', Nombre: 'oficio.docx', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/oficio.docx', TamanoMB: '0,1' }] : []) } });   // 04/12/2026: un Word en el mensaje 5
   if (ruta === 'mensaje/EnvioAPortafirmas' && process.env.RUB500) return r.fulfill({ status: 500, headers: H, json: { Message: 'No se ha informado la firma.' } });
@@ -585,6 +599,27 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#adjuntos [data-anexo="2"][data-modo="bajar"]')]);
   console.log('anexo Word: botón Abrir', hay, '| ⬇ Descargar', hayDesc, '→', dl && dl.suggestedFilename());
   if (!hay || !dl || dl.suggestedFilename() !== 'oficio.docx') console.log('Error: anexo Word'); p.off('request', oir); ctx.off('request', oir); }
+// 10/12/2026: 🧭 Trazabilidad plegada bajo «Añadir comentario»: al abrirla lee distribuciones (todas las páginas), registros y
+// quién puede verlo; las deshechas, tachadas; lo de MENSADEF se escapa; se recuerda abierta y entonces carga sola en el siguiente
+{ const caja = '#cajaTraza details.traza';
+  const plegada = await p.$eval(caja, d => !d.open).catch(() => null), antes = trazasPedidas.length;
+  await p.click(caja + ' > summary'); await p.waitForFunction(() => !/Leyendo/.test(document.querySelector('#cajaTraza .trazaCont').textContent), null, { timeout: 15000 }).catch(() => 0);
+  const t = (await p.textContent('#cajaTraza')).replace(/\s+/g, ' '), html = await p.innerHTML('#cajaTraza');
+  const nDist = await p.$$eval('#cajaTraza .trzSec:first-child .trz', l => l.length), des = await p.$$eval('#cajaTraza .trzDes', l => l.length);
+  const paginas = trazasPedidas.slice(antes).filter(x => /DistribucionesMensaje/.test(x)).length;
+  const orden = await p.$$eval('#cajaTraza .trzSec:first-child .trz', l => l.map(x => x.querySelectorAll('b')[1].textContent).slice(0, 2).join(' / '));
+  console.log('🧭 trazabilidad: plegada al principio', plegada, '| distribuciones', nDist, '(páginas pedidas ' + paginas + ') | deshechas', des, '| orden', orden, '| escapado', /&lt;b&gt;urgente/.test(html), '|', t.slice(0, 160));
+  if (process.env.DEPURA) console.log('traza:', JSON.stringify({ d6: /Decretado por: DECRETA 6/.test(t), tope: /Fecha tope/.test(t), reg: /Registros \(2\)/.test(t), r99: /RE-099-S-26-00000001/.test(t), vis: /Quién puede verlo \(1\)/.test(t), asig: /asignado por DECRETA 0/.test(t), mas: /Más datos de MENSADEF/.test(t) }));
+  if (plegada !== true || nDist !== 7 || paginas < 2 || des !== 1 || !/Decretado por: DECRETA 6/.test(t) || !/Fecha tope/.test(t) || !/Registros \(2\)/.test(t) || !/RE-099-S-26-00000001/.test(t) ||
+    !/Quién puede verlo \(1\)/.test(t) || !/asignado por DECRETA 0/.test(t) || !/Más datos de MENSADEF/.test(t) || !/Tipo Uso/.test(t) || !/Autoridad · Nombre Completo/.test(t) || /11111111-2222/.test(t) || !/&lt;i&gt;SIMULADO/.test(html) || !/&lt;b&gt;urgente/.test(html) || orden !== 'CÉLULA DESTINO 0 / CÉLULA DESTINO 1') console.log('Error: trazabilidad');
+  // se recuerda abierta: en otro mensaje carga sola
+  await p.fill('#buscar', 'RE-6'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(1500);
+  const abierta = await p.$eval(caja, d => d.open).catch(() => null), t2 = (await p.textContent('#cajaTraza').catch(() => '')).replace(/\s+/g, ' ');
+  console.log('🧭 en el siguiente: abierta', abierta, '|', t2.slice(0, 120));
+  if (!abierta || !/No ha tenido distribuciones|todavía no sabe leer/.test(t2)) console.log('Error: trazabilidad recordada');
+  await p.click(caja + ' > summary'); await p.waitForTimeout(200);
+  if (await p.evaluate(M => localStorage.getItem(M + 'trazaAbierta'), MEM) !== 'false') console.log('Error: trazabilidad cerrada no se recuerda');
+  await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800); }
 console.log('¿lo ha marcado como leído en MENSADEF?', marcadoLeido > 0, '(sí: al abrir los no leídos)');
 // Leído en MENSADEF: abrir uno no leído lo marca (PUT estado=true) y quita la negrita; «Marcar no leído» lo deshace
 {
@@ -880,6 +915,8 @@ for (const n of [0, 40]) {
     await p.fill('#buscar', busca); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
     await p.click('#detalle .irRef[data-msg="msgRef"]').catch(() => 0); await p.waitForSelector('#refModal', { timeout: 20000 }).catch(() => 0); await elegir('msgRef');
     const boton = !!(await p.$('#refSendero')), mensadef = !!(await p.$('#refMensadef')); const paginas = ctx.pages().length;
+    // 10/12/2026: la trazabilidad también en la ventana del mensaje localizado (plegada: no se pide hasta abrirla)
+    const conTraza = !!(await p.$('#refModal details.traza')); if (!conTraza) console.log('Error: trazabilidad en la ventana del mensaje localizado');
     if (boton) await p.click('#refSendero'); await p.waitForTimeout(800);
     const ficha = (await p.textContent('#detalle').catch(() => '')).replace(/\s+/g, ' '), est = await p.textContent('#estado'), modal = !!(await p.$('#refModal'));
     const fila = await p.$$eval('#lista tr.sel', l => l.map(t => t.textContent)).then(l => l.join('')), enBuscar = await p.inputValue('#buscar');
@@ -981,6 +1018,7 @@ for (const n of [0, 40]) {
   let zipOk = '', nombreZip = dz ? dz.suggestedFilename() : '';
   if (dz) { const ruta = await dz.path(); zipOk = require('child_process').execSync('python3 -I -c "import zipfile,sys,json;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps({\'mal\':z.testzip(),\'nombres\':z.namelist(),\'pdf\':z.read([n for n in z.namelist() if n.endswith(\'.pdf\')][0])[:8].decode(\'latin1\'),\'oficio\':\'OFICIO\' in z.read([n for n in z.namelist() if n.endswith(\'oficio.html\')][0]).decode(\'utf8\')}))" ' + JSON.stringify(ruta)).toString(); }
   const z = zipOk ? JSON.parse(zipOk) : {};
+  if (!(z.nombres || []).some(n => /trazabilidad\.txt$/.test(n))) console.log('Error: trazabilidad en el .zip');
   console.log('descargar todo:', nombreZip, '| contenido', JSON.stringify(z.nombres), '| zip sano', z.mal === null, '| PDF dentro', z.pdf, '| oficio', z.oficio);
   if (!/\.zip$/.test(nombreZip) || z.mal !== null || !(z.nombres || []).some(n => /oficio\.html$/.test(n)) || !(z.nombres || []).some(n => /datos del mensaje\.txt$/.test(n)) || !(z.nombres || []).includes('anexos/informe anexo.pdf') || !(z.nombres || []).includes('anexos/datos.7z.cif') || z.pdf !== '%PDF-1.4' || !z.oficio) console.log('Error: descargar todo'); }
 // «Responder» (13/11/2026): abre el mensaje en MENSADEF y pulsa su «Responder» (no «Responder a todos»)

@@ -153,6 +153,13 @@
   .pildora { font-size: .82rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
   .pildora.on { background: var(--brand); color: #fff; border-color: var(--brand); }
   .pilEst { color: #9aa7b8; cursor: pointer; font-size: .95rem; }
+  details.traza { margin: 10px 0; border: 1px solid #d3dce8; border-radius: 8px; padding: 6px 10px; background: #fbfcfe; }
+  details.traza > summary { cursor: pointer; font-weight: 700; color: #12315a; }
+  .trzSec { margin: 8px 0 2px; }
+  .trz { padding: 4px 0 4px 8px; border-left: 3px solid #c9d6e6; margin: 4px 0; }
+  .trzF { display: inline-block; min-width: 118px; color: #5a6676; font-variant-numeric: tabular-nums; }
+  .trzDes { opacity: .6; text-decoration: line-through; }
+  .trzCom { font-style: italic; color: #3a4a5c; }
   .pilEst:hover { color: #e0a800; }
   .pilEst.mia { color: #f2b705; }
   .pildora.on .pilEst { color: rgba(255,255,255,.75); }
@@ -541,7 +548,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-04 · 1';
+  var VERSION = '2026-12-10 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -1903,6 +1910,7 @@
       (volver ? '<button type="button" id="refVolver">← Resultados</button>' : '') + '<button type="button" class="prim" id="refCerrar">✕ Cerrar y volver</button></span></div>' +
       '<h2 style="margin:0 0 8px;font-size:1.1rem">' + esc(x._asunto || x.Title || '(sin asunto)') + '</h2>' +
       '<dl class="ficha-campos">' + filas.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+      '<div id="refTrazaCaja"></div>' +
       '<div id="refAnexos" class="small muted" style="margin:8px 0">📎 Cargando el texto y los anexos…</div>' +
       '<div id="refTexto" style="white-space:pre-wrap;border:1px solid #d3dce8;border-radius:8px;padding:10px;max-height:50vh;overflow:auto">' + esc(x._cuerpo || '') + '</div></div>';
     document.body.appendChild(d);
@@ -1915,6 +1923,7 @@
     $('refImprimir').addEventListener('click', function () { imprimirMensaje(x); });
     if ($('refMensadef')) $('refMensadef').addEventListener('click', function () { localizarEnMensadef(x); });
     if ($('refSendero')) $('refSendero').addEventListener('click', function () { cerrar(); verEnSendero(x); });
+    if (x._api && apiCtx) pintarTraza(x, $('refTrazaCaja'));
     if (!x._api || !apiCtx) { $('refAnexos').textContent = ''; return; }
     cuerpoCompleto(x).then(function (j) {
       if (!$('refModal')) return;
@@ -2028,6 +2037,8 @@
         d.fisicos.length ? ['', 'Anexos en papel: ' + d.fisicos.join('; ')] : [], ['', 'TEXTO DEL MENSAJE', '-----------------', d.texto || '(sin texto)', '', 'Descargado con SENDERO el ' + new Date().toLocaleString('es-ES')]).join('\r\n');
       var arch = [{ nombre: ref + ' - oficio.html', datos: enc.encode(oficioHtml(m, j)) }, { nombre: ref + ' - datos del mensaje.txt', datos: enc.encode('﻿' + datos) }], usados = {};
       var an = m._anexos || [];
+      // 10/12/2026: la trazabilidad (distribuciones, registros y quién puede verlo) va también en el expediente
+      var traza = m._api && apiCtx ? leerTraza(m).then(function (t) { arch.push({ nombre: ref + ' - trazabilidad.txt', datos: enc.encode('﻿' + trazaTexto(t)) }); }, function () { /* sin trazabilidad */ }) : Promise.resolve();
       return an.reduce(function (p, a, i) { return p.then(function () {
         var u = urlAnexo(a); if (!u) { fallos.push(a.Nombre || a.Titulo || 'anexo ' + (i + 1)); return; }
         boton.textContent = 'Descargando anexos ' + (i + 1) + ' de ' + an.length + '…';
@@ -2035,7 +2046,7 @@
           var n = nombreArchivo(a.Nombre || a.Titulo || 'anexo ' + (i + 1)) || 'anexo ' + (i + 1); if (usados[n]) n = (i + 1) + ' - ' + n; usados[n] = 1;
           arch.push({ nombre: 'anexos/' + n, datos: new Uint8Array(buf) });
         }, function () { fallos.push(a.Nombre || a.Titulo || 'anexo ' + (i + 1)); });
-      }); }, Promise.resolve()).then(function () { return { arch: arch, nombre: nombreArchivo((d.ref ? d.ref + ' ' : '') + d.asunto) || 'mensaje' }; });
+      }); }, traza).then(function () { return { arch: arch, nombre: nombreArchivo((d.ref ? d.ref + ' ' : '') + d.asunto) || 'mensaje' }; });
     }).then(function (r) {
       if (fallos.length) r.arch.push({ nombre: 'ANEXOS QUE NO SE PUDIERON DESCARGAR.txt', datos: enc.encode('﻿' + fallos.join('\r\n')) });
       var el = document.createElement('a'); el.href = URL.createObjectURL(crearZip(r.arch)); el.download = r.nombre + '.zip';
@@ -2043,6 +2054,97 @@
       boton.textContent = fallos.length ? '⚠ Descargado (faltan ' + fallos.length + ' anexos)' : '✔ Descargado';
       setTimeout(function () { boton.disabled = false; boton.textContent = txt; }, 4000);
     }).catch(function (e) { boton.disabled = false; boton.textContent = txt; alert('No se pudo preparar la descarga: ' + (e.message || e)); });
+  }
+  // ---------- 🧭 Trazabilidad (10/12/2026, pedida por el usuario: «todo lo que ha recorrido el mensaje, todos los decretos») ----------
+  // Las mismas consultas de solo lectura que usa MENSADEF en «visualizar mensaje» (escucha v7 del 10/12/2026): distribuciones
+  // (mensajeDistribucionInternaEntrada/DistribucionesMensaje → Trazas), registros (mensaje/MensajeHistoricoRegistroObtener →
+  // Registros), quién puede verlo (mensajevisibilidad/Obtener → Visibilidades) y envíos por Geiser (geiser/HistorialTrazasGeiser
+  // → Mensajes). Se leen todas las páginas (MENSADEF enseña 5). Va plegada bajo «Añadir comentario»; se recuerda si se deja abierta.
+  var fechaApi = function (v) { if (!v) return null; var t = /\/Date\((-?\d+)/.exec(String(v)), d = t ? new Date(Number(t[1])) : new Date(v); return isNaN(d) ? null : d; };
+  var verFechaApi = function (v) { var d = fechaApi(v); return d ? verFecha(d) : ''; };
+  function leerPaginas(ruta, params, clave) {
+    var todo = [];
+    var pag = function (n) {
+      return pedirApi(ruta, Object.assign({}, params, { indicePagina: n, tamanoPagina: 50 })).then(function (d) {
+        var l = (d && (d[clave] || d[clave.charAt(0).toLowerCase() + clave.slice(1)])) || [];
+        todo = todo.concat(l); var tot = Number(d && (d.TotalRegistros || d.totalRegistros)) || 0;
+        return l.length && todo.length < tot && n < 20 ? pag(n + 1) : todo;
+      });
+    };
+    return pag(1);
+  }
+  function leerTraza(m) {
+    if (m._traza) return Promise.resolve(m._traza);
+    var base = { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, idMensaje: m.MensajeId };
+    var uno = function (ruta, clave) { return leerPaginas(ruta, base, clave).then(function (l) { return { ok: true, l: l }; }, function (e) { return { ok: false, l: [], error: e.message || String(e) }; }); };
+    return Promise.all([uno('mensajeDistribucionInternaEntrada/DistribucionesMensaje', 'Trazas'), uno('mensaje/MensajeHistoricoRegistroObtener', 'Registros'),
+      uno('mensajevisibilidad/Obtener', 'Visibilidades'), uno('geiser/HistorialTrazasGeiser', 'Mensajes'), cuerpoCompleto(m).catch(function () { return null; })]).then(function (r) {
+      var porFecha = function (c) { return function (a, b) { return ((fechaApi(a[c]) || 0) - (fechaApi(b[c]) || 0)); }; };
+      r[0].l.sort(porFecha('FechaAsignacion')); r[1].l.sort(porFecha('FechaRegistro')); r[2].l.sort(porFecha('CreadoEn'));
+      m._traza = { dist: r[0], reg: r[1], vis: r[2], geiser: r[3], cuerpo: r[4], salida: (m._x || {}).__es === 'Salida' };
+      return m._traza;
+    });
+  }
+  // «Más datos de MENSADEF»: los campos sencillos del mensaje que no salen en la ficha (sin ids ni textos largos)
+  var YA_EN_FICHA = /^(Cuerpo|Asunto|AnexosDigitales|AnexosFisicos|Destinatarios|DestinatariosCopia|Comentarios?|UrlCarpeta|UrlMetadatos|ListaSP|IdElementoSP)$/;
+  function masDatos(j) {
+    if (!j) return [];
+    var out = [], etq = function (k) { return k.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^Valor /, ''); };
+    var val = function (v) { return v === true ? 'Sí' : v === false ? 'No' : /^\d{4}-\d\d-\d\dT|^\/Date\(/.test(String(v)) ? verFechaApi(v) : String(v); };
+    Object.keys(j).forEach(function (k) {
+      var v = j[k];
+      if (YA_EN_FICHA.test(k) || v == null || v === '' || typeof v === 'object' || GUID.test(String(v)) || /^Id[A-Z]|^ID$|^Codigo/.test(k) || String(v).length > 200) return;
+      out.push([etq(k), val(v)]);
+    });
+    var a = j.Autoridad;
+    if (a && typeof a === 'object') ['NombreCompleto', 'CabeceraNivel_1', 'CabeceraNivel_2', 'CabeceraNivel_3', 'CabeceraNivel_4', 'TelefonoAutoridad'].forEach(function (k) { if (a[k]) out.push(['Autoridad · ' + etq(k), String(a[k])]); });
+    return out;
+  }
+  var tachado = function (t) { return t.DesHecha === true || /^(true|1)$/i.test(String(t.DesHecha)); };
+  function trazaHtml(t) {
+    var sec = function (tit, r, cuerpo, vacio) { return '<div class="trzSec"><b>' + tit + ' (' + r.l.length + ')</b>' + (r.ok ? (r.l.length ? cuerpo : '<div class="muted small">' + vacio + '</div>') : '<div class="small mal">No se ha podido leer (' + esc(r.error) + ')</div>') + '</div>'; };
+    var dist = t.dist.l.map(function (d) {
+      var a = d.NombreCelulaDestinataria || d.NombreDestinatario || '—', extra = d.NombreDestinatario && d.NombreDestinatario !== a ? ' (' + d.NombreDestinatario + ')' : '';
+      var det = [d.NombreMotivoDistribucion || d.OtroMotivo ? 'Motivo: ' + (d.OtroMotivo || d.NombreMotivoDistribucion) : '', d.NombreUsuarioRemitente ? 'Decretado por: ' + d.NombreUsuarioRemitente : '',
+        d.NombreEstado ? 'Estado: ' + d.NombreEstado : '', d.NombreVisibilidad ? 'Visibilidad: ' + d.NombreVisibilidad : '', d.FechaTope ? 'Fecha tope: ' + verFechaApi(d.FechaTope).slice(0, 10) : ''].filter(Boolean).join(' · ');
+      return '<div class="trz' + (tachado(d) ? ' trzDes' : '') + '"><span class="trzF">' + esc(verFechaApi(d.FechaAsignacion)) + '</span> <b>' + esc(d.NombreCelulaRemitente || '—') + '</b> → <b>' + esc(a) + '</b>' + esc(extra) +
+        (tachado(d) ? ' <span class="tag">deshecha' + (d.MotivoDeshacer ? ': ' + esc(d.MotivoDeshacer) : '') + '</span>' : '') +
+        (det ? '<div class="small">' + esc(det) + '</div>' : '') + (d.Comentario ? '<div class="small trzCom">«' + esc(d.Comentario) + '»</div>' : '') + '</div>';
+    }).join('');
+    var reg = t.reg.l.map(function (x) { return '<div class="trz"><span class="trzF">' + esc(verFechaApi(x.FechaRegistro)) + '</span> ' + esc(x.NombreAmbito || '') + ' · <b>' + esc(x.IdRegistro || '') + '</b></div>'; }).join('');
+    var vis = t.vis.l.map(function (x) { return '<div class="trz"><span class="trzF">' + esc(verFechaApi(x.CreadoEn)) + '</span> ' + esc(x.TipoVisibilidad || '') + ' · <b>' + esc(x.Nombre || '') + '</b>' + (x.Asignador ? ' <span class="small muted">· asignado por ' + esc(x.Asignador) + '</span>' : '') + '</div>'; }).join('');
+    var geiser = t.geiser.l.map(function (x) { return '<div class="trz small">' + esc(Object.keys(x).filter(function (k) { return x[k] != null && x[k] !== '' && typeof x[k] !== 'object' && !GUID.test(String(x[k])); }).map(function (k) { return k + ': ' + (/^\d{4}-\d\d-\d\dT/.test(String(x[k])) ? verFechaApi(x[k]) : x[k]); }).join(' · ')) + '</div>'; }).join('');
+    var mas = masDatos(t.cuerpo);
+    return sec('↪ Distribuciones', t.dist, dist, t.salida ? 'En los mensajes de salida MENSADEF guarda las distribuciones en otra consulta que SENDERO todavía no sabe leer.' : 'No ha tenido distribuciones.') +
+      sec('🗂 Registros', t.reg, reg, 'Sin registros.') + sec('👁 Quién puede verlo', t.vis, vis, 'Sin datos de visibilidad.') +
+      (t.geiser.l.length ? sec('🌐 Envíos por Geiser', t.geiser, geiser, '') : '') +
+      (mas.length ? '<details class="trzSec"><summary><b>📋 Más datos de MENSADEF (' + mas.length + ')</b></summary><dl class="ficha-campos">' + mas.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl></details>' : '');
+  }
+  function trazaTexto(t) {
+    var l = ['TRAZABILIDAD DEL MENSAJE', '', 'DISTRIBUCIONES (' + t.dist.l.length + ')'];
+    t.dist.l.forEach(function (d) {
+      l.push('- ' + verFechaApi(d.FechaAsignacion) + '  ' + (d.NombreCelulaRemitente || '—') + ' -> ' + (d.NombreCelulaDestinataria || d.NombreDestinatario || '—') + (tachado(d) ? '  (DESHECHA' + (d.MotivoDeshacer ? ': ' + d.MotivoDeshacer : '') + ')' : ''));
+      l.push('    ' + ['Motivo: ' + (d.OtroMotivo || d.NombreMotivoDistribucion || '—'), 'Decretado por: ' + (d.NombreUsuarioRemitente || '—'), d.NombreEstado ? 'Estado: ' + d.NombreEstado : '', d.FechaTope ? 'Fecha tope: ' + verFechaApi(d.FechaTope).slice(0, 10) : ''].filter(Boolean).join(' · '));
+      if (d.Comentario) l.push('    «' + d.Comentario + '»');
+    });
+    if (!t.dist.ok) l.push('  (no se ha podido leer: ' + t.dist.error + ')');
+    l.push('', 'REGISTROS (' + t.reg.l.length + ')'); t.reg.l.forEach(function (x) { l.push('- ' + verFechaApi(x.FechaRegistro) + '  ' + (x.NombreAmbito || '') + '  ' + (x.IdRegistro || '')); });
+    l.push('', 'QUIÉN PUEDE VERLO (' + t.vis.l.length + ')'); t.vis.l.forEach(function (x) { l.push('- ' + verFechaApi(x.CreadoEn) + '  ' + (x.TipoVisibilidad || '') + ' · ' + (x.Nombre || '') + (x.Asignador ? ' · asignado por ' + x.Asignador : '')); });
+    var mas = masDatos(t.cuerpo); if (mas.length) { l.push('', 'MÁS DATOS DE MENSADEF'); mas.forEach(function (r) { l.push('- ' + r[0] + ': ' + r[1]); }); }
+    l.push('', 'Trazabilidad leída de MENSADEF con SENDERO el ' + new Date().toLocaleString('es-ES'));
+    return l.join('\r\n');
+  }
+  function pintarTraza(m, caja) {
+    if (!caja) return;
+    var abierta = !!leer('trazaAbierta', false);
+    caja.innerHTML = '<details class="traza"' + (abierta ? ' open' : '') + '><summary>🧭 Trazabilidad <span class="small muted">(distribuciones, decretos, registros y quién puede verlo)</span></summary><div class="trazaCont small muted">Leyendo la trazabilidad en MENSADEF…</div></details>';
+    var det = caja.querySelector('details'), cont = caja.querySelector('.trazaCont'), cargada = false;
+    var cargar = function () {
+      if (cargada) return; cargada = true;
+      leerTraza(m).then(function (t) { cont.className = 'trazaCont'; cont.innerHTML = trazaHtml(t); }, function (e) { cargada = false; cont.innerHTML = '<span class="mal">No se ha podido leer: ' + esc(e.message || e) + '</span>'; });
+    };
+    det.addEventListener('toggle', function () { guardar('trazaAbierta', det.open); if (det.open) cargar(); });
+    if (abierta) cargar();
   }
   // El oficio en HTML (para imprimir o guardarlo con el mensaje): se usa en «Imprimir / PDF» y en «Descargar todo»
   function oficioHtml(m, j) {
@@ -2693,7 +2795,7 @@
         : '<h2>' + esc(m._asunto || '(sin asunto)') + '</h2><dl>' + datos +
         Object.keys(m._x).sort(function (a, b) { return EXTRA[a].titulo.localeCompare(EXTRA[b].titulo, 'es'); }).map(function (k) { return '<dt>' + esc(EXTRA[k].titulo) + '</dt><dd>' + esc(m._x[k]) + '</dd>'; }).join('') +
         (l.sitio ? '<dt>Sitio</dt><dd>' + esc(l.sitio.titulo) + '</dd>' : '') + '<dt>Lista</dt><dd>' + esc(l.titulo) + '</dd></dl>') +
-      '<div id="adjuntos"></div><div id="docs"></div><div class="cuerpo" id="cuerpo">Cargando el texto del mensaje…</div><div id="cajaComentario"></div>';
+      '<div id="adjuntos"></div><div id="docs"></div><div class="cuerpo" id="cuerpo">Cargando el texto del mensaje…</div><div id="cajaComentario"></div><div id="cajaTraza"></div>';
     $('cerrar').addEventListener('click', function () { abierto = null; $('detalle').hidden = true; $('layout').classList.remove('detalle-abierto', 'max'); pintarTabla(); });
     $('ampliar').addEventListener('click', function () {
       var on = !$('layout').classList.contains('max');
@@ -2711,7 +2813,7 @@
       if (!u) return localizarEnMensadef(m, 'responder');
       if (!window.open(u, '_blank')) alert('El navegador ha bloqueado la pestaña nueva. Permite las ventanas emergentes de MENSADEF.');
     });
-    pintarColabora(m); pintarComentario(m); setTimeout(fijarBarra, 0);
+    pintarColabora(m); pintarComentario(m); if (m._api && apiCtx) pintarTraza(m, $('cajaTraza')); setTimeout(fijarBarra, 0);
     try { reagruparFicha(); } catch (e) { /* diseño nuevo */ }
     if ($('leidoBtn')) $('leidoBtn').addEventListener('click', function () { cambiarLeido(m, m._leido === false); });
     // Al abrir un mensaje no leído se marca leído también en MENSADEF (como al abrirlo allí)
