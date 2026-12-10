@@ -692,7 +692,7 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   const rub = rubricas.slice(rubAntes)[0] || {};
   console.log('➡ a la célula:', JSON.stringify(sal), '|', pcMsg.slice(0, 60), '| ✍ a firma: id', rub.id, 'personal', rub.personal, '|', (await p.textContent('#redSig')).slice(0, 80));
   if (sal.IdMensaje !== 'cccccccc-0000-0000-0000-000000000001' || sal.IdUsuarioFavoritoSeleccionado !== 'favsal-1' || sal.IdTipoVisibilidad !== 3 || sal.BuzonPersonal !== true || String(sal.IdUsuarioRemitente) !== '77' || sal.IdEstado !== null || !/Pasado a SETEC SECRETARIA/.test(pcMsg) ||
-    !comentarios.slice(comentAntes).some(x => /➡ Pasado a SETEC SECRETARIA con SENDERO por PERSONA/.test((x.cuerpo || {}).Comentario || '')) || rub.id !== 'cccccccc-0000-0000-0000-000000000001' || rub.personal !== 'true') console.log('Error: pasar a la célula o a firma');
+    !comentarios.slice(comentAntes).some(x => /➡ Pasado a SETEC SECRETARIA con SENDERO por PERSONA/.test((x.cuerpo || {}).Comentario || '')) || (process.env.RUB500 ? !/No se ha pasado a firma: .*No se ha informado la firma/.test(await p.textContent('#redSig')) : (rub.id !== 'cccccccc-0000-0000-0000-000000000001' || rub.personal !== 'true'))) console.log('Error: pasar a la célula o a firma');
   await p.click('#redFin'); await p.waitForTimeout(300);
   // ✏ Modificar un borrador de salida de la bandeja: se carga lo que tiene (texto limpio), se cambia y se quita un anexo
   simBorrador = true; await p.click('#actualizar'); await p.waitForTimeout(1500);
