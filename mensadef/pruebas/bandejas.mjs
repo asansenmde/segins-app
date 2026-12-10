@@ -4,7 +4,8 @@
 // (Playwright no aplica CORS a las respuestas simuladas: el «primero sin cookies, luego con la sesión» no se puede comprobar aquí.)
 import { createRequire } from 'module';
 import { simularColabora, nuevoEstado, listasPreparadas } from './colabora-simulada.mjs';
-const trazasPedidas = [];   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
+const trazasPedidas = [];
+const red = { crear: [], guardar: [], mover: [], salida: [], sp: [] }; let simBorrador = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
 const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const O = 'https://mensadef.mdef.es', API = 'https://mensadefapi.mdef.es', WEB = '/ambito/2SUIGE';
@@ -48,6 +49,7 @@ const bandeja = (cel, es, pag, tam) => {
     // no está en las salidas sino en una ENTRADA de REGISTRO → «busca en todo» (entradas y salidas)
     if (cel === G1 && es === '1' && /0{10}13$/.test(e.IdMensaje)) e.Sref = 'NG-SVsACTO\\01\\L20\\261125 -RE-001-S-26-04743469 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES');
     if (cel === G4 && es === '1' && /0{9}101$/.test(e.IdMensaje)) e.NumeroRegistroSalida = 'RE-001-S-26-04743469';
+    if (simBorrador && cel === G2 && es === '2' && /0{11}2$/.test(e.IdMensaje)) { e.EstadoMensaje = 'Borrador'; e.NombreEstadoUltimaDistribucionSalida = ''; delete e.NumeroRegistroSalida; e.Asunto = 'Borrador simulado'; }
     if (cel === G1 && es === '1' && /0{11}6$/.test(e.IdMensaje)) e.Sref = '550/PC/OS-RE-001-S-26-04675075 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES'); });
   return { ListaElementos: els, ListaAgrupaciones: [], IndicePagina: pag, TamanoPagina: tam, TotalRegistros: total };
 };
@@ -91,6 +93,26 @@ await ctx.route(API + '/**', r => {
   if (ruta === 'mensajeDistribucionInternaEntrada/Crear') { distribuciones.push({ metodo: r.request().method(), q: [...u.searchParams.keys()].join(','), cuerpo: JSON.parse(r.request().postData() || '{}'), passcode: hd.passcode === PASS }); return r.fulfill({ headers: H, json: true }); }
   if (ruta === 'etiqueta/EtiquetasObtener') return r.fulfill({ headers: H, json: [{ IdEtiqueta: 1, Nombre: 'Urgente', Color: '#FF0000' }, { IdEtiqueta: 4, Nombre: 'Finalizado', Color: 'verde' }, { IdEtiqueta: 5, Nombre: 'Seguimiento', Color: 'x;}<b>' }] });
   // Cuerpo del mensaje con sus anexos (como el real: solo responde con el modoVer que usa la aplicación)
+  // 10/12/2026: «✍ Redactar oficio», como el real (escucha v9)
+  { const met = r.request().method(), cuerpo = () => { try { return JSON.parse(r.request().postData() || '{}'); } catch (e) { return {}; } };
+    const TA = 'tipo-autoridad-guid', BORR = '0000' + G2.slice(0, 4) + '-2000-0000-0000-000000000002';
+    if (ruta === 'ambito/DatosEstaticosMensaje') return r.fulfill({ headers: H, json: { Prioridades: [{ ID: 1, Nombre: 'Ordinaria' }, { ID: 2, Nombre: 'Urgente' }], TiposUso: [{ ID: 1, Nombre: 'Oficial' }, { ID: 2, Nombre: 'Personal' }],
+      TiposMensaje: [{ ID: 1, Nombre: 'Oficio' }, { ID: 2, Nombre: 'Nota interior' }], TiposMensajesCampos: [{ Nombre: 'Oficio', Campos: [{ Nombre: 'Asunto', Obligatorio: true }, { Nombre: 'NREF', Obligatorio: true }] }],
+      AutoridadesFirma: [{ ID: 'aut-titular', NombreCompleto: 'JEFE SIMULADO', IdUsuario: 77 }, { ID: 'aut-deleg', NombreCompleto: 'GENERAL SIMULADO', IdUsuario: 5 }],
+      Celulas: [{ IdCelula: G1, Nombre: 'SETEC SEGURIDAD' }, { IdCelula: G2, Nombre: 'SETEC SECRETARIA' }], IdCelulaReferenciaSalida: G2 } });
+    if (ruta === 'ambito/UsuarioFavoritos') return r.fulfill({ headers: H, json: { Modelo: { UsuariosFavoritos: [{ ID: 'fav1', Nombre: 'DIGEREM', TipoDestinatario: 'Autoridad', IdTipoDestinatario: TA, IDValor: 'val-digerem' }, { ID: 'fav2', Nombre: 'CÉLULA <b>X</b>', TipoDestinatario: 'Célula', IdTipoDestinatario: 'tipo-celula', IDValor: 'val-x' }], OrganismosPublicos: [] }, Correcto: true } });
+    if (ruta === 'listadestinatarios/ListasDestinatariosObtener') return r.fulfill({ headers: H, json: { ListaElementos: [{ IdListaPedefinida: 'l1', Nombre: 'Mandos', DestinatariosLista: [{ Nombre: 'MANDO 1', TipoDestinatario: 'Autoridad', IdTipoDestinatario: TA, IDValor: 'v-m1' }, { Nombre: 'MANDO 2', TipoDestinatario: 'Autoridad', IdTipoDestinatario: TA, IDValor: 'v-m2' }] }], TotalRegistros: 1 } });
+    if (ruta === 'estructuraorganica/BuscarAutoridad') return r.fulfill({ headers: H, json: /jefe/i.test(q.nombreAutoridadBuscar) ? [{ Nombre: 'JEFE DE <b>PRUEBAS</b>', Abreviatura: 'JP', IdAmbito: 'amb-1', Email: 'jp@pruebas.invalid', NombrePersona: 'PERSONA X', IdAutoridad: 'ldap-1', deshabilitado: false, habilitadaComoDestinatario: true }] : [] });
+    if (ruta === 'delegado/DelegadosPorIdAutoridad') return r.fulfill({ headers: H, json: [{ IdAutoridad: q.idAutoridad, ListaUsuariosDelegados: q.idAutoridad === 'aut-deleg' ? [{ IdDelegado: 'del-1', IdUsuario: 77, EmailUsuario: 'persona@pruebas.invalid', ListaMotivos: [{ IdMotivo: 2, Nombre: 'Por ausencia' }] }] : [], ListaAutoridadesDelegadas: [] }] });
+    if (ruta === 'mensaje/Crear' && met === 'POST') { red.crear.push(cuerpo()); return r.fulfill({ headers: H, json: { IdMensajeRegistroManual: null, ID: 'int-1', IdMensaje: 'cccccccc-0000-0000-0000-000000000001', CarpetaTemporalUrl: O + WEB + '/SMDMDDocumentosTemporales/int-1' } }); }
+    if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === 'cccccccc-0000-0000-0000-000000000001') return r.fulfill({ headers: H, json: { ID: 'int-1', CodigoPrioridad: 1, ListaSP: 'SMDMDMensajes', IdElementoSP: 55, AnexosFisicos: [], Seguimiento: false } });
+    if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === BORR) return r.fulfill({ headers: H, json: { ID: 'int-b', Asunto: 'Borrador simulado', Cuerpo: '<p>Texto <b>viejo</b></p><script>window.malo=1</script><img src=x onerror="window.malo=2">', CodigoPrioridad: 1, CodigoTipoMensaje: 1, CodigoTipoUso: 1,
+      Destinatarios: [{ IdTipoDestinatario: TA, IDValor: 'v9', Nombre: 'DEST VIEJO' }], DestinatariosCopia: [], IdAutoridad: 'aut-titular', IdCelulaOrigen: G1, SREF: '', NREF: 'N/1', ListaSP: 'L', IdElementoSP: 7, Seguimiento: false, AnexosFisicos: [], AnexosDigitales: [{ Id: 'an-1', Titulo: 'Anexo viejo', Nombre: 'viejo.pdf' }] } });
+    if (ruta === 'mensaje/Guardar' && met === 'PUT') { red.guardar.push(cuerpo()); return r.fulfill({ headers: H, json: { Correcto: true, MensajeInformativo: '', ListaRespuestas: [] } }); }
+    if (ruta === 'mensaje/MoverAnexos' && met === 'PUT') { red.mover.push(q.id); return r.fulfill({ headers: H, json: {} }); }
+    if (ruta === 'ambito/DatosEstaticosDistribucionInternaSalida') return r.fulfill({ headers: H, json: { TiposMotivoDistribucion: [{ ID: 1, Nombre: 'Para validar' }, { ID: 2, Nombre: 'Para informe' }], TiposVisibilidadDistribucionInterna: [{ ID: 1, Nombre: 'Personal' }, { ID: 3, Nombre: 'Célula' }], FavoritosDelUsuario: [{ IdCelula: G2, ID: 'favsal-1', Nombre: 'SETEC SECRETARIA', ResponsableCelula: 'JEFE SECRETARIA' }] } });
+    if (ruta === 'mensajeDistribucionInternaSalida/Crear' && met === 'POST') { red.salida.push(cuerpo()); return r.fulfill({ headers: H, json: { Correcto: true, MensajeInformativo: '', ListaRespuestas: [] } }); }
+  }
   // 10/12/2026: trazabilidad, como el real (escucha v7): paginado (aquí como mucho 5 por página, para probar que se leen todas)
   const pagina = (l) => { const n = Number(q.indicePagina) || 1, t = Math.min(Number(q.tamanoPagina) || 5, 5); return l.slice((n - 1) * t, n * t); };
   if (/^(mensajeDistribucionInternaEntrada\/DistribucionesMensaje|mensaje\/MensajeHistoricoRegistroObtener|mensajevisibilidad\/Obtener|geiser\/HistorialTrazasGeiser)$/.test(ruta)) {
@@ -137,6 +159,14 @@ await ctx.route(O + '/**', r => {
   if (u.includes('/_layouts/15/Defensa/Default.aspx')) return r.fulfill({ contentType: 'text/html', body: '<html><body><h1>Inicio de sesión</h1><button id="entrar">Iniciar sesión</button><script>entrar.onclick=function(){fetch("/login-ok").then(function(){location.href=new URLSearchParams(location.search).get("Source")+"/SitePages/ambito.aspx";});};</script></body></html>' });
   if (u.endsWith('/login-ok')) { sesion = true; return r.fulfill({ body: 'ok' }); }
   if (!sesion && u.includes(WEB + '/_api/')) return r.fulfill({ status: 403, contentType: 'text/html', body: 'sin sesión' });
+  // 10/12/2026: «Redactar oficio» sube los anexos al SharePoint del ámbito (como MENSADEF, escucha v9)
+  { const met = r.request().method(), VJ = o => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: o }) });
+    if (met === 'POST' && u.endsWith(WEB + '/_api/contextinfo')) return VJ({ GetContextWebInformation: { FormDigestValue: '0xSIMULADA', FormDigestTimeoutSeconds: 1800 } });
+    if (/\/_api\/web\/folders\/addUsingPath\(DecodedUrl='([^']+)'/.test(u) && met === 'POST') { red.sp.push('carpeta ' + /DecodedUrl='([^']+)'/.exec(u)[1] + (r.request().headers()['x-requestdigest'] ? ' (con clave)' : '')); return VJ({ Exists: true }); }
+    if (/\/files\/add\(url='([^']+)'/.test(u) && met === 'POST') { red.sp.push('archivo ' + /files\/add\(url='([^']+)'/.exec(u)[1] + ' ' + (r.request().postDataBuffer() || []).length + ' bytes en ' + /getFolderByServerRelativeUrl\('([^']+)'\)/.exec(u)[1]); return VJ({ Name: 'x' }); }
+    if (/getFileByServerRelativeUrl\('([^']+)'\)\/ListItemAllFields$/.test(u) && met === 'GET') return VJ({ __metadata: { uri: O + WEB + "/_api/Web/Lists(guid'6428ac6c-7029-494d-85b4-b7294eae9af3')/Items(87384)", type: 'SP.Data.SMDMDDocumentosTemporalesItem' }, Id: 87384 });
+    if (/\/_api\/Web\/Lists\(guid'6428ac6c-7029-494d-85b4-b7294eae9af3'\)\/Items\(87384\)$/.test(u) && met === 'POST') { red.sp.push('metadatos ' + (r.request().headers()['x-http-method'] || '') + ' ' + r.request().postData()); return r.fulfill({ status: 204, body: '' }); }
+  }
   if (!u.includes('/_api/') && u.includes('?app=1')) return r.fulfill({ contentType: 'text/html', body: '<html><body><h1>MENSADEF</h1><div id="bar"></div><input placeholder="Buscar mensajes"><table id="t"></table><script>' +
     'function fila(i){return "<tr class=\\"ms-Row\\" onclick=\\"window.abierto=\\x27RE-"+i+"\\x27;setTimeout(function(){bar.innerHTML=\\x27<button onclick=window.respondido=1>Responder</button><button onclick=window.respondidoTodos=1>Responder a todos</button>\\x27;},700)\\"><td>RE-"+i+"</td><td><span>Mensaje "+i+" de 8d71</span></td></tr>";}' +
     'setTimeout(function(){t.innerHTML=[0,1,2,3,4].map(fila).join("");},1500);' +
@@ -620,6 +650,69 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   await p.click(caja + ' > summary'); await p.waitForTimeout(200);
   if (await p.evaluate(M => localStorage.getItem(M + 'trazaAbierta'), MEM) !== 'false') console.log('Error: trazabilidad cerrada no se recuerda');
   await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800); }
+// 10/12/2026: ✍ Redactar oficio: crear el borrador (con destinatario del buscador, con copia de favoritos, lista, firma por
+// delegación, prioridad, texto con formato limpio y un anexo), constancia, pasarlo a la célula y a firma; y modificar un borrador
+{ const comentAntes = comentarios.length, rubAntes = rubricas.length;
+  const hay = await p.isVisible('#redactarOficio'); await p.click('#redactarOficio'); await p.waitForSelector('#redForm', { timeout: 10000 }).catch(() => 0);
+  const cels = await p.$$eval('#redCel option', l => l.map(o => o.textContent)), auts = await p.$$eval('#redAut option', l => l.map(o => o.textContent));
+  await p.selectOption('#redAut', 'aut-deleg'); await p.waitForFunction(() => /delegación/.test(document.getElementById('redDel').textContent), null, { timeout: 5000 }).catch(() => 0);
+  const delTxt = await p.textContent('#redDel');
+  await p.selectOption('#redPrio', '2');
+  const dest = '.redDest[data-k="dest"]', copia = '.redDest[data-k="copia"]';
+  await p.fill(dest + ' .redBusca', 'jefe'); await p.click(dest + ' .redBuscar'); await p.waitForSelector(dest + ' [data-a]', { timeout: 5000 }).catch(() => 0);
+  const resHtml = await p.innerHTML(dest + ' .redRes'); await p.click(dest + ' [data-a]');
+  await p.selectOption(copia + ' .redFav', '0'); await p.selectOption(dest + ' .redLista', '0');
+  const chips = await p.textContent('#redChips_dest'), chipsC = await p.textContent('#redChips_copia');
+  await p.fill('#redAsunto', 'PRUEBA <b>SENDERO</b>');
+  // Sin N/REF (obligatorio en «Oficio») no deja seguir
+  await p.click('#redRevisar'); const faltaNref = await p.textContent('#redMsg');
+  await p.fill('#redNref', 'N/REF-1'); await p.fill('#redSref', 'S/REF-1');
+  await p.evaluate(() => { document.getElementById('redTexto').innerHTML = '<p>Hola <b>negrita</b> <span style="color:red">rojo</span></p><script>window.malo=3<\/script><ul><li>uno</li></ul>'; });
+  await p.setInputFiles('#redArch', { name: 'anexo prueba.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prueba de anexo') });
+  await p.click('#redRevisar'); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0);
+  const resumen = (await p.textContent('#redResumen')).replace(/\s+/g, ' ');
+  await p.click('#redGuardar'); await p.waitForFunction(() => /Borrador creado|✕/.test((document.getElementById('redResumen') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => 0);
+  const fin = (await p.textContent('#redResumen')).replace(/\s+/g, ' ');
+  const c = red.crear[0] || {}, g = red.guardar[0] || {}, com = comentarios.slice(comentAntes).map(x => (x.cuerpo || {}).Comentario || '').join(' | ');
+  console.log('✍ redactar: botón', hay, '| células', cels.join(','), '| firma', auts.join(','), '| como', delTxt, '| N/REF obligatorio:', /N\/REF/.test(faltaNref));
+  console.log('✍ redactar: destinatarios', chips.replace(/\s+/g, ' '), '| copia', chipsC.replace(/\s+/g, ' '), '| buscador escapado', /&lt;b&gt;PRUEBAS/.test(resHtml));
+  console.log('✍ crear:', JSON.stringify({ dest: c.Destinatarios, copia: c.DestinatariosCopia, est: c.CodigoTipoEstadoMensaje, es: c.CodigoTipoMensajeES, del: c.IdDelegado, mot: c.IdMotivo, cel: c.IdCelulaOrigen, aut: c.IdAutoridad, por: c.CreadoPor, cuerpo: c.Cuerpo, nref: c.NREF }).slice(0, 900));
+  console.log('✍ prioridad con Guardar:', g.ID, g.CodigoPrioridad, '| SharePoint:', red.sp.join(' · '), '| MoverAnexos', red.mover.join(','), '| comentario:', com.slice(0, 120), '| fin:', fin.slice(0, 120), '| malo', await p.evaluate(() => window.malo || 0));
+  if (!hay || cels.length !== 2 || !/delegación · Por ausencia/.test(delTxt) || !/N\/REF/.test(faltaNref) || !/&lt;b&gt;PRUEBAS/.test(resHtml) || !/JEFE DE <b>PRUEBAS<\/b>|JEFE DE PRUEBAS/.test(chips) || !/MANDO 1/.test(chips) || !/MANDO 2/.test(chips) || !/DIGEREM/.test(chipsC)) console.log('Error: formulario de redactar');
+  if (!c.Destinatarios || c.Destinatarios.length !== 3 || c.Destinatarios[0].IDTipoDestinatario !== 'tipo-autoridad-guid' || c.Destinatarios[0].IdAutoridadLdap !== 'ldap-1' || c.Destinatarios[0].Email !== 'jp@pruebas.invalid' || c.Destinatarios[1].IDValor !== 'v-m1' ||
+    (c.DestinatariosCopia || [])[0]?.IDValor !== 'val-digerem' || c.CodigoTipoEstadoMensaje !== 1 || c.CodigoTipoMensajeES !== 2 || c.IdDelegado !== 'del-1' || c.IdMotivo !== 2 || c.IdAutoridad !== 'aut-deleg' || String(c.CreadoPor) !== '77' ||
+    /script|img|onerror|span|style/i.test(c.Cuerpo || '') || !/<b>negrita<\/b>/.test(c.Cuerpo || '') || !/<li>uno<\/li>/.test(c.Cuerpo || '') || c.NREF !== 'N/REF-1' || c.Asunto !== 'PRUEBA <b>SENDERO</b>') console.log('Error: lo que se manda a mensaje/Crear');
+  if (g.ID !== 'int-1' || g.CodigoPrioridad !== '2' || !red.sp.some(x => /^carpeta \/ambito\/2SUIGE\/SMDMDDocumentosTemporales\/int-1 \(con clave\)/.test(x)) || !red.sp.some(x => /^archivo anexo prueba\.pdf 24 bytes en \/ambito\/2SUIGE\/SMDMDDocumentosTemporales\/int-1/.test(x)) ||
+    !red.sp.some(x => /^metadatos MERGE .*"AnexoDigitalFirma":false.*"Title":"anexo prueba"/.test(x)) || red.mover[0] !== 'cccccccc-0000-0000-0000-000000000001' || !/✍ Redactado con SENDERO por PERSONA/.test(com) || !/Borrador creado .*1 anexo/.test(fin) || await p.evaluate(() => window.malo || 0)) console.log('Error: guardar el borrador');
+  // ➡ Pasar a la célula y ✍ Pasar a firma desde el mismo formulario
+  await p.click('#redPasar'); await p.waitForSelector('#pcHacer', { timeout: 5000 }).catch(() => 0); await p.click('#pcHacer');
+  await p.waitForFunction(() => /Pasado a|✕/.test((document.getElementById('pcMsg') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => 0);
+  const sal = red.salida[0] || {}, pcMsg = await p.textContent('#pcMsg');
+  await p.click('#redFirma'); await p.waitForFunction(() => /firma/i.test((document.getElementById('redSig') || {}).textContent || '') && !/Cargando/.test(document.getElementById('redSig').textContent), null, { timeout: 8000 }).catch(() => 0);
+  const rub = rubricas.slice(rubAntes)[0] || {};
+  console.log('➡ a la célula:', JSON.stringify(sal), '|', pcMsg.slice(0, 60), '| ✍ a firma: id', rub.id, 'personal', rub.personal, '|', (await p.textContent('#redSig')).slice(0, 80));
+  if (sal.IdMensaje !== 'cccccccc-0000-0000-0000-000000000001' || sal.IdUsuarioFavoritoSeleccionado !== 'favsal-1' || sal.IdTipoVisibilidad !== 3 || sal.BuzonPersonal !== true || String(sal.IdUsuarioRemitente) !== '77' || sal.IdEstado !== null || !/Pasado a SETEC SECRETARIA/.test(pcMsg) ||
+    !comentarios.slice(comentAntes).some(x => /➡ Pasado a SETEC SECRETARIA con SENDERO por PERSONA/.test((x.cuerpo || {}).Comentario || '')) || rub.id !== 'cccccccc-0000-0000-0000-000000000001' || rub.personal !== 'true') console.log('Error: pasar a la célula o a firma');
+  await p.click('#redFin'); await p.waitForTimeout(300);
+  // ✏ Modificar un borrador de salida de la bandeja: se carga lo que tiene (texto limpio), se cambia y se quita un anexo
+  simBorrador = true; await p.click('#actualizar'); await p.waitForTimeout(1500);
+  await p.uncheck('#fBorrador'); await p.fill('#buscar', 'Borrador simulado'); await p.waitForTimeout(400);
+  await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
+  const conBotones = !!(await p.$('#aModificar')) && !!(await p.$('#aPasarCel'));
+  if (conBotones) { await p.click('#aModificar'); await p.waitForSelector('#redForm', { timeout: 10000 }).catch(() => 0); }
+  const asuntoIni = conBotones ? await p.inputValue('#redAsunto') : '', textoIni = conBotones ? await p.innerHTML('#redTexto') : '', destIni = conBotones ? await p.textContent('#redChips_dest') : '';
+  if (conBotones) { await p.fill('#redAsunto', 'Borrador cambiado'); await p.check('#redAnexos [data-quitar="0"]'); await p.click('#redRevisar'); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0); await p.click('#redGuardar');
+    await p.waitForFunction(() => /Cambios guardados/.test((document.getElementById('redResumen') || {}).textContent || '') || /✕/.test((document.getElementById('redEstado') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => 0); }
+  const g2 = red.guardar[1] || {}, fin2 = conBotones ? (await p.textContent('#redResumen')).replace(/\s+/g, ' ') : '';
+  console.log('✏ modificar: botones', conBotones, '| cargado', asuntoIni, '|', textoIni.slice(0, 60), '|', destIni.replace(/\s+/g, ' '), '| guardar', JSON.stringify({ ID: g2.ID, Asunto: g2.Asunto, quitados: (g2.AnexosEliminados || []).length, dest: g2.Destinatarios, por: g2.ModificadoPor }), '|', fin2.slice(0, 60));
+  if (!conBotones || asuntoIni !== 'Borrador simulado' || /script|img/i.test(textoIni) || !/DEST VIEJO/.test(destIni) || g2.ID !== 'int-b' || g2.Asunto !== 'Borrador cambiado' || (g2.AnexosEliminados || []).length !== 1 || (g2.Destinatarios || [])[0]?.IDValor !== 'v9' || String(g2.ModificadoPor) !== '77' ||
+    !comentarios.slice(comentAntes).some(x => /✏ Modificado con SENDERO por PERSONA/.test((x.cuerpo || {}).Comentario || '')) || !/Cambios guardados/.test(fin2)) console.log('Error: modificar el borrador');
+  if (await p.$('#redFin')) await p.click('#redFin'); await p.waitForTimeout(300);
+  simBorrador = false; await p.click('#actualizar'); await p.waitForTimeout(1500);
+  // En uno de entrada no salen «Modificar» ni «Pasar a la célula»
+  await p.check('#fBorrador'); await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);
+  if (await p.$('#aModificar')) console.log('Error: «Modificar» en un mensaje de entrada');
+  rubricas.splice(rubAntes); }   // (la prueba de «Pasar a rúbrica» de más abajo cuenta con ser la primera petición a firma)
 console.log('¿lo ha marcado como leído en MENSADEF?', marcadoLeido > 0, '(sí: al abrir los no leídos)');
 // Leído en MENSADEF: abrir uno no leído lo marca (PUT estado=true) y quita la negrita; «Marcar no leído» lo deshace
 {

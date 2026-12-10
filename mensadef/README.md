@@ -575,3 +575,12 @@ con el formato *verbose* de SharePoint 2013.
   `mensajevisibilidad/Obtener` (`Visibilidades`) y `geiser/HistorialTrazasGeiser` (`Mensajes`), todas las páginas de 50. Debajo,
   «📋 Más datos de MENSADEF» (los campos sencillos de `ObtenerCuerpo` que no salen en la ficha, sin ids). En el .zip de «Descargar
   todo», «trazabilidad.txt». En las salidas, las distribuciones pueden ir por otra consulta (falta escucharla).
+- **2026-12-10 · 2: «✍ Redactar oficio»** (crear y modificar borradores; SENDERO nunca envía, registra ni borra). Consultas de la
+  escucha v9: `ambito/DatosEstaticosMensaje`, `ambito/UsuarioFavoritos`, `listadestinatarios/ListasDestinatariosObtener`,
+  `estructuraorganica/BuscarAutoridad`, `delegado/DelegadosPorIdAutoridad`; `POST mensaje/Crear` (la prioridad va después con
+  `PUT mensaje/Guardar`); anexos en el SharePoint del ámbito (`SMDMDDocumentosTemporales/<carpeta>`: `folders/addUsingPath`,
+  `files/add`, MERGE `{AnexoDigitalFirma:false, Title}`) y `PUT mensaje/MoverAnexos?id`; modificar con `ObtenerCuerpo?modoVer=false`
+  y `PUT mensaje/Guardar`; «➡ Pasar a la célula» con `ambito/DatosEstaticosDistribucionInternaSalida` y
+  `POST mensajeDistribucionInternaSalida/Crear`; «✍ Pasar a firma» = `mensaje/EnvioAPortafirmas`. El texto se limpia en un
+  documento inerte (solo p, br, b, i, u, listas). Constancia en comentarios: «✍ Redactado / ✏ Modificado / ➡ Pasado a … con
+  SENDERO por NOMBRE el …». Escuchar MENSADEF v9: describe formularios con archivos (sin nombres ni contenido).

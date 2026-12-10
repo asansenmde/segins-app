@@ -460,7 +460,7 @@
       <span id="ctlComent" hidden style="display:inline-flex;gap:10px;flex-wrap:wrap"><label class="check" title="Mientras SENDERO esté abierto, vuelve a leer MENSADEF cada 10 minutos (sin mover la ficha)"><input type="checkbox" id="autoAct"> Actualizar solo cada 10 min</label></span>
     </div>
     <div id="avisoComent" hidden style="margin-top:8px;background:#fff3c4;border:1px solid #c9a84c;border-radius:10px;padding:6px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div>
-    <div class="fila" id="filaCelulas" style="display:none;margin-top:8px"><button type="button" class="prim" id="elegirCelulas">📂 Cargar células…</button><span class="muted" id="resumenCelulas"></span><span class="small" id="msgPref" style="margin-left:8px"></span></div>
+    <div class="fila" id="filaCelulas" style="display:none;margin-top:8px"><button type="button" class="prim" id="elegirCelulas">📂 Cargar células…</button><button type="button" id="redactarOficio" hidden title="Crea un oficio como borrador en MENSADEF (no se envía): después se pasa a la célula y a firma">✍ Redactar oficio</button><span class="muted" id="resumenCelulas"></span><span class="small" id="msgPref" style="margin-left:8px"></span></div>
     <div class="card" id="cajaCelulas" hidden style="margin:8px 0"></div>
     <div class="muted" id="estado">Preparando…</div>
     <div class="barra"><div id="progreso"></div></div>
@@ -548,7 +548,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-10 · 1';
+  var VERSION = '2026-12-10 · 2';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -1077,6 +1077,7 @@
     return iniciarApi(w).then(function () {
       modoApi = true;
       pintarResumenCelulas();
+      if (REDACTAR && $('redactarOficio')) { $('redactarOficio').hidden = false; $('redactarOficio').onclick = function () { ventanaRedactar(null); }; }
       $('historicas').parentNode.style.display = 'none';
       $('estado').textContent = 'Leyendo las bandejas…';
       return cargar();
@@ -2780,6 +2781,8 @@
       // 13/11/2026 (propuesta A): las tres acciones de tramitar en grande y, debajo, las utilidades pequeñas
       '<div class="grandes"><button type="button" class="gr gr-meta" id="aColabora" disabled title="Abre el Gestor de Tareas (META) con el alta rellena"><span class="i">➜</span><span>Tarea en META<small>expediente y responsable</small></span></button>' +
       (m._api && m._x && m._x.__es !== 'Salida' ? '<button type="button" class="gr gr-resp" id="aResponder" title="Abre en MENSADEF la pantalla para responder a este mensaje"><span class="i">↩</span><span>Responder<small>en MENSADEF</small></span></button>' : '') +
+      (esBorradorSalida(m) ? '<button type="button" class="gr gr-dist" id="aModificar" title="Cambia el texto, los destinatarios o los anexos del borrador (queda constancia)"><span class="i">✏</span><span>Modificar<small>el borrador</small></span></button>' +
+        '<button type="button" class="gr gr-dist" id="aPasarCel" title="Pasa el borrador a una de tus células favoritas (queda constancia)"><span class="i">➡</span><span>Pasar a la célula<small>el borrador</small></span></button>' : '') +
       (puedeDistribuir(m) ? '<button type="button" class="gr gr-dist" id="aDistribuir" title="Distribuye el mensaje a una o varias células; queda constancia de quién lo decreta"><span class="i">↪</span><span>Distribuir<small>a otras células</small></span></button>' : '') +
       (PUNTO ? '<button type="button" class="gr gr-psit" id="aPunto" disabled title="' + (PSIT_DIRECTO ? 'Lo pasa directamente al Punto de Situación (PSIT), que detecta la célula' : 'Lo pasa al Punto de Situación (PSIT) a través de META, que detecta la célula') + '"><span class="i">★</span><span>Al PSIT<small>punto de situación</small></span></button>' : '') + botonRubrica(m) + '</div>' +
       '<div class="utiles"><button type="button" id="verDet"' + (vistos[claveMensaje(m)] ? ' class="visto-on" title="Pulsa para quitar la marca">✓ Visto' : ' title="Marcar como visto (tecla V con la ficha ampliada)">✓ Marcar visto') + '</button>' + botonLeido(m) + '<span class="sepu"></span>' +
@@ -2805,6 +2808,8 @@
     if ($('msgAnt')) { $('msgAnt').addEventListener('click', function () { irMensaje(-1); }); $('msgSig').addEventListener('click', function () { irMensaje(1); }); }
     if ($('abrirMensadef')) $('abrirMensadef').addEventListener('click', function () { localizarEnMensadef(m); });
     if ($('aDistribuir')) $('aDistribuir').addEventListener('click', function () { ventanaDistribuir(m); });
+    if ($('aModificar')) $('aModificar').addEventListener('click', function () { ventanaRedactar(m); });
+    if ($('aPasarCel')) $('aPasarCel').addEventListener('click', function () { ventanaPasarCelula(m); });
     if ($('aResponder')) $('aResponder').addEventListener('click', function () {
       // 13/11/2026: la pantalla de respuesta de MENSADEF tiene su dirección (dada por el usuario):
       // <ámbito>/SitePages/ambito.aspx#/responder_mensaje/<IdMensaje>?idBuzonCelula=<IdBuzonCelula>. Si falta algún dato,
@@ -3127,6 +3132,326 @@
       try { pintarTabla(); } catch (e) { /* la lista se repinta al volver */ }
       return true;
     });
+  }
+  // ---------- ✍ Redactar oficio (10/12/2026, pedido por el usuario: crear y modificar borradores, pasarlos a la célula y a
+  // firma; SENDERO NUNCA envía, registra ni borra) ----------
+  // Como la aplicación (escucha v9 del 10/12/2026):
+  // - Listas: GET ambito/DatosEstaticosMensaje?idUsuario (prioridades, tipos, usos, campos obligatorios por tipo, autoridades
+  //   que firman, células), ambito/UsuarioFavoritos?idUsuario (Modelo.UsuariosFavoritos), listadestinatarios/
+  //   ListasDestinatariosObtener (ListaElementos[].DestinatariosLista), estructuraorganica/BuscarAutoridad?nombreAutoridadBuscar
+  //   &seguimiento=false y delegado/DelegadosPorIdAutoridad?idAutoridad (ListaUsuariosDelegados[].ListaMotivos).
+  // - Crear: POST mensaje/Crear {Asunto, DestinatarioExterno:null, Destinatarios:[{IDTipoDestinatario, IdAmbito, Email, Nombre,
+  //   IdAutoridadLdap}], DestinatariosCopia, CodigoTipoEstadoMensaje:1, CodigoTipoMensaje, CodigoTipoUso, IdAutoridad,
+  //   CodigoTipoMensajeES:2, CreadoPor, AnexosFisicos:[], IdDelegado, IdMotivo, IdUsuarioAccidental, EsSuplencia:false,
+  //   IdCelulaOrigen, Cuerpo, SREF, NREF} → {ID, IdMensaje, CarpetaTemporalUrl}. La prioridad no va al crear: va con Guardar.
+  // - Modificar: GET mensaje/ObtenerCuerpo?modoVer=false y PUT mensaje/Guardar {ID, Asunto, CodigoPrioridad, CodigoTipoMensaje,
+  //   CodigoTipoUso, IdAutoridad, IdCelulaOrigen, SREF, NREF, Cuerpo, ListaSP, IdElementoSP, ModificadoPor, Destinatarios:[{
+  //   IDTipoDestinatario, IDValor, Nombre}], DestinatariosCopia, AnexosFisicos:[], AnexosEliminados, IdDelegado, IdMotivo,
+  //   Seguimiento:false, IdUsuarioAccidental, EsSuplencia:false}.
+  // - Anexos: en el SharePoint del ámbito, carpeta SMDMDDocumentosTemporales/<carpeta> (folders/addUsingPath), subir el archivo
+  //   (files/add), en su elemento {AnexoDigitalFirma:false, Title} y PUT mensaje/MoverAnexos?id, que los une al mensaje.
+  // - Pasar a la célula: GET ambito/DatosEstaticosDistribucionInternaSalida?idUsuario y POST mensajeDistribucionInternaSalida/
+  //   Crear {IdMensaje, IdEstado:null, IdTipoMotivoDistribucion, IdTipoVisibilidad, IdUsuarioRemitente, BuzonPersonal,
+  //   IdUsuarioFavoritoSeleccionado}. Pasar a firma: el «Pasar a rúbrica» de siempre (mensaje/EnvioAPortafirmas).
+  // - Constancia (pedida por el usuario): comentario «✍ Redactado con SENDERO por …» / «✏ Modificado con SENDERO por …».
+  var REDACTAR = true;
+  var datosRed = null, favsRed = null, listasRed = null, datosSal = null;
+  var nn = function (v) { return v == null ? '' : String(v); };
+  function cargarDatosRed() {
+    var q = { idUsuario: apiCtx.idUsuario, emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url };
+    return Promise.all([
+      datosRed ? Promise.resolve(datosRed) : pedirApi('ambito/DatosEstaticosMensaje', q).then(function (d) { datosRed = d || {}; return datosRed; }),
+      favsRed ? Promise.resolve(favsRed) : pedirApi('ambito/UsuarioFavoritos', q).then(function (d) { favsRed = ((d && d.Modelo && d.Modelo.UsuariosFavoritos) || []).filter(Boolean); return favsRed; }, function () { favsRed = []; return favsRed; }),
+      listasRed ? Promise.resolve(listasRed) : pedirApi('listadestinatarios/ListasDestinatariosObtener', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, indicePagina: 1, tamanoPagina: 100, busqueda: '' })
+        .then(function (d) { listasRed = ((d && d.ListaElementos) || []).filter(Boolean); return listasRed; }, function () { listasRed = []; return listasRed; })
+    ]);
+  }
+  // Tipo de destinatario «autoridad» (id de MENSADEF) para lo que se elige con el buscador: se toma de favoritos y listas
+  function tipoAutoridad() {
+    var todos = (favsRed || []).concat.apply(favsRed || [], (listasRed || []).map(function (l) { return l.DestinatariosLista || []; }));
+    var a = todos.filter(function (d) { return /autoridad/i.test(nn(d.TipoDestinatario)) && (d.IdTipoDestinatario || d.IDTipoDestinatario); })[0];
+    return a ? (a.IdTipoDestinatario || a.IDTipoDestinatario) : '';
+  }
+  // Un destinatario en SENDERO: { nombre, tipo, valor, ambito, email, ldap }
+  var destDe = function (d) { return { nombre: nn(d.Nombre || d.nombre).trim(), tipo: d.IdTipoDestinatario || d.IDTipoDestinatario || '', valor: d.IDValor || d.IdValor || '', ambito: d.IdAmbito || '', email: d.Email || '', ldap: d.IdAutoridadLdap || '' }; };
+  var destDeLdap = function (a) { return { nombre: nn(a.Nombre).trim() + (a.Abreviatura && nn(a.Nombre).indexOf(a.Abreviatura) < 0 ? ' (' + a.Abreviatura + ')' : ''), tipo: tipoAutoridad(), valor: '', ambito: a.IdAmbito || '', email: a.Email || '', ldap: a.IdAutoridad || '' }; };
+  var paraCrear = function (d) { var o = { IDTipoDestinatario: d.tipo || null, IdAmbito: d.ambito || null, Email: d.email || '', Nombre: d.nombre, IdAutoridadLdap: d.ldap || null }; if (d.valor) o.IDValor = d.valor; return o; };
+  var paraGuardar = function (d) { var o = { IDTipoDestinatario: d.tipo || null, IDValor: d.valor || null, Nombre: d.nombre }; if (!d.valor) { o.IdAmbito = d.ambito || null; o.Email = d.email || ''; o.IdAutoridadLdap = d.ldap || null; } return o; };
+  var mismaDest = function (a, b) { return (a.valor && a.valor === b.valor) || (a.ldap && a.ldap === b.ldap) || (!a.valor && !a.ldap && a.nombre === b.nombre); };
+  // Texto con formato: solo párrafos, saltos, negrita, cursiva, subrayado y listas (todo lo demás se quita)
+  function limpiarHtml(h) {
+    // En un documento aparte (inerte): ni scripts ni imágenes se cargan mientras se limpia
+    var doc = document.implementation.createHTMLDocument(''), d = doc.createElement('div'); d.innerHTML = String(h || '');
+    var OK = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, DIV: 1 };
+    var pasar = function (n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) return;
+        if (c.nodeType !== 1 || !OK[c.tagName]) { if (/^(SCRIPT|STYLE|IMG|IFRAME|OBJECT|EMBED|SVG|VIDEO|AUDIO)$/i.test(c.tagName || '')) { n.removeChild(c); return; } var t = doc.createTextNode(c.textContent || ''); n.replaceChild(t, c); return; }
+        while (c.attributes.length) c.removeAttribute(c.attributes[0].name);
+        if (c.tagName === 'DIV') { var p = doc.createElement('p'); while (c.firstChild) p.appendChild(c.firstChild); n.replaceChild(p, c); c = p; }
+        pasar(c);
+      });
+    };
+    pasar(d); return d.innerHTML.trim();
+  }
+  var nuevaGuid = function () { try { return crypto.randomUUID(); } catch (e) { return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); } };
+  // SharePoint del ámbito (misma página): clave de escritura y envío
+  var digestRed = null;
+  function spEscribir(ruta, cuerpo, extra) {
+    var base = web.url.replace(/\/$/, '');
+    var dg = digestRed && digestRed.hasta > Date.now() ? Promise.resolve(digestRed.v) : fetch(base + '/_api/contextinfo', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+      .then(function (r) { if (!r.ok) throw new Error('Colabora de MENSADEF no da la clave de escritura (HTTP ' + r.status + ')'); return r.json(); })
+      .then(function (d) { var i = (d.d || d).GetContextWebInformation || d.d || d; digestRed = { v: i.FormDigestValue, hasta: Date.now() + 20 * 60000 }; return digestRed.v; });
+    return dg.then(function (v) {
+      var hs = Object.assign({ Accept: 'application/json;odata=verbose', 'X-RequestDigest': v }, extra || {});
+      if (cuerpo && !(cuerpo instanceof ArrayBuffer) && typeof cuerpo === 'object') { hs['Content-Type'] = 'application/json;odata=verbose'; cuerpo = JSON.stringify(cuerpo); }
+      return fetch(base + '/_api/' + ruta, { method: 'POST', credentials: 'same-origin', headers: hs, body: cuerpo == null ? undefined : cuerpo });
+    }).then(function (r) {
+      if (!r.ok) return r.text().catch(function () { return ''; }).then(function (t) { var m = ''; try { var j = JSON.parse(t); m = j.error && (j.error.message && (j.error.message.value || j.error.message)) || ''; } catch (e) { /* */ } throw new Error('HTTP ' + r.status + (m ? ': ' + String(m).slice(0, 200) : '')); });
+      return r.status === 204 ? {} : r.json().then(function (d) { return d.d || d; }, function () { return {}; });
+    });
+  }
+  // Sube los anexos a la carpeta temporal del mensaje y se los une (MoverAnexos)
+  function subirAnexos(idMensaje, carpeta, archivos, avance) {
+    if (!archivos.length) return Promise.resolve([]);
+    var sitio = new URL(web.url).pathname.replace(/\/$/, ''), ruta = carpeta && /SMDMDDocumentosTemporales/i.test(carpeta) ? decodeURIComponent(new URL(carpeta, location.href).pathname) : sitio + '/SMDMDDocumentosTemporales/' + (carpeta || nuevaGuid());
+    var lit = function (v) { return "'" + String(v).replace(/'/g, "''") + "'"; };
+    var fallos = [];
+    return spEscribir("web/folders/addUsingPath(DecodedUrl=" + lit(ruta) + ",overwrite=false)").catch(function () { /* ya existía */ }).then(function () {
+      return archivos.reduce(function (p, a, i) { return p.then(function () {
+        if (avance) avance('Subiendo anexo ' + (i + 1) + ' de ' + archivos.length + '…');
+        return a.file.arrayBuffer().then(function (buf) {
+          return spEscribir("web/getFolderByServerRelativeUrl(" + lit(ruta) + ")/files/add(url=" + lit(a.file.name) + ",overwrite=true)", buf);
+        }).then(function () {
+          return fetch(web.url.replace(/\/$/, '') + "/_api/web/getFileByServerRelativeUrl(" + encodeURIComponent(lit(ruta + '/' + a.file.name)) + ")/ListItemAllFields", { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+            .then(function (r) { if (!r.ok) throw new Error('no encuentro el archivo subido (HTTP ' + r.status + ')'); return r.json(); });
+        }).then(function (d) {
+          var it = d.d || d, md = it.__metadata || {};
+          if (!md.uri) return;
+          return spEscribir(md.uri.replace(/^.*?\/_api\//, ''), { __metadata: { type: md.type }, AnexoDigitalFirma: false, Title: a.titulo || a.file.name.replace(/\.[^.]+$/, '') }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+        }).catch(function (e) { fallos.push(a.file.name + ' (' + (e.message || e) + ')'); });
+      }); }, Promise.resolve());
+    }).then(function () {
+      if (fallos.length === archivos.length) throw new Error('no se ha podido subir ningún anexo: ' + fallos.join('; '));
+      if (avance) avance('Uniendo los anexos al mensaje…');
+      return escribirApi('mensaje/MoverAnexos', qUsuario() + '&id=' + encodeURIComponent(idMensaje), '{}', 'unir los anexos al mensaje', 'PUT').then(function () { return fallos; });
+    });
+  }
+  var esBorradorSalida = function (m) {
+    if (!REDACTAR || !m || !m._api || (m._x || {}).__es !== 'Salida') return false;
+    var e = nn(m.MensajeEstado) + ' ' + nn((m._x || {}).NombreEstadoUltimaDistribucionSalida);
+    return /borrador|pendiente de validar|validaci|en elaboraci/i.test(e) && !/registrad|enviad|firmad|entregad/i.test(e) && !(m._x || {}).NumeroRegistroSalida;
+  };
+  // El formulario: m = null (nuevo) o un mensaje de salida en borrador (modificar)
+  function ventanaRedactar(m) {
+    var viejo = $('redModal'); if (viejo) viejo.parentNode.removeChild(viejo);
+    var v = document.createElement('div'); v.id = 'redModal';
+    v.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 12px';
+    v.innerHTML = '<div class="card" style="max-width:900px;width:100%;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.35)"><div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px">' +
+      '<b style="color:#12315a">' + (m ? '✏ Modificar el borrador' : '✍ Redactar oficio') + '</b><span class="small muted">· queda como <b>borrador</b> en MENSADEF; SENDERO no envía ni registra</span><button type="button" id="redCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
+      '<div id="redCuerpo" class="muted">Cargando las listas de MENSADEF…</div></div>';
+    document.body.appendChild(v);
+    var cerrar = function () { if (v.parentNode) v.parentNode.removeChild(v); document.removeEventListener('keydown', tecla, true); };
+    var tecla = function (e) { if (e.key === 'Escape' && !($('redGuardar') && $('redGuardar').disabled)) { e.stopPropagation(); if (confirm('¿Cerrar sin guardar?')) cerrar(); } };
+    document.addEventListener('keydown', tecla, true);
+    $('redCerrar').addEventListener('click', function () { if (!$('redForm') || confirm('¿Cerrar sin guardar?')) cerrar(); });
+    var cuerpoP = m ? pedirApi('mensaje/ObtenerCuerpo', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, id: m.MensajeId, modoVer: 'false' }) : Promise.resolve(null);
+    Promise.all([cargarDatosRed(), cuerpoP, miNombre()]).then(function (r) {
+      var D = r[0][0], favs = r[0][1], listas = r[0][2], j = r[1], yo = r[2];
+      var sel = function (id, l, actual, vacio) { return '<select id="' + id + '">' + (vacio ? '<option value="">' + vacio + '</option>' : '') + l.map(function (x) { return '<option value="' + esc(x.ID != null ? x.ID : x.IdCelula) + '"' + (String(x.ID != null ? x.ID : x.IdCelula) === String(actual) ? ' selected' : '') + '>' + esc(x.Nombre || x.NombreCompleto || '') + '</option>'; }).join('') + '</select>'; };
+      var cels = (D.Celulas || []).filter(function (c) { return c && !c.Deshabilitada; }), auts = (D.AutoridadesFirma || []).filter(function (a) { return a && !a.Deshabilitada; });
+      if (!cels.length || !auts.length) { $('redCuerpo').innerHTML = '<p class="mal">MENSADEF no te da células o autoridades con las que redactar.</p>'; return; }
+      var mia = leer('miCelula', ''), celDef = j ? j.IdCelulaOrigen : ((cels.filter(function (c) { return c.Nombre === mia || c.NombreBandeja === mia; })[0] || cels.filter(function (c) { return String(c.IdCelula) === String(D.IdCelulaReferenciaSalida); })[0] || cels[0]).IdCelula);
+      var primero = function (l) { return l && l[0] ? l[0].ID : ''; };
+      var dest = j ? (j.Destinatarios || []).map(destDe) : [], copia = j ? (j.DestinatariosCopia || []).map(destDe) : [];
+      var anexosYa = j ? (j.AnexosDigitales || []).filter(Boolean) : [], quitar = {}, nuevos = [];
+      $('redCuerpo').className = '';
+      $('redCuerpo').innerHTML = '<div id="redForm">' +
+        '<div class="fila" style="flex-wrap:wrap;gap:10px"><label>Célula de origen' + sel('redCel', cels.map(function (c) { return { ID: c.IdCelula, Nombre: c.Nombre }; }), celDef) + '</label>' +
+        '<label>Firma' + sel('redAut', auts.map(function (a) { return { ID: a.ID, Nombre: a.NombreCompleto }; }), j ? j.IdAutoridad : auts[0].ID) + '</label><label>Como<select id="redDel"><option value="">…</option></select></label></div>' +
+        '<div class="fila" style="flex-wrap:wrap;gap:10px"><label>Tipo' + sel('redTipo', D.TiposMensaje || [], j ? j.CodigoTipoMensaje : primero(D.TiposMensaje)) + '</label>' +
+        '<label>Uso' + sel('redUso', D.TiposUso || [], j ? j.CodigoTipoUso : primero(D.TiposUso)) + '</label><label>Prioridad' + sel('redPrio', D.Prioridades || [], j ? j.CodigoPrioridad : primero(D.Prioridades)) + '</label></div>' +
+        ['dest', 'copia'].map(function (k) {
+          return '<div class="redDest" data-k="' + k + '"><b>' + (k === 'dest' ? 'Destinatarios' : 'Con copia') + '</b> <span class="redChips" id="redChips_' + k + '"></span>' +
+            '<div class="fila" style="flex-wrap:wrap;gap:6px;margin-top:4px"><input class="redBusca" placeholder="Buscar autoridad (nombre o siglas)" size="28"><button type="button" class="redBuscar">🔎 Buscar</button>' +
+            (favs.length ? '<select class="redFav"><option value="">★ Favoritos…</option>' + favs.map(function (f, i) { return '<option value="' + i + '">' + esc(f.Nombre) + '</option>'; }).join('') + '</select>' : '') +
+            (listas.length ? '<select class="redLista"><option value="">📋 Listas de destinatarios…</option>' + listas.map(function (l, i) { return '<option value="' + i + '">' + esc(l.Nombre) + ' (' + (l.DestinatariosLista || []).length + ')</option>'; }).join('') + '</select>' : '') +
+            '</div><div class="redRes small"></div></div>';
+        }).join('') +
+        '<div class="fila" style="flex-wrap:wrap;gap:10px"><label>S/REF<input id="redSref" size="30" value="' + esc(j ? nn(j.SREF) : '') + '"></label><label>N/REF<input id="redNref" size="30" value="' + esc(j ? nn(j.NREF) : '') + '"></label></div>' +
+        '<label style="display:block">Asunto<input id="redAsunto" style="width:100%" maxlength="255" value="' + esc(j ? nn(j.Asunto) : '') + '"></label>' +
+        '<div style="margin-top:6px"><b>Texto</b> <span class="redBarra"><button type="button" data-cmd="bold"><b>N</b></button><button type="button" data-cmd="italic"><i>K</i></button><button type="button" data-cmd="underline"><u>S</u></button><button type="button" data-cmd="insertUnorderedList">• Lista</button><button type="button" data-cmd="insertOrderedList">1. Lista</button></span>' +
+        '<div id="redTexto" contenteditable="true" style="min-height:160px;border:1px solid #c9d6e6;border-radius:8px;padding:8px;background:#fff;margin-top:4px"></div></div>' +
+        '<div style="margin-top:8px"><b>📎 Anexos digitales</b> <input type="file" id="redArch" multiple><div id="redAnexos" class="small"></div></div>' +
+        '<div class="acciones" style="margin-top:10px"><button type="button" class="prim" id="redRevisar">Revisar y guardar…</button><span id="redMsg" class="small"></span></div></div>' +
+        '<div id="redResumen" hidden></div>';
+      // El texto que viene de MENSADEF se limpia antes de ponerlo en el editor
+      $('redTexto').innerHTML = j ? limpiarHtml(nn(j.Cuerpo)) : '';
+      Array.prototype.forEach.call(v.querySelectorAll('[data-cmd]'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); document.execCommand(b.getAttribute('data-cmd')); }); });
+      // Firma: titular o por delegación (delegado/DelegadosPorIdAutoridad); sin delegación conocida, se avisa
+      var delegs = [];
+      var cargarDel = function () {
+        var idA = $('redAut').value, a = auts.filter(function (x) { return String(x.ID) === idA; })[0] || {};
+        var titular = String(a.IdUsuario || '').toLowerCase() === String(apiCtx.idUsuario || '').toLowerCase();
+        $('redDel').innerHTML = '<option value="">Cargando…</option>';
+        pedirApi('delegado/DelegadosPorIdAutoridad', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, idAutoridad: idA }).then(function (l) {
+          var x = (Array.isArray(l) ? l : [l]).filter(Boolean)[0] || {};
+          delegs = (x.ListaUsuariosDelegados || []).filter(function (u) { return String(u.IdUsuario || '').toLowerCase() === String(apiCtx.idUsuario || '').toLowerCase() || (u.EmailUsuario && apiCtx.email && u.EmailUsuario.toLowerCase() === apiCtx.email.toLowerCase()); });
+          var ops = (titular ? ['<option value="">Titular</option>'] : []).concat([].concat.apply([], delegs.map(function (u, i) { return (u.ListaMotivos || []).map(function (mo) { return '<option value="' + i + '|' + esc(mo.IdMotivo) + '"' + (j && String(j.IdDelegado || '') === String(u.IdDelegado) ? ' selected' : '') + '>Por delegación · ' + esc(mo.Nombre || mo.LiteralMotivo || '') + '</option>'; }); })));
+          $('redDel').innerHTML = ops.length ? ops.join('') : '<option value="">⚠ No figuras como delegado</option>';
+        }, function () { $('redDel').innerHTML = titular ? '<option value="">Titular</option>' : '<option value="">⚠ No se pudo leer la delegación</option>'; });
+      };
+      $('redAut').addEventListener('change', cargarDel); cargarDel();
+      // Destinatarios
+      var listaDe = { dest: dest, copia: copia };
+      var pintarChips = function () {
+        ['dest', 'copia'].forEach(function (k) {
+          $('redChips_' + k).innerHTML = listaDe[k].map(function (d, i) { return '<span class="chip on">' + esc(d.nombre) + ' <a href="#" data-quita="' + k + '|' + i + '" title="Quitar">✕</a></span>'; }).join(' ') || '<span class="muted small">(ninguno)</span>';
+          Array.prototype.forEach.call($('redChips_' + k).querySelectorAll('[data-quita]'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); var p = a.getAttribute('data-quita').split('|'); listaDe[p[0]].splice(+p[1], 1); pintarChips(); }); });
+        });
+      };
+      var anadir = function (k, d) { if (!d.nombre || listaDe[k].some(function (x) { return mismaDest(x, d); })) return; listaDe[k].push(d); pintarChips(); };
+      Array.prototype.forEach.call(v.querySelectorAll('.redDest'), function (caja) {
+        var k = caja.getAttribute('data-k'), res = caja.querySelector('.redRes');
+        var buscar = function () {
+          var t = caja.querySelector('.redBusca').value.trim(); if (t.length < 2) { res.textContent = 'Escribe al menos 2 letras.'; return; }
+          res.textContent = 'Buscando…';
+          pedirApi('estructuraorganica/BuscarAutoridad', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, nombreAutoridadBuscar: t, seguimiento: 'false' }).then(function (l) {
+            l = (Array.isArray(l) ? l : []).filter(function (a) { return a && !a.deshabilitado && a.habilitadaComoDestinatario !== false; }).slice(0, 15);
+            if (!tipoAutoridad()) { res.innerHTML = '<span class="mal">No sé con qué tipo manda MENSADEF las autoridades del buscador: elige de ★ Favoritos o 📋 Listas.</span>'; return; }
+            res.innerHTML = l.length ? l.map(function (a, i) { return '<a href="#" data-a="' + i + '">＋ ' + esc(a.Nombre) + (a.Abreviatura ? ' (' + esc(a.Abreviatura) + ')' : '') + (a.NombrePersona ? ' <span class="muted">· ' + esc(a.NombrePersona) + '</span>' : '') + '</a>'; }).join('<br>') : 'No hay ninguna con ese nombre.';
+            Array.prototype.forEach.call(res.querySelectorAll('[data-a]'), function (x) { x.addEventListener('click', function (e) { e.preventDefault(); anadir(k, destDeLdap(l[+x.getAttribute('data-a')])); }); });
+          }, function (e) { res.innerHTML = '<span class="mal">' + esc(e.message || e) + '</span>'; });
+        };
+        caja.querySelector('.redBuscar').addEventListener('click', buscar);
+        caja.querySelector('.redBusca').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+        var f = caja.querySelector('.redFav'); if (f) f.addEventListener('change', function () { if (f.value !== '') anadir(k, destDe(favs[+f.value])); f.value = ''; });
+        var li = caja.querySelector('.redLista'); if (li) li.addEventListener('change', function () { if (li.value !== '') (listas[+li.value].DestinatariosLista || []).forEach(function (d) { anadir(k, destDe(d)); }); li.value = ''; });
+      });
+      pintarChips();
+      // Anexos: los que ya tiene (se pueden quitar) y los nuevos (con su título)
+      var pintarAnexos = function () {
+        $('redAnexos').innerHTML = anexosYa.map(function (a, i) { return '<div><label class="check"><input type="checkbox" data-quitar="' + i + '"' + (quitar[i] ? ' checked' : '') + '> quitar</label> ' + esc(a.Titulo || a.Nombre || 'anexo') + ' <span class="muted">(ya en el mensaje)</span></div>'; }).join('') +
+          nuevos.map(function (a, i) { return '<div>＋ <input data-tit="' + i + '" value="' + esc(a.titulo) + '" size="40" title="Título del anexo"> <span class="muted">' + esc(a.file.name) + ' · ' + (a.file.size > 1048576 ? (a.file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(a.file.size / 1024)) + ' KB') + '</span> <a href="#" data-qn="' + i + '">✕</a></div>'; }).join('');
+        Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-quitar]'), function (c) { c.addEventListener('change', function () { quitar[+c.getAttribute('data-quitar')] = c.checked; }); });
+        Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-tit]'), function (c) { c.addEventListener('input', function () { nuevos[+c.getAttribute('data-tit')].titulo = c.value; }); });
+        Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-qn]'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); nuevos.splice(+a.getAttribute('data-qn'), 1); pintarAnexos(); }); });
+      };
+      $('redArch').addEventListener('change', function () { Array.prototype.forEach.call(this.files, function (f) { nuevos.push({ file: f, titulo: f.name.replace(/\.[^.]+$/, '') }); }); this.value = ''; pintarAnexos(); });
+      pintarAnexos();
+      // Campos obligatorios según el tipo (TiposMensajesCampos de MENSADEF), además de asunto, destinatario y texto
+      var obligatorios = function () {
+        var tn = ((D.TiposMensaje || []).filter(function (t) { return String(t.ID) === $('redTipo').value; })[0] || {}).Nombre;
+        var c = ((D.TiposMensajesCampos || []).filter(function (x) { return x.Nombre === tn; })[0] || {}).Campos || [];
+        return c.filter(function (x) { return x.Obligatorio === true || /^(true|1|s[ií])$/i.test(String(x.Obligatorio)); }).map(function (x) { return normal(x.Nombre); });
+      };
+      var datos = function () {
+        var dl = $('redDel').value, dp = dl ? dl.split('|') : null, del = dp ? delegs[+dp[0]] : null;
+        return { cel: $('redCel').value, aut: $('redAut').value, idDelegado: del ? del.IdDelegado : null, idMotivo: dp ? Number(dp[1]) : null,
+          tipo: $('redTipo').value, uso: $('redUso').value, prio: $('redPrio').value, sref: $('redSref').value.trim(), nref: $('redNref').value.trim(),
+          asunto: $('redAsunto').value.trim(), texto: limpiarHtml($('redTexto').innerHTML), dest: listaDe.dest.slice(), copia: listaDe.copia.slice() };
+      };
+      $('redRevisar').addEventListener('click', function () {
+        var x = datos(), faltan = [];
+        if (!x.asunto) faltan.push('el asunto'); if (!x.dest.length) faltan.push('algún destinatario'); if (!$('redTexto').textContent.trim()) faltan.push('el texto');
+        var ob = obligatorios();
+        if (ob.some(function (n) { return /s\W*ref|su ref/.test(n); }) && !x.sref) faltan.push('S/REF (obligatorio en este tipo)');
+        if (ob.some(function (n) { return /n\W*ref|nuestra ref/.test(n); }) && !x.nref) faltan.push('N/REF (obligatorio en este tipo)');
+        if (faltan.length) { $('redMsg').innerHTML = '<span class="mal">Falta ' + esc(faltan.join(', ')) + '.</span>'; return; }
+        var txt = function (id) { var s = $(id); return s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''; };
+        $('redForm').hidden = true; $('redResumen').hidden = false;
+        $('redResumen').innerHTML = '<p><b>Comprueba antes de guardar en MENSADEF</b> (queda como <b>borrador</b>; no se envía):</p><dl class="ficha-campos">' +
+          [['Célula de origen', txt('redCel')], ['Firma', txt('redAut') + ' · ' + txt('redDel')], ['Tipo · uso · prioridad', txt('redTipo') + ' · ' + txt('redUso') + ' · ' + txt('redPrio')],
+            ['Destinatarios', x.dest.map(function (d) { return d.nombre; }).join(' · ')], ['Con copia', x.copia.map(function (d) { return d.nombre; }).join(' · ')], ['S/REF', x.sref], ['N/REF', x.nref], ['Asunto', x.asunto],
+            ['Anexos', nuevos.map(function (a) { return '＋ ' + a.titulo; }).concat(anexosYa.filter(function (a, i) { return quitar[i]; }).map(function (a) { return '✕ quitar ' + (a.Titulo || a.Nombre); })).join(' · ')]]
+            .filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+          '<div style="border:1px solid #d3dce8;border-radius:8px;padding:8px;max-height:220px;overflow:auto;background:#fff">' + x.texto + '</div>' +
+          '<div class="acciones" style="margin-top:10px"><button type="button" id="redVolver">← Volver a editar</button><button type="button" class="prim" id="redGuardar">💾 ' + (m ? 'Guardar los cambios' : 'Guardar el borrador') + ' en MENSADEF</button><span id="redEstado" class="small"></span></div>';
+        $('redVolver').addEventListener('click', function () { $('redResumen').hidden = true; $('redForm').hidden = false; });
+        $('redGuardar').addEventListener('click', function () { this.disabled = true; $('redVolver').disabled = true; guardar(x); });
+      });
+      var estado = function (t) { if ($('redEstado')) $('redEstado').innerHTML = t; };
+      var firmaConst = function (que) { var a = new Date(); return que + ' con SENDERO por ' + yo + ' el ' + a.toLocaleDateString('es-ES') + ' a las ' + dosCifras(a.getHours()) + ':' + dosCifras(a.getMinutes()); };
+      var guardar = function (x) {
+        var idMensaje, idInterno, carpeta, ficha;
+        var paso = m ? Promise.resolve(j) : (estado('Creando el borrador en MENSADEF…'), escribirApi('mensaje/Crear', qUsuario(), JSON.stringify({
+          Asunto: x.asunto, DestinatarioExterno: null, Destinatarios: x.dest.map(paraCrear), DestinatariosCopia: x.copia.map(paraCrear), CodigoTipoEstadoMensaje: 1,
+          CodigoTipoMensaje: Number(x.tipo), CodigoTipoUso: Number(x.uso), IdAutoridad: x.aut, CodigoTipoMensajeES: 2, CreadoPor: apiCtx.idUsuario, AnexosFisicos: [],
+          IdDelegado: x.idDelegado, IdMotivo: x.idMotivo, IdUsuarioAccidental: null, EsSuplencia: false, IdCelulaOrigen: x.cel, Cuerpo: x.texto, SREF: x.sref, NREF: x.nref }), 'crear el borrador').then(function (rr) {
+          if (rr && (rr.Correcto === false || rr.correcto === false)) throw new Error(rr.MensajeInformativo || 'MENSADEF no lo ha aceptado');
+          idMensaje = rr && (rr.IdMensaje || rr.idMensaje); carpeta = rr && (rr.CarpetaTemporalUrl || rr.carpetaTemporalUrl); idInterno = rr && (rr.ID || rr.Id);
+          if (!idMensaje) throw new Error('MENSADEF no ha devuelto el número del mensaje');
+          return pedirApi('mensaje/ObtenerCuerpo', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, id: idMensaje, modoVer: 'false' });
+        }));
+        paso.then(function (jj) {
+          ficha = jj || {}; if (m) { idMensaje = m.MensajeId; idInterno = ficha.ID; }
+          // Al crear, la prioridad se pone con «Guardar» (como en MENSADEF); al modificar, todo va en «Guardar»
+          var hace = m || String(x.prio) !== String(ficha.CodigoPrioridad == null ? x.prio : ficha.CodigoPrioridad);
+          if (!hace) return;
+          estado(m ? 'Guardando los cambios en MENSADEF…' : 'Poniendo la prioridad…');
+          return escribirApi('mensaje/Guardar', qUsuario(), JSON.stringify({ ID: ficha.ID || idInterno, Asunto: x.asunto, CodigoPrioridad: String(x.prio), CodigoTipoMensaje: String(x.tipo), CodigoTipoUso: String(x.uso),
+            IdAutoridad: x.aut, IdCelulaOrigen: x.cel, SREF: x.sref, NREF: x.nref, Cuerpo: x.texto, ListaSP: ficha.ListaSP || '', IdElementoSP: ficha.IdElementoSP || 0, ModificadoPor: apiCtx.idUsuario,
+            Destinatarios: x.dest.map(paraGuardar), DestinatariosCopia: x.copia.map(paraGuardar), AnexosFisicos: ficha.AnexosFisicos || [], AnexosEliminados: anexosYa.filter(function (a, i) { return quitar[i]; }),
+            IdDelegado: x.idDelegado, IdMotivo: x.idMotivo, Seguimiento: !!ficha.Seguimiento, IdUsuarioAccidental: null, EsSuplencia: false }), m ? 'guardar el borrador' : 'poner la prioridad', 'PUT').then(function (rr) {
+            if (rr && (rr.Correcto === false || rr.correcto === false)) throw new Error(rr.MensajeInformativo || 'MENSADEF no lo ha aceptado');
+          });
+        }).then(function () {
+          return subirAnexos(idMensaje, carpeta || ficha.ID || idInterno, nuevos, estado);
+        }).then(function (fallosAnexos) {
+          estado('Dejando constancia…');
+          return comentarEnMensadef({ MensajeId: idMensaje }, firmaConst(m ? '✏ Modificado' : '✍ Redactado')).catch(function () { return null; }).then(function () { return fallosAnexos; });
+        }).then(function (fallosAnexos) {
+          if (m) { m._asunto = x.asunto; m._traza = null; m._cuerpoCompleto = null; }
+          $('redResumen').innerHTML = '<p class="bien">✔ ' + (m ? 'Cambios guardados' : 'Borrador creado') + ' en MENSADEF' + (nuevos.length ? ' con ' + (nuevos.length - (fallosAnexos || []).length) + ' anexo(s)' : '') + '.</p>' +
+            ((fallosAnexos || []).length ? '<p class="mal">No se pudieron subir: ' + esc(fallosAnexos.join('; ')) + '. Añádelos en MENSADEF.</p>' : '') +
+            '<p class="small muted">Queda constancia en sus comentarios. Ahora puedes pasarlo a la célula y, después, a firma.</p><div id="redSig"></div>' +
+            '<div class="acciones"><button type="button" id="redPasar">➡ Pasar a la célula</button><button type="button" id="redFirma">✍ Pasar a firma</button><button type="button" class="prim" id="redFin">Cerrar</button></div>';
+          var mm = m || { MensajeId: idMensaje, _asunto: x.asunto, _api: true, _rubrica: { personal: true }, _personal: true };
+          $('redPasar').addEventListener('click', function () { pasarACelula(mm, $('redSig')); });
+          $('redFirma').addEventListener('click', function () {
+            var b = this; b.disabled = true; mm._rubrica = mm._rubrica || { personal: !mm._idBuzon };
+            pasarARubrica(mm).then(function (info) { $('redSig').innerHTML = '<p class="bien">✔ Pasado a firma.' + (info ? ' ' + esc(info) : '') + '</p><p class="small">Se firma en el Portafirmas con certificado y PIN, como siempre.</p>'; },
+              function (e) { b.disabled = false; $('redSig').innerHTML = '<p class="mal">✕ No se ha pasado a firma: ' + esc(e.message || e) + '</p>'; });
+          });
+          $('redFin').addEventListener('click', function () { cerrar(); if (m && abierto === m) abrir(m); });
+        }).catch(function (e) {
+          estado('<span class="mal">✕ ' + esc(e.message || e) + '</span>' + (idMensaje && !m ? '<br><span class="small">El borrador sí se creó en MENSADEF: revísalo allí.</span>' : ''));
+          if ($('redGuardar')) $('redGuardar').disabled = !!(idMensaje && !m); if ($('redVolver')) $('redVolver').disabled = false;
+        });
+      };
+    }, function (e) { $('redCuerpo').innerHTML = '<p class="mal">No se pudieron leer las listas de MENSADEF: ' + esc(e.message || e) + '</p>'; });
+  }
+  // ➡ Pasar a la célula (borradores de salida): las células favoritas de «distribución interna de salida»
+  function pasarACelula(m, caja) {
+    caja.innerHTML = '<p class="muted">Cargando tus células favoritas…</p>';
+    (datosSal ? Promise.resolve(datosSal) : pedirApi('ambito/DatosEstaticosDistribucionInternaSalida', { idUsuario: apiCtx.idUsuario, emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url }).then(function (d) { datosSal = d || {}; return datosSal; })).then(function (d) {
+      var favs = (d.FavoritosDelUsuario || []).filter(Boolean), mot = d.TiposMotivoDistribucion || [], vis = d.TiposVisibilidadDistribucionInterna || [];
+      if (!favs.length) { caja.innerHTML = '<p class="mal">MENSADEF no te da células favoritas para pasarlo. Añádelas en MENSADEF.</p>'; return; }
+      var visDef = vis.some(function (x) { return Number(x.ID) === 3; }) ? 3 : (vis[0] && vis[0].ID);
+      caja.innerHTML = '<div class="fila" style="flex-wrap:wrap;gap:10px;margin:6px 0"><label>A la célula<select id="pcCel">' + favs.map(function (f, i) { return '<option value="' + i + '">' + esc(f.Nombre) + (f.ResponsableCelula ? ' · ' + esc(f.ResponsableCelula) : '') + '</option>'; }).join('') + '</select></label>' +
+        '<label>Motivo<select id="pcMot">' + mot.map(function (x) { return '<option value="' + esc(x.ID) + '">' + esc(x.Nombre) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Visibilidad<select id="pcVis">' + vis.map(function (x) { return '<option value="' + esc(x.ID) + '"' + (x.ID === visDef ? ' selected' : '') + '>' + esc(x.Nombre) + '</option>'; }).join('') + '</select></label>' +
+        '<button type="button" class="prim" id="pcHacer">➡ Pasar</button></div><div id="pcMsg" class="small"></div>';
+      $('pcHacer').addEventListener('click', function () {
+        var b = this, f = favs[+$('pcCel').value]; b.disabled = true; $('pcMsg').textContent = 'Pasándolo a ' + f.Nombre + '…';
+        escribirApi('mensajeDistribucionInternaSalida/Crear', qUsuario(), JSON.stringify({ IdMensaje: m.MensajeId, IdEstado: null, IdTipoMotivoDistribucion: Number($('pcMot').value), IdTipoVisibilidad: Number($('pcVis').value),
+          IdUsuarioRemitente: apiCtx.idUsuario, BuzonPersonal: !m._idBuzon, IdUsuarioFavoritoSeleccionado: f.ID }), 'pasar el borrador a la célula').then(function (r) {
+          if (r && (r.Correcto === false || r.correcto === false)) throw new Error(r.MensajeInformativo || 'MENSADEF no lo ha aceptado');
+          return miNombre().then(function (yo) { var a = new Date(); return comentarEnMensadef(m, '➡ Pasado a ' + f.Nombre + ' con SENDERO por ' + yo + ' el ' + a.toLocaleDateString('es-ES') + ' a las ' + dosCifras(a.getHours()) + ':' + dosCifras(a.getMinutes())).catch(function () { return null; }); });
+        }).then(function () { $('pcMsg').innerHTML = '<span class="bien">✔ Pasado a ' + esc(f.Nombre) + '.</span> Aparecerá en la bandeja de salida de esa célula al volver a cargar.'; },
+          function (e) { b.disabled = false; $('pcMsg').innerHTML = '<span class="mal">✕ ' + esc(e.message || e) + '</span>'; });
+      });
+    }, function (e) { caja.innerHTML = '<p class="mal">No se pudieron leer las células favoritas: ' + esc(e.message || e) + '</p>'; });
+  }
+  function ventanaPasarCelula(m) {
+    var viejo = $('pcModal'); if (viejo) viejo.parentNode.removeChild(viejo);
+    var v = document.createElement('div'); v.id = 'pcModal';
+    v.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px';
+    v.innerHTML = '<div class="card" style="max-width:700px;width:100%;margin:0"><div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px"><b style="color:#12315a">➡ Pasar el borrador a la célula</b><button type="button" id="pcCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
+      '<p style="margin:0 0 6px"><b>' + esc(m._asunto || '') + '</b></p><div id="pcCaja"></div></div>';
+    document.body.appendChild(v);
+    $('pcCerrar').addEventListener('click', function () { v.parentNode.removeChild(v); });
+    pasarACelula(m, $('pcCaja'));
   }
   // ---------- ↪ Distribuir a otras células (24/11/2026), como la aplicación (escucha v8) ----------
   // GET ambito/DatosEstaticosDistribucionInternaEntrada?idUsuario → tipos de motivo y de visibilidad (asistente básico) y
@@ -3914,7 +4239,7 @@
     if (DISENO !== 'nuevo' || !$('dnLat')) return;
     var p2 = document.querySelector('#detalle .piso2'); if (!p2 || p2.querySelector('.dnGrupos')) return;
     var g = document.createElement('div'); g.className = 'dnGrupos';
-    var grupos = [['Tramitar', ['aDistribuir', 'aResponder', 'aRubrica', 'irRubrica']], ['Seguimiento', ['aColabora', 'aPunto', 'verDet', 'leidoBtn', 'selBandera']], ['Compartir', ['porCorreo', 'imprimirMsg', 'copiarTarea']]];
+    var grupos = [['Tramitar', ['aModificar', 'aPasarCel', 'aDistribuir', 'aResponder', 'aRubrica', 'irRubrica']], ['Seguimiento', ['aColabora', 'aPunto', 'verDet', 'leidoBtn', 'selBandera']], ['Compartir', ['porCorreo', 'imprimirMsg', 'copiarTarea']]];
     grupos.forEach(function (gr) {
       var d = document.createElement('div'); d.className = 'dnGr'; d.innerHTML = '<b>' + gr[0] + '</b><div class="dnAcc"></div>';
       gr[1].forEach(function (id) { var e = $(id); if (e) d.querySelector('.dnAcc').appendChild(e); });
