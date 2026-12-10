@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__escuchaMensadef) { window.__escuchaMensadef(); return; }
-  var VERSION = 8; // se ve en el recuadro y en el resumen, para saber qué favorito se ha pulsado
+  var VERSION = 9; // se ve en el recuadro y en el resumen, para saber qué favorito se ha pulsado
   var reg = [], indice = {};
   try { performance.setResourceTimingBufferSize(5000); } catch (e) { /* sin registro de recursos */ }
 
@@ -111,6 +111,17 @@
     return valorEnvio(o);
   }
   function resumirCuerpo(b) {
+    // v9 (10/12/2026, para «Crear un oficio» desde SENDERO): formularios con archivos (subida de anexos): los NOMBRES de los
+    // campos y, en los archivos, solo el tipo y el tamaño aproximado (nunca el nombre ni el contenido); otros binarios, el tipo
+    try {
+      if (typeof FormData !== 'undefined' && b instanceof FormData) {
+        var cs = []; b.forEach(function (v, k) { cs.push(k + ':' + (typeof v === 'string' ? (/^\s*[\[{]/.test(v) ? (function () { try { return describirEnvio(JSON.parse(v), 1); } catch (e) { return 'texto'; } })() : valorEnvio(v)) : 'archivo (' + ((v && v.type) || 'sin tipo') + (v && v.size ? ', ' + (v.size > 1048576 ? 'más de 1 MB' : 'menos de 1 MB') : '') + ')')); });
+        return 'formulario {' + cs.join(', ') + '}';
+      }
+      if (typeof Blob !== 'undefined' && b instanceof Blob) return 'archivo (' + (b.type || 'sin tipo') + ', ' + (b.size > 1048576 ? 'más de 1 MB' : 'menos de 1 MB') + ')';
+      if (b instanceof ArrayBuffer || (typeof Uint8Array !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(b))) return 'binario (' + ((b.byteLength || 0) > 1048576 ? 'más de 1 MB' : 'menos de 1 MB') + ')';
+      if (typeof URLSearchParams !== 'undefined' && b instanceof URLSearchParams) { var ns = []; b.forEach(function (v, k) { ns.push(k); }); return 'formulario sencillo {' + ns.join(', ') + '}'; }
+    } catch (eF) { /* sigue */ }
     if (!b || typeof b !== 'string') return '';
     var dentro = [];
     b.replace(/^(GET|POST|PATCH|MERGE|PUT|DELETE)\s+(\S.*?)\s+HTTP\/1\.1/gm, function (m, met, u) { dentro.push(met + ' ' + limpiarUrl(u)); });

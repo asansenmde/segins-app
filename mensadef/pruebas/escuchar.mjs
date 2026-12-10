@@ -48,6 +48,10 @@ await p.evaluate(async () => {
   await fetch('https://mensadefapi.mdef.es/api/mensajeDistribucionInternaEntrada/Crear?emailUsuario=persona@et.mde.es', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ IdMensaje: '8d714e44-b2b5-41a8-9780-2228204861b5', AsistenteAvanzado: false, IdTipoVisibilidad: 1, Comentario: 'SECRETO comentario', FechaTope: null,
       CelulasSeleccionadas: [{ IdCelula: 'aa714e44-b2b5-41a8-9780-2228204861b5', Nombre: 'SECRETO CELULA', IdTipoMotivo: 2, Responsables: [{ Id: 5, Nombre: 'SECRETO PERSONA' }] }], UsuariosSeleccionados: [] }) }).catch(() => 0);
+  // v9: subida de un anexo (formulario con archivo): nombres de campos y tipo de archivo; ni nombre ni contenido
+  { const fd = new FormData(); fd.append('IdMensaje', '8d714e44-b2b5-41a8-9780-2228204861b5'); fd.append('Titulo', 'SECRETO titulo del anexo'); fd.append('Datos', JSON.stringify({ EsFirmado: true, Tipo: 2, Nombre: 'SECRETO' }));
+    fd.append('archivo', new File(['%PDF-1.4 SECRETO contenido'], 'SECRETO-nombre.pdf', { type: 'application/pdf' }));
+    await fetch('https://mensadefapi.mdef.es/api/anexo/Subir?emailUsuario=persona@et.mde.es', { method: 'POST', body: fd }).catch(() => 0); }
   sessionStorage.setItem('tokenMensadef', 'eyJhbGciOiJSUzI1NiJ9.SECRETO14.firma');
   await fetch('https://mensadefapi.mdef.es/api/ambito/UsuarioCelulas?idUsuario=77&tipoCelula=-1', { headers: { Authorization: 'Bearer eyJhbGciOiJSUzI1NiJ9.SECRETO14.firma', Accept: 'application/json, text/plain, */*', 'X-Clave': 'SECRETO15-larguisimo' } });
   await fetch('https://mensadefapi.mdef.es/api/buzon/ObtenerBuzonCelula?idCelula=8d714e44-b2b5-41a8-9780-2228204861b5&emailUsuario=persona@et.mde.es&urlColeccionSitio=https%3A%2F%2Fmensadef.mdef.es%2Fambito%2F2SUIGE&indicePagina=0&tamanoPagina=50&tipoES=E&criterioBusqueda=SECRETO&soloPendientes=false',
@@ -56,6 +60,9 @@ await p.evaluate(async () => {
 await p.waitForTimeout(400);
 const t = await p.inputValue('div[style*="2147483647"] textarea');
 console.log(t);
+{ const sub = t.split('\n').filter(l => /anexo\/Subir/.test(l) || /formulario \{/.test(l)).join(' | ');
+  console.log('v9 subida de anexo:', sub.slice(0, 260));
+  if (!/formulario \{IdMensaje:id, Titulo:texto, Datos:\{EsFirmado:true, Tipo:2, Nombre:texto\}, archivo:archivo \(application\/pdf, menos de 1 MB\)\}/.test(t)) console.log('Error: subida de anexo (v9)'); }
 console.log('¿con contenido?', /SECRETO|eyJ|SETEC S|Entrada|asansen|persona@/.test(t.split('\n').slice(2).join('\n')), '| errores:', errs);
 await p.click('[data-a="codigo"]'); await p.waitForTimeout(800);
 const tc = await p.inputValue('div[style*="2147483647"] textarea'); const cod = tc.slice(tc.indexOf('CÓDIGO'));

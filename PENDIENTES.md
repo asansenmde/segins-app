@@ -397,6 +397,9 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      10/12/2026: «Crear un oficio» desde SENDERO (borrador → a la célula → a firma; SENDERO nunca envía ni registra):
+      Escuchar MENSADEF v9 (formularios con archivos: nombres de campos y tipo/tamaño del archivo). PENDIENTE: que el usuario
+      haga en MENSADEF un borrador de prueba con la escucha (crear con anexo, guardar, pasar a la célula, pasar a firma).
       10/12/2026: SENDERO 2026-12-10 · 1 (pruebas): «🧭 Trazabilidad» plegada bajo «Añadir comentario» (y en la ventana del mensaje
       localizado): distribuciones y decretos (de/a, quién decreta, motivo, estado, fecha tope, comentario, deshechas tachadas),
       registros, quién puede verlo, Geiser y «Más datos de MENSADEF». Consultas de la escucha v7 (solo lectura, todas las páginas).
