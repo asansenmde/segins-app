@@ -368,3 +368,19 @@ relación. El detalle no repite lo que ya dice la cabecera del grupo (p. ej. el 
 negociados implicados.
 
 La pantalla ocupa todo el ancho, como META.
+
+## META: sin casilla Estado, enlaces, calendario con periodos y reabrir (11/12/2026, versión 2026-12-11 · 1)
+
+Solo en META (`PROPIO`); el Gestor de Tareas común no cambia.
+- **Sin casilla «Estado» en el formulario.** El estado se cambia con los botones de la ficha («En curso › Terminada»). Si se
+  pone fecha de finalización, la tarea queda terminada; si se quita, vuelve a en curso. La ficha ya no repite la fila «Estado».
+- **Enlaces** (expediente, carpeta, documento…). Van en la columna `Enlaces` de la lista, que se crea en Ajustes con «Crear la
+  columna». Se escribe uno por línea, como «texto | dirección» o solo la dirección. Valen direcciones web, de Colabora (`/…`) y
+  carpetas de red (`\\servidor\carpeta`, se abren como `file://`). En la ficha salen como enlaces que se abren en otra
+  pestaña, y en la ficha impresa como texto.
+- **Calendario con el periodo de cada tarea abierta.** La tarea aparece todos los días desde su fecha de inicio hasta su NLT.
+  El primer día se marca con un borde más grueso y el de la NLT con ⚑ y en negrita. Al pulsar un día salen las NLT de ese día
+  y las tareas «En curso ese día».
+- **Reabrir:** una tarea terminada tiene en su ficha el botón «↺ Reabrir la tarea» (vuelve a en curso y se quita la fecha de
+  finalización).
+

@@ -110,6 +110,9 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
 - **03/12/2026 · Las 6 de IGE 2026-12-03 · 1**: la tabla «Unidad de cada usuario» de cada aplicación solo muestra a quien tiene
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
+- **11/12/2026 · META 2026-12-11 · 1**: sin casilla Estado, enlaces a expedientes y carpetas, calendario con el periodo de cada
+  tarea (inicio → NLT) y botón «Reabrir la tarea». **Pendiente del usuario:** subir META.html y, en Ajustes, «Crear la columna»
+  de Enlaces. (Tareas Colabora: subir también la copia nueva, sin cambios visibles.)
 - **04/12/2026 · Las 6 de IGE 2026-12-04 · 2**: Outlook se abre solo con el aviso de la solicitud de acceso si la página no puede
   enviarlo; pantallas a todo el ancho; primera pestaña agrupada (mes, unidad, SUIGE…). **Pendiente del usuario:** subir las seis
   copias. Recomendado: en Accesos, «🔔 Avisarme por correo» de la lista común de solicitudes (alerta de SharePoint).
