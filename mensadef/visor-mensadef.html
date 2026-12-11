@@ -156,6 +156,8 @@
   .redBarra { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 4px; padding: 4px; background: #f1f5fa; border: 1px solid #c9d6e6; border-radius: 8px; }
   .redBarra button { padding: 3px 8px; min-width: 30px; }
   .redSep { width: 1px; align-self: stretch; background: #c9d6e6; margin: 0 4px; }
+  #redTexto table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+  #redTexto td, #redTexto th { border: 1px solid #8a9bb0; padding: 4px 6px; min-width: 40px; vertical-align: top; }
   details.traza { margin: 10px 0; border: 1px solid #d3dce8; border-radius: 8px; padding: 6px 10px; background: #fbfcfe; }
   details.traza > summary { cursor: pointer; font-weight: 700; color: #12315a; }
   .trzSec { margin: 8px 0 2px; }
@@ -551,7 +553,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-11 · 2';
+  var VERSION = '2026-12-11 · 3';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3185,19 +3187,36 @@
   function limpiarHtml(h) {
     // En un documento aparte (inerte): ni scripts ni imágenes se cargan mientras se limpia
     var doc = document.implementation.createHTMLDocument(''), d = doc.createElement('div'); d.innerHTML = String(h || '');
-    var OK = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, DIV: 1, BLOCKQUOTE: 1 };
+    // 11/12/2026: también tablas y tamaño de letra (span con font-size); lo demás se desenvuelve (se queda su contenido)
+    var OK = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, DIV: 1, BLOCKQUOTE: 1, SPAN: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1 };
+    var FUERA = /^(SCRIPT|STYLE|IMG|IFRAME|OBJECT|EMBED|SVG|VIDEO|AUDIO|HEAD|META|LINK|TITLE|XML|TEMPLATE|NOSCRIPT|BUTTON|INPUT|SELECT|TEXTAREA|FORM)$/i;
+    var TAMANOS = { 8: 1, 9: 1, 10: 1, 11: 1, 12: 1, 14: 1, 16: 1, 18: 1, 20: 1, 24: 1 };
+    // Se recorre de nuevo cada vez que se desenvuelve algo (lo ya limpio no cambia al repasarlo)
     var pasar = function (n) {
-      Array.prototype.slice.call(n.childNodes).forEach(function (c) {
-        if (c.nodeType === 3) return;
-        if (c.nodeType !== 1 || !OK[c.tagName]) { if (/^(SCRIPT|STYLE|IMG|IFRAME|OBJECT|EMBED|SVG|VIDEO|AUDIO)$/i.test(c.tagName || '')) { n.removeChild(c); return; } var t = doc.createTextNode(c.textContent || ''); n.replaceChild(t, c); return; }
-        // 11/12/2026: se conserva solo la alineación (izquierda, centro, derecha, justificado) y la sangría de los párrafos
-        var al = /text-align\s*:\s*(left|center|right|justify)/i.exec(c.getAttribute('style') || '') || /^(left|center|right|justify)$/i.exec(c.getAttribute('align') || '');
-        var sg = /margin-left\s*:\s*(\d{1,3})px/i.exec(c.getAttribute('style') || '');
+      var otra = true;
+      while (otra) { otra = false; Array.prototype.slice.call(n.childNodes).some(function (c) { if (c.parentNode !== n) return false; var r = uno(n, c); if (r) otra = true; return r; }); }
+    };
+    var desenvolver = function (n, c) { while (c.firstChild) n.insertBefore(c.firstChild, c); n.removeChild(c); return true; };
+    var uno = function (n, c) {
+        if (c.nodeType === 3) return false;
+        if (c.nodeType !== 1) { n.removeChild(c); return false; }   // comentarios (los de Word) y demás
+        if (FUERA.test(c.tagName)) { n.removeChild(c); return false; }
+        if (/:/.test(c.tagName)) return desenvolver(n, c);   // etiquetas de Word como <o:p>
+        var st = c.getAttribute('style') || '';
+        var al = /text-align\s*:\s*(left|center|right|justify)/i.exec(st) || /^(left|center|right|justify)$/i.exec(c.getAttribute('align') || '');
+        var sg = /margin-left\s*:\s*(\d{1,3})px/i.exec(st);
+        var tm = /font-size\s*:\s*(\d{1,2})(?:\.0+)?pt/i.exec(st), tmOk = tm && TAMANOS[Number(tm[1])];
+        var cs = Number(c.getAttribute('colspan')) || 0, rs = Number(c.getAttribute('rowspan')) || 0;
+        // Sin permiso (o un span sin tamaño válido): se queda solo su contenido, que también se limpia
+        if (!OK[c.tagName] || (c.tagName === 'SPAN' && !tmOk)) return desenvolver(n, c);
         while (c.attributes.length) c.removeAttribute(c.attributes[0].name);
-        if (/^(P|DIV|LI|BLOCKQUOTE)$/.test(c.tagName) && (al || sg)) c.setAttribute('style', (al ? 'text-align:' + al[1].toLowerCase() + ';' : '') + (sg && Number(sg[1]) <= 200 ? 'margin-left:' + Number(sg[1]) + 'px;' : ''));
+        if (/^(P|DIV|LI|BLOCKQUOTE|TD|TH)$/.test(c.tagName) && (al || sg)) c.setAttribute('style', (al ? 'text-align:' + al[1].toLowerCase() + ';' : '') + (sg && Number(sg[1]) <= 200 ? 'margin-left:' + Number(sg[1]) + 'px;' : ''));
+        if (c.tagName === 'SPAN') c.setAttribute('style', 'font-size:' + Number(tm[1]) + 'pt;');
+        if (c.tagName === 'TABLE') { c.setAttribute('border', '1'); c.setAttribute('cellpadding', '4'); c.setAttribute('cellspacing', '0'); c.setAttribute('style', 'border-collapse:collapse;width:100%;'); }
+        if (/^(TD|TH)$/.test(c.tagName)) { if (cs > 1 && cs <= 20) c.setAttribute('colspan', String(cs)); if (rs > 1 && rs <= 50) c.setAttribute('rowspan', String(rs)); }
         if (c.tagName === 'DIV') { var p = doc.createElement('p'); if (c.getAttribute('style')) p.setAttribute('style', c.getAttribute('style')); while (c.firstChild) p.appendChild(c.firstChild); n.replaceChild(p, c); c = p; }
         pasar(c);
-      });
+        return false;
     };
     pasar(d); return d.innerHTML.trim();
   }
@@ -3305,6 +3324,10 @@
             ['insertUnorderedList', '• Lista', 'Lista con viñetas'], ['insertOrderedList', '1. Lista', 'Lista numerada'], ['outdent', '⇤', 'Quitar sangría'], ['indent', '⇥', 'Sangría'], ['|'],
             ['justifyLeft', '⯇', 'Alinear a la izquierda'], ['justifyCenter', '≡', 'Centrar'], ['justifyRight', '⯈', 'Alinear a la derecha'], ['justifyFull', '☰', 'Justificar'], ['|'], ['removeFormat', '⌫ formato', 'Quitar el formato de lo seleccionado']]
             .map(function (b) { return b[0] === '|' ? '<span class="redSep"></span>' : '<button type="button" data-cmd="' + b[0] + '" title="' + b[2] + '">' + b[1] + '</button>'; }).join('') +
+          // 11/12/2026 (usuario): tamaño de letra y tablas
+          '<span class="redSep"></span><select id="redTam" title="Tamaño de letra de lo seleccionado"><option value="">Tamaño…</option>' + [8, 9, 10, 11, 12, 14, 16, 18, 20, 24].map(function (t) { return '<option value="' + t + '">' + t + ' pt' + (t === 12 ? ' (normal)' : '') + '</option>'; }).join('') + '</select>' +
+          '<span class="redSep"></span><button type="button" id="redTabla" title="Insertar una tabla">▦ Tabla</button><span id="redTablaCaja" hidden> <input id="redFil" type="number" min="1" max="50" value="3" style="width:52px" title="Filas"> × <input id="redCol" type="number" min="1" max="12" value="3" style="width:52px" title="Columnas"> <button type="button" id="redTablaOk">Insertar</button></span>' +
+          '<button type="button" data-tab="fila+" title="Añadir una fila debajo">＋ fila</button><button type="button" data-tab="col+" title="Añadir una columna a la derecha">＋ col.</button><button type="button" data-tab="fila-" title="Quitar la fila">− fila</button><button type="button" data-tab="col-" title="Quitar la columna">− col.</button>' +
           '<span class="small muted" style="margin-left:auto">Al pegar desde Word se conserva negrita, cursiva, subrayado, listas y alineación</span></div>' +
         '<div id="redTexto" contenteditable="true" spellcheck="true" lang="es" style="min-height:320px;height:42vh;resize:vertical;overflow:auto;border:1px solid #c9d6e6;border-radius:8px;padding:12px 14px;background:#fff;margin-top:4px;font:15px/1.55 Georgia,\'Times New Roman\',serif;text-align:justify"></div></div>' +
         '<div style="margin-top:8px"><b>📎 Anexos digitales</b> <input type="file" id="redArch" multiple><div id="redAnexos" class="small"></div></div>' +
@@ -3313,6 +3336,37 @@
       // El texto que viene de MENSADEF se limpia antes de ponerlo en el editor
       $('redTexto').innerHTML = j ? limpiarHtml(nn(j.Cuerpo)) : '';
       Array.prototype.forEach.call(v.querySelectorAll('[data-cmd]'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); $('redTexto').focus(); document.execCommand(b.getAttribute('data-cmd')); }); });
+      // Tamaño de letra: el navegador marca lo seleccionado y se cambia por un <span style="font-size:Npt">
+      var ed = $('redTexto');
+      $('redTam').addEventListener('change', function () {
+        var t = this.value; this.value = ''; if (!t) return; ed.focus();
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) { /* */ }
+        document.execCommand('fontSize', false, '7');
+        Array.prototype.forEach.call(ed.querySelectorAll('font[size="7"]'), function (f) { var sp = document.createElement('span'); sp.style.fontSize = t + 'pt'; while (f.firstChild) sp.appendChild(f.firstChild); f.parentNode.replaceChild(sp, f); });
+        Array.prototype.forEach.call(ed.querySelectorAll('span[style*="xxx-large"]'), function (sp) { sp.style.fontSize = t + 'pt'; });
+      });
+      // Tablas: insertar N×M y añadir o quitar filas y columnas donde está el cursor
+      $('redTabla').addEventListener('click', function () { $('redTablaCaja').hidden = !$('redTablaCaja').hidden; });
+      var guardado = null;
+      ed.addEventListener('blur', function () { var sl = getSelection(); if (sl.rangeCount && ed.contains(sl.anchorNode)) guardado = sl.getRangeAt(0).cloneRange(); });
+      $('redTablaOk').addEventListener('click', function () {
+        var f = Math.min(50, Math.max(1, Number($('redFil').value) || 3)), c = Math.min(12, Math.max(1, Number($('redCol').value) || 3));
+        var h = '<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;"><tbody>' + new Array(f + 1).join('<tr>' + new Array(c + 1).join('<td><br></td>') + '</tr>') + '</tbody></table><p><br></p>';
+        ed.focus(); if (guardado) { var sl = getSelection(); sl.removeAllRanges(); sl.addRange(guardado); }
+        document.execCommand('insertHTML', false, h); $('redTablaCaja').hidden = true;
+      });
+      var celda = function () { var sl = getSelection(), n = sl.rangeCount ? sl.anchorNode : null; while (n && n !== ed && !(n.nodeType === 1 && /^(TD|TH)$/.test(n.tagName))) n = n.parentNode; return n && n !== ed ? n : null; };
+      Array.prototype.forEach.call(v.querySelectorAll('[data-tab]'), function (b) {
+        b.addEventListener('mousedown', function (e) {
+          e.preventDefault(); var td = celda(); if (!td) { $('redMsg').innerHTML = '<span class="mal">Pon el cursor dentro de una celda de la tabla.</span>'; return; }
+          var tr = td.parentNode, tabla = tr.parentNode, i = Array.prototype.indexOf.call(tr.children, td), k = b.getAttribute('data-tab');
+          if (k === 'fila+') { var nt = tr.cloneNode(true); Array.prototype.forEach.call(nt.children, function (x) { x.innerHTML = '<br>'; }); tr.parentNode.insertBefore(nt, tr.nextSibling); }
+          if (k === 'fila-' && tabla.children.length > 1) tr.parentNode.removeChild(tr);
+          if (k === 'col+') Array.prototype.forEach.call(tabla.children, function (fila) { var ref = fila.children[i], nc = document.createElement(ref ? ref.tagName : 'td'); nc.innerHTML = '<br>'; fila.insertBefore(nc, ref ? ref.nextSibling : null); });
+          if (k === 'col-' && tr.children.length > 1) Array.prototype.forEach.call(tabla.children, function (fila) { if (fila.children[i]) fila.removeChild(fila.children[i]); });
+          $('redMsg').textContent = '';
+        });
+      });
       // Al pegar (de Word, de otro mensaje…) se limpia: solo queda el formato permitido
       $('redTexto').addEventListener('paste', function (e) {
         var cd = e.clipboardData; if (!cd) return;
