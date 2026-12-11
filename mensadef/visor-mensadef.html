@@ -153,6 +153,9 @@
   .pildora { font-size: .82rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
   .pildora.on { background: var(--brand); color: #fff; border-color: var(--brand); }
   .pilEst { color: #9aa7b8; cursor: pointer; font-size: .95rem; }
+  .redBarra { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 4px; padding: 4px; background: #f1f5fa; border: 1px solid #c9d6e6; border-radius: 8px; }
+  .redBarra button { padding: 3px 8px; min-width: 30px; }
+  .redSep { width: 1px; align-self: stretch; background: #c9d6e6; margin: 0 4px; }
   details.traza { margin: 10px 0; border: 1px solid #d3dce8; border-radius: 8px; padding: 6px 10px; background: #fbfcfe; }
   details.traza > summary { cursor: pointer; font-weight: 700; color: #12315a; }
   .trzSec { margin: 8px 0 2px; }
@@ -548,7 +551,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-11 · 1';
+  var VERSION = '2026-12-11 · 2';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2781,8 +2784,8 @@
       // 13/11/2026 (propuesta A): las tres acciones de tramitar en grande y, debajo, las utilidades pequeñas
       '<div class="grandes"><button type="button" class="gr gr-meta" id="aColabora" disabled title="Abre el Gestor de Tareas (META) con el alta rellena"><span class="i">➜</span><span>Tarea en META<small>expediente y responsable</small></span></button>' +
       (m._api && m._x && m._x.__es !== 'Salida' ? '<button type="button" class="gr gr-resp" id="aResponder" title="Abre en MENSADEF la pantalla para responder a este mensaje"><span class="i">↩</span><span>Responder<small>en MENSADEF</small></span></button>' : '') +
-      (esBorradorSalida(m) ? '<button type="button" class="gr gr-dist" id="aModificar" title="Cambia el texto, los destinatarios o los anexos del borrador (queda constancia)"><span class="i">✏</span><span>Modificar<small>el borrador</small></span></button>' +
-        '<button type="button" class="gr gr-dist" id="aPasarCel" title="Pasa el borrador a una de tus células favoritas (queda constancia)"><span class="i">➡</span><span>Pasar a la célula<small>el borrador</small></span></button>' : '') +
+      (esBorradorSalida(m) ? '<button type="button" class="gr gr-dist" id="aModificar" title="Cambia el texto, los destinatarios o los anexos del borrador (queda constancia)"><span class="i">✏</span><span>Modificar<small>el borrador</small></span></button>' : '') +
+      (puedePasarCelula(m) ? '<button type="button" class="gr gr-dist" id="aPasarCel" title="Pasa el borrador a una de tus células favoritas (queda constancia)"><span class="i">➡</span><span>Pasar a la célula<small>el borrador</small></span></button>' : '') +
       (puedeDistribuir(m) ? '<button type="button" class="gr gr-dist" id="aDistribuir" title="Distribuye el mensaje a una o varias células; queda constancia de quién lo decreta"><span class="i">↪</span><span>Distribuir<small>a otras células</small></span></button>' : '') +
       (PUNTO ? '<button type="button" class="gr gr-psit" id="aPunto" disabled title="' + (PSIT_DIRECTO ? 'Lo pasa directamente al Punto de Situación (PSIT), que detecta la célula' : 'Lo pasa al Punto de Situación (PSIT) a través de META, que detecta la célula') + '"><span class="i">★</span><span>Al PSIT<small>punto de situación</small></span></button>' : '') + botonRubrica(m) + '</div>' +
       '<div class="utiles"><button type="button" id="verDet"' + (vistos[claveMensaje(m)] ? ' class="visto-on" title="Pulsa para quitar la marca">✓ Visto' : ' title="Marcar como visto (tecla V con la ficha ampliada)">✓ Marcar visto') + '</button>' + botonLeido(m) + '<span class="sepu"></span>' +
@@ -3182,13 +3185,17 @@
   function limpiarHtml(h) {
     // En un documento aparte (inerte): ni scripts ni imágenes se cargan mientras se limpia
     var doc = document.implementation.createHTMLDocument(''), d = doc.createElement('div'); d.innerHTML = String(h || '');
-    var OK = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, DIV: 1 };
+    var OK = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, DIV: 1, BLOCKQUOTE: 1 };
     var pasar = function (n) {
       Array.prototype.slice.call(n.childNodes).forEach(function (c) {
         if (c.nodeType === 3) return;
         if (c.nodeType !== 1 || !OK[c.tagName]) { if (/^(SCRIPT|STYLE|IMG|IFRAME|OBJECT|EMBED|SVG|VIDEO|AUDIO)$/i.test(c.tagName || '')) { n.removeChild(c); return; } var t = doc.createTextNode(c.textContent || ''); n.replaceChild(t, c); return; }
+        // 11/12/2026: se conserva solo la alineación (izquierda, centro, derecha, justificado) y la sangría de los párrafos
+        var al = /text-align\s*:\s*(left|center|right|justify)/i.exec(c.getAttribute('style') || '') || /^(left|center|right|justify)$/i.exec(c.getAttribute('align') || '');
+        var sg = /margin-left\s*:\s*(\d{1,3})px/i.exec(c.getAttribute('style') || '');
         while (c.attributes.length) c.removeAttribute(c.attributes[0].name);
-        if (c.tagName === 'DIV') { var p = doc.createElement('p'); while (c.firstChild) p.appendChild(c.firstChild); n.replaceChild(p, c); c = p; }
+        if (/^(P|DIV|LI|BLOCKQUOTE)$/.test(c.tagName) && (al || sg)) c.setAttribute('style', (al ? 'text-align:' + al[1].toLowerCase() + ';' : '') + (sg && Number(sg[1]) <= 200 ? 'margin-left:' + Number(sg[1]) + 'px;' : ''));
+        if (c.tagName === 'DIV') { var p = doc.createElement('p'); if (c.getAttribute('style')) p.setAttribute('style', c.getAttribute('style')); while (c.firstChild) p.appendChild(c.firstChild); n.replaceChild(p, c); c = p; }
         pasar(c);
       });
     };
@@ -3249,12 +3256,18 @@
     var e = nn(m.MensajeEstado) + ' ' + nn((m._x || {}).NombreEstadoUltimaDistribucionSalida);
     return /borrador|pendiente de validar|validaci|en elaboraci/i.test(e) && !/registrad|enviad|firmad|entregad/i.test(e) && !(m._x || {}).NumeroRegistroSalida;
   };
+  // 11/12/2026 (usuario): «Pasar a la célula» solo mientras sigue en borrador y no se ha pasado a ninguna célula
+  var puedePasarCelula = function (m) {
+    if (!esBorradorSalida(m)) return false;
+    var x = m._x || {};
+    return /borrador/i.test(nn(m.MensajeEstado) + ' ' + nn(x.EstadoMensaje)) && !nn(x.NombreEstadoUltimaDistribucionSalida).trim();
+  };
   // El formulario: m = null (nuevo) o un mensaje de salida en borrador (modificar)
   function ventanaRedactar(m) {
     var viejo = $('redModal'); if (viejo) viejo.parentNode.removeChild(viejo);
     var v = document.createElement('div'); v.id = 'redModal';
     v.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 12px';
-    v.innerHTML = '<div class="card" style="max-width:900px;width:100%;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.35)"><div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px">' +
+    v.innerHTML = '<div class="card" style="max-width:1400px;width:96vw;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.35)"><div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px">' +
       '<b style="color:#12315a">' + (m ? '✏ Modificar el borrador' : '✍ Redactar oficio') + '</b><span class="small muted">· queda como <b>borrador</b> en MENSADEF; SENDERO no envía ni registra</span><button type="button" id="redCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
       '<div id="redCuerpo" class="muted">Cargando las listas de MENSADEF…</div></div>';
     document.body.appendChild(v);
@@ -3287,14 +3300,26 @@
         }).join('') +
         '<div class="fila" style="flex-wrap:wrap;gap:10px"><label>S/REF<input id="redSref" size="30" value="' + esc(j ? nn(j.SREF) : '') + '"></label><label>N/REF<input id="redNref" size="30" value="' + esc(j ? nn(j.NREF) : '') + '"></label></div>' +
         '<label style="display:block">Asunto<input id="redAsunto" style="width:100%" maxlength="255" value="' + esc(j ? nn(j.Asunto) : '') + '"></label>' +
-        '<div style="margin-top:6px"><b>Texto</b> <span class="redBarra"><button type="button" data-cmd="bold"><b>N</b></button><button type="button" data-cmd="italic"><i>K</i></button><button type="button" data-cmd="underline"><u>S</u></button><button type="button" data-cmd="insertUnorderedList">• Lista</button><button type="button" data-cmd="insertOrderedList">1. Lista</button></span>' +
-        '<div id="redTexto" contenteditable="true" style="min-height:160px;border:1px solid #c9d6e6;border-radius:8px;padding:8px;background:#fff;margin-top:4px"></div></div>' +
+        '<div style="margin-top:6px"><b>Texto</b><div class="redBarra">' +
+          [['undo', '↶', 'Deshacer'], ['redo', '↷', 'Rehacer'], ['|'], ['bold', '<b>N</b>', 'Negrita (Ctrl+B)'], ['italic', '<i>K</i>', 'Cursiva (Ctrl+I)'], ['underline', '<u>S</u>', 'Subrayado (Ctrl+U)'], ['|'],
+            ['insertUnorderedList', '• Lista', 'Lista con viñetas'], ['insertOrderedList', '1. Lista', 'Lista numerada'], ['outdent', '⇤', 'Quitar sangría'], ['indent', '⇥', 'Sangría'], ['|'],
+            ['justifyLeft', '⯇', 'Alinear a la izquierda'], ['justifyCenter', '≡', 'Centrar'], ['justifyRight', '⯈', 'Alinear a la derecha'], ['justifyFull', '☰', 'Justificar'], ['|'], ['removeFormat', '⌫ formato', 'Quitar el formato de lo seleccionado']]
+            .map(function (b) { return b[0] === '|' ? '<span class="redSep"></span>' : '<button type="button" data-cmd="' + b[0] + '" title="' + b[2] + '">' + b[1] + '</button>'; }).join('') +
+          '<span class="small muted" style="margin-left:auto">Al pegar desde Word se conserva negrita, cursiva, subrayado, listas y alineación</span></div>' +
+        '<div id="redTexto" contenteditable="true" spellcheck="true" lang="es" style="min-height:320px;height:42vh;resize:vertical;overflow:auto;border:1px solid #c9d6e6;border-radius:8px;padding:12px 14px;background:#fff;margin-top:4px;font:15px/1.55 Georgia,\'Times New Roman\',serif;text-align:justify"></div></div>' +
         '<div style="margin-top:8px"><b>📎 Anexos digitales</b> <input type="file" id="redArch" multiple><div id="redAnexos" class="small"></div></div>' +
         '<div class="acciones" style="margin-top:10px"><button type="button" class="prim" id="redRevisar">Revisar y guardar…</button><span id="redMsg" class="small"></span></div></div>' +
         '<div id="redResumen" hidden></div>';
       // El texto que viene de MENSADEF se limpia antes de ponerlo en el editor
       $('redTexto').innerHTML = j ? limpiarHtml(nn(j.Cuerpo)) : '';
-      Array.prototype.forEach.call(v.querySelectorAll('[data-cmd]'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); document.execCommand(b.getAttribute('data-cmd')); }); });
+      Array.prototype.forEach.call(v.querySelectorAll('[data-cmd]'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); $('redTexto').focus(); document.execCommand(b.getAttribute('data-cmd')); }); });
+      // Al pegar (de Word, de otro mensaje…) se limpia: solo queda el formato permitido
+      $('redTexto').addEventListener('paste', function (e) {
+        var cd = e.clipboardData; if (!cd) return;
+        var h = cd.getData('text/html'), t = cd.getData('text/plain'); e.preventDefault();
+        if (h) document.execCommand('insertHTML', false, limpiarHtml(h.replace(/<!--[\s\S]*?-->/g, '')));
+        else document.execCommand('insertText', false, t);
+      });
       // Firma: titular o por delegación (delegado/DelegadosPorIdAutoridad); sin delegación conocida, se avisa
       var delegs = [];
       var cargarDel = function () {

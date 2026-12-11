@@ -5,7 +5,7 @@
 import { createRequire } from 'module';
 import { simularColabora, nuevoEstado, listasPreparadas } from './colabora-simulada.mjs';
 const trazasPedidas = [];
-const red = { crear: [], guardar: [], mover: [], salida: [], sp: [] }; let simBorrador = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
+const red = { crear: [], guardar: [], mover: [], salida: [], sp: [] }; let simBorrador = false, simPasado = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
 const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const O = 'https://mensadef.mdef.es', API = 'https://mensadefapi.mdef.es', WEB = '/ambito/2SUIGE';
@@ -49,7 +49,7 @@ const bandeja = (cel, es, pag, tam) => {
     // no está en las salidas sino en una ENTRADA de REGISTRO → «busca en todo» (entradas y salidas)
     if (cel === G1 && es === '1' && /0{10}13$/.test(e.IdMensaje)) e.Sref = 'NG-SVsACTO\\01\\L20\\261125 -RE-001-S-26-04743469 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES');
     if (cel === G4 && es === '1' && /0{9}101$/.test(e.IdMensaje)) e.NumeroRegistroSalida = 'RE-001-S-26-04743469';
-    if (simBorrador && cel === G2 && es === '2' && /0{11}2$/.test(e.IdMensaje)) { e.EstadoMensaje = 'Borrador'; e.NombreEstadoUltimaDistribucionSalida = ''; delete e.NumeroRegistroSalida; e.Asunto = 'Borrador simulado'; }
+    if (simBorrador && cel === G2 && es === '2' && /0{11}2$/.test(e.IdMensaje)) { e.EstadoMensaje = 'Borrador'; e.NombreEstadoUltimaDistribucionSalida = ''; delete e.NumeroRegistroSalida; e.Asunto = 'Borrador simulado'; if (simPasado) e.NombreEstadoUltimaDistribucionSalida = 'Pendiente de Validar'; }
     if (cel === G1 && es === '1' && /0{11}6$/.test(e.IdMensaje)) e.Sref = '550/PC/OS-RE-001-S-26-04675075 de ' + new Date(hoy.getTime() - 30 * 3600e3).toLocaleDateString('es-ES'); });
   return { ListaElementos: els, ListaAgrupaciones: [], IndicePagina: pag, TamanoPagina: tam, TotalRegistros: total };
 };
@@ -669,6 +669,11 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   await p.click('#redRevisar'); const faltaNref = await p.textContent('#redMsg');
   await p.fill('#redNref', 'N/REF-1'); await p.fill('#redSref', 'S/REF-1');
   await p.evaluate(() => { document.getElementById('redTexto').innerHTML = '<p>Hola <b>negrita</b> <span style="color:red">rojo</span></p><script>window.malo=3<\/script><ul><li>uno</li></ul>'; });
+  // 11/12/2026: pegar desde Word: se queda negrita y alineación; fuera comentarios, clases, estilos de Word y <o:p>
+  await p.evaluate(() => { const ed = document.getElementById('redTexto'); ed.insertAdjacentHTML('beforeend', '<p id="aqui"><br></p>'); ed.focus(); const sel = getSelection(); const rg = document.createRange(); rg.setStart(document.getElementById('aqui'), 0); rg.collapse(true); sel.removeAllRanges(); sel.addRange(rg); const dt = new DataTransfer();
+    dt.setData('text/html', '<!--[if gte mso 9]><xml>x</xml><![endif]--><p class="MsoNormal" style="text-align:center;font-family:Arial;mso-fareast-font-family:Calibri">Pegado <b>de Word</b><o:p></o:p></p>'); dt.setData('text/plain', 'Pegado de Word');
+    ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  const anchoVentana = await p.$eval('#redModal .card', e => [e.offsetWidth, innerWidth]), botonesEditor = await p.$$eval('.redBarra [data-cmd]', l => l.map(b => b.getAttribute('data-cmd')));
   await p.setInputFiles('#redArch', { name: 'anexo prueba.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 prueba de anexo') });
   await p.click('#redRevisar'); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0);
   const resumen = (await p.textContent('#redResumen')).replace(/\s+/g, ' ');
@@ -677,12 +682,14 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   const c = red.crear[0] || {}, g = red.guardar[0] || {}, com = comentarios.slice(comentAntes).map(x => (x.cuerpo || {}).Comentario || '').join(' | ');
   console.log('✍ redactar: botón', hay, '| células', cels.join(','), '| firma', auts.join(','), '| como', delTxt, '| N/REF obligatorio:', /N\/REF/.test(faltaNref));
   console.log('✍ redactar: destinatarios', chips.replace(/\s+/g, ' '), '| copia', chipsC.replace(/\s+/g, ' '), '| buscador escapado', /&lt;b&gt;PRUEBAS/.test(resHtml));
+  console.log('✍ editor: ventana', anchoVentana.join(' de '), '| botones', botonesEditor.join(','));
   console.log('✍ crear:', JSON.stringify({ dest: c.Destinatarios, copia: c.DestinatariosCopia, est: c.CodigoTipoEstadoMensaje, es: c.CodigoTipoMensajeES, del: c.IdDelegado, mot: c.IdMotivo, cel: c.IdCelulaOrigen, aut: c.IdAutoridad, por: c.CreadoPor, cuerpo: c.Cuerpo, nref: c.NREF }).slice(0, 900));
   console.log('✍ prioridad con Guardar:', g.ID, g.CodigoPrioridad, '| SharePoint:', red.sp.join(' · '), '| MoverAnexos', red.mover.join(','), '| comentario:', com.slice(0, 120), '| fin:', fin.slice(0, 120), '| malo', await p.evaluate(() => window.malo || 0));
   if (!hay || cels.length !== 2 || !/delegación · Por ausencia/.test(delTxt) || !/N\/REF/.test(faltaNref) || !/&lt;b&gt;PRUEBAS/.test(resHtml) || !/JEFE DE <b>PRUEBAS<\/b>|JEFE DE PRUEBAS/.test(chips) || !/MANDO 1/.test(chips) || !/MANDO 2/.test(chips) || !/DIGEREM/.test(chipsC)) console.log('Error: formulario de redactar');
   if (!c.Destinatarios || c.Destinatarios.length !== 3 || c.Destinatarios[0].IDTipoDestinatario !== 'tipo-autoridad-guid' || c.Destinatarios[0].IdAutoridadLdap !== 'ldap-1' || c.Destinatarios[0].Email !== 'jp@pruebas.invalid' || c.Destinatarios[1].IDValor !== 'v-m1' ||
     (c.DestinatariosCopia || [])[0]?.IDValor !== 'val-digerem' || c.CodigoTipoEstadoMensaje !== 1 || c.CodigoTipoMensajeES !== 2 || c.IdDelegado !== 'del-1' || c.IdMotivo !== 2 || c.IdAutoridad !== 'aut-deleg' || String(c.CreadoPor) !== '77' ||
-    /script|img|onerror|span|style/i.test(c.Cuerpo || '') || !/<b>negrita<\/b>/.test(c.Cuerpo || '') || !/<li>uno<\/li>/.test(c.Cuerpo || '') || c.NREF !== 'N/REF-1' || c.Asunto !== 'PRUEBA <b>SENDERO</b>') console.log('Error: lo que se manda a mensaje/Crear');
+    /script|img|onerror|span|color|mso|font-family|o:p|class=/i.test(c.Cuerpo || '') || !/<p style="text-align:center;">Pegado <b>de Word<\/b><\/p>/.test(c.Cuerpo || '') ||
+    anchoVentana[0] < Math.min(1300, anchoVentana[1] * 0.9) || !['justifyFull', 'indent', 'undo', 'removeFormat'].every(x => botonesEditor.includes(x)) || !/<b>negrita<\/b>/.test(c.Cuerpo || '') || !/<li>uno<\/li>/.test(c.Cuerpo || '') || c.NREF !== 'N/REF-1' || c.Asunto !== 'PRUEBA <b>SENDERO</b>') console.log('Error: lo que se manda a mensaje/Crear');
   if (g.ID !== 'int-1' || g.CodigoPrioridad !== '2' || !red.sp.some(x => /^carpeta \/ambito\/2SUIGE\/SMDMDDocumentosTemporales\/int-1 \(con clave\)/.test(x)) || !red.sp.some(x => /^archivo anexo prueba\.pdf 24 bytes en \/ambito\/2SUIGE\/SMDMDDocumentosTemporales\/int-1/.test(x)) ||
     !red.sp.some(x => /^metadatos MERGE .*"AnexoDigitalFirma":false.*"Title":"anexo prueba"/.test(x)) || red.mover[0] !== 'cccccccc-0000-0000-0000-000000000001' || !/✍ Redactado con SENDERO por PERSONA/.test(com) || !/Borrador creado .*1 anexo/.test(fin) || await p.evaluate(() => window.malo || 0)) console.log('Error: guardar el borrador');
   // ➡ Pasar a la célula y ✍ Pasar a firma desde el mismo formulario
@@ -709,6 +716,10 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   if (!conBotones || asuntoIni !== 'Borrador simulado' || /script|img/i.test(textoIni) || !/DEST VIEJO/.test(destIni) || g2.ID !== 'int-b' || g2.Asunto !== 'Borrador cambiado' || (g2.AnexosEliminados || []).length !== 1 || (g2.Destinatarios || [])[0]?.IDValor !== 'v9' || String(g2.ModificadoPor) !== '77' ||
     !comentarios.slice(comentAntes).some(x => /✏ Modificado con SENDERO por PERSONA/.test((x.cuerpo || {}).Comentario || '')) || !/Cambios guardados/.test(fin2)) console.log('Error: modificar el borrador');
   if (await p.$('#redFin')) await p.click('#redFin'); await p.waitForTimeout(300);
+  // 11/12/2026: ya pasado a una célula (Pendiente de Validar): «Modificar» sí, «Pasar a la célula» no
+  simPasado = true; await p.click('#actualizar'); await p.waitForTimeout(1500); await p.fill('#buscar', 'Borrador simulado'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);
+  { const mod = !!(await p.$('#aModificar')), pas = !!(await p.$('#aPasarCel')); console.log('✏ ya pasado a la célula: Modificar', mod, '| Pasar a la célula', pas); if (!mod || pas) console.log('Error: botones de un borrador ya pasado'); }
+  simPasado = false;
   simBorrador = false; await p.click('#actualizar'); await p.waitForTimeout(1500);
   // En uno de entrada no salen «Modificar» ni «Pasar a la célula»
   await p.check('#fBorrador'); await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);

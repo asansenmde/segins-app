@@ -397,6 +397,9 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      11/12/2026: SENDERO 2026-12-11 · 2 (pruebas), pedido por el usuario: «➡ Pasar a la célula» solo en borrador sin pasar
+      (ya pasado: solo «✏ Modificar»); ventana de redactar más grande y editor con deshacer, sangría, alineación, quitar formato,
+      corrector en español y pegado desde Word limpio. «Mejorarlo»: pendiente de aclarar si se refiere al editor o a la redacción.
       11/12/2026: SENDERO 2026-12-11 · 1 (pruebas): prueba real del usuario: el borrador se crea, pero el anexo no («Server relative
       urls must start with SPWeb.ServerRelativeUrl»): la carpeta temporal se reconstruye bajo el sitio del ámbito con solo su
       nombre. Firma por delegación sin empleo: es la antefirma del delegado en MENSADEF (vacía); se pide a su administrador.
