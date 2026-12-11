@@ -548,7 +548,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-10 · 2';
+  var VERSION = '2026-12-11 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3214,7 +3214,14 @@
   // Sube los anexos a la carpeta temporal del mensaje y se los une (MoverAnexos)
   function subirAnexos(idMensaje, carpeta, archivos, avance) {
     if (!archivos.length) return Promise.resolve([]);
-    var sitio = new URL(web.url).pathname.replace(/\/$/, ''), ruta = carpeta && /SMDMDDocumentosTemporales/i.test(carpeta) ? decodeURIComponent(new URL(carpeta, location.href).pathname) : sitio + '/SMDMDDocumentosTemporales/' + (carpeta || nuevaGuid());
+    // 11/12/2026 (prueba real: «Server relative urls must start with SPWeb.ServerRelativeUrl»): la dirección de la carpeta que da
+    // MENSADEF (CarpetaTemporalUrl) no se usa tal cual; se toma solo el nombre de la carpeta y se pone bajo el sitio del ámbito,
+    // como hace la aplicación (/ambito/<ámbito>/SMDMDDocumentosTemporales/<carpeta>)
+    var sitio = decodeURIComponent(new URL(web.url).pathname).replace(/\/$/, '');
+    var nombreCarpeta = String(carpeta || '').split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop();
+    try { nombreCarpeta = decodeURIComponent(nombreCarpeta); } catch (e) { /* tal cual */ }
+    if (!nombreCarpeta || /^SMDMDDocumentosTemporales$/i.test(nombreCarpeta) || /[\\:*?"<>|]/.test(nombreCarpeta)) nombreCarpeta = nuevaGuid();
+    var ruta = sitio + '/SMDMDDocumentosTemporales/' + nombreCarpeta;
     var lit = function (v) { return "'" + String(v).replace(/'/g, "''") + "'"; };
     var fallos = [];
     return spEscribir("web/folders/addUsingPath(DecodedUrl=" + lit(ruta) + ",overwrite=false)").catch(function () { /* ya existía */ }).then(function () {
@@ -3229,7 +3236,7 @@
           var it = d.d || d, md = it.__metadata || {};
           if (!md.uri) return;
           return spEscribir(md.uri.replace(/^.*?\/_api\//, ''), { __metadata: { type: md.type }, AnexoDigitalFirma: false, Title: a.titulo || a.file.name.replace(/\.[^.]+$/, '') }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
-        }).catch(function (e) { fallos.push(a.file.name + ' (' + (e.message || e) + ')'); });
+        }).catch(function (e) { fallos.push(a.file.name + ' (' + (e.message || e) + ' · carpeta ' + ruta + ')'); });
       }); }, Promise.resolve());
     }).then(function () {
       if (fallos.length === archivos.length) throw new Error('no se ha podido subir ningún anexo: ' + fallos.join('; '));
