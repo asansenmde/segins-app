@@ -381,6 +381,9 @@ if (process.env.DISENO === 'pro') {
     const nav = document.getElementById('dnNav').getBoundingClientRect(), pie = document.querySelector('#dnLat .pie').getBoundingClientRect(), red = document.getElementById('proRedactar').getBoundingClientRect();
     return { colores: [...new Set(bs.map(b => getComputedStyle(b).backgroundColor))].filter(c => !/255, 255, 255|rgba\(0, 0, 0, 0\)/.test(c)).length, n: bs.length, psit: (document.querySelector('#aPunto') || {}).textContent || '', disenoTrasInformes: pie.top >= nav.bottom - 1 && pie.top - nav.bottom < 30 && pie.bottom <= red.top + 1 }; });
   if (process.env.DEPURA) console.log('colores:', JSON.stringify(await p.$$eval('#detalle .grandes .gr', l => l.map(b => b.id + ' ' + getComputedStyle(b).backgroundColor + ' ' + getComputedStyle(b).getPropertyValue('--c')))));
+  // 14/12/2026: la bandera con su color (el selector y cada opción)
+  { const sb = await p.evaluate(() => { const s = document.getElementById('selBandera'); if (!s) return null; return { con: s.classList.contains('con'), fondo: getComputedStyle(s).backgroundColor, ops: [...s.options].filter(o => o.value).map(o => o.style.background).filter(Boolean).length, total: [...s.options].filter(o => o.value).length }; });
+    console.log('◆ bandera:', JSON.stringify(sb)); if (sb && ((sb.con && /255, 255, 255/.test(sb.fondo)) || sb.ops !== sb.total)) console.log('Error: banderas sin color'); }
   console.log('◆ gestión: botones', gest.n, 'con', gest.colores, 'colores | PSIT:', gest.psit.trim(), '| «Diseño» después de Informes', gest.disenoTrasInformes);
   if (gest.colores < 3 || !/^.?\s*Incluir en PSIT/.test(gest.psit.trim().replace(/^★/, '')) || !gest.disenoTrasInformes) console.log('Error: botones de gestión o diseño en el menú');
   const pesRec = await p.evaluate(M => localStorage.getItem(M + 'proPes'), MEM);

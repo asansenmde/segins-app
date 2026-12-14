@@ -553,7 +553,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-14 · 4';
+  var VERSION = '2026-12-14 · 5';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -4128,7 +4128,7 @@
     'html.pro #lista tr.dia-cab td{background:#f9fafb!important;color:var(--pizarra)!important;font-size:12px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important}',
     'html.pro #detalle{border-radius:10px!important;border:1px solid var(--linea)!important;box-shadow:0 1px 3px rgba(16,24,40,.08)!important;background:#fff!important}',
     'html.pro #detalle .barra-ficha{background:#fff!important;border-bottom:1px solid var(--linea2)!important;color:var(--tinta)!important}',
-    'html.pro #detalle .barra-ficha .piso1 button,html.pro #detalle .barra-ficha .utiles button,html.pro #detalle .barra-ficha .utiles select{background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important}',
+    'html.pro #detalle .barra-ficha .piso1 button,html.pro #detalle .barra-ficha .utiles button,html.pro #detalle .barra-ficha .utiles select:not(#selBandera){background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important}',
     // 14/12/2026 (usuario: «que se identifiquen los botones»): cuadrícula de acciones iguales, cada una con su icono en un recuadro de su color
     'html.pro #detalle .grandes{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin:10px 0!important;width:100%;flex:1 1 100%}',
     'html.pro #detalle .grandes .gr{flex:1 1 190px!important;max-width:100%}',
@@ -4144,6 +4144,9 @@
     'html.pro #detalle .grandes .gr:disabled{opacity:.55}',
     'html.pro #detalle .grandes .gr-resp{--c:#0f6b66;--cs:#e3f3f1}',
     'html.pro #detalle .grandes .gr-dist{--c:#8a6a14;--cs:#f6efdc}',
+    // 14/12/2026 (usuario: «las banderas vienen sin colores»): el selector con el color de la bandera puesta, y cada opción con el suyo
+    'html.pro #selBandera{border-radius:8px!important;font-weight:700!important}',
+    'html.pro #selBandera.con{background:var(--cb)!important;color:#fff!important;border-color:var(--cb)!important}',
     'html.pro #detalle .grandes .gr-meta{--c:#1f4e79}',
     'html.pro #detalle .grandes .gr-psit{--c:#5b3fa0;--cs:#efeafb}',
     'html.pro #detalle .grandes .gr-rub{--c:var(--alerta);--cs:#fdecea}',
@@ -4262,6 +4265,9 @@
   // Ficha en pestañas (los bloques de siempre; solo se ven los de la pestaña elegida, que se recuerda)
   function fichaPestanas() {
     var d = $('detalle'); if (DISENO !== 'pro' || !d) return;
+    // Cada bandera del desplegable con su color (como en MENSADEF)
+    var sb = d.querySelector('#selBandera');
+    if (sb) Array.prototype.forEach.call(sb.options, function (o) { var b = BANDERAS[o.value]; if (o.value && b) { var c = colorBandera(b); if (c) { o.style.background = c; o.style.color = '#fff'; } } else { o.style.background = '#fff'; o.style.color = '#17212c'; } });
     // 14/12/2026 (usuario): «Al PSIT» se llama «Incluir en PSIT» en el diseño profesional
     var ps = d.querySelector('#aPunto span:not(.i)'); if (ps && ps.firstChild && /^Al PSIT$/.test(ps.firstChild.textContent)) ps.firstChild.textContent = 'Incluir en PSIT';
     var bar = d.querySelector('.barra-ficha'), viejo = d.querySelector('.proPes'); if (viejo) viejo.parentNode.removeChild(viejo);
