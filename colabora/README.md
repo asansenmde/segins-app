@@ -384,3 +384,27 @@ Solo en META (`PROPIO`); el Gestor de Tareas común no cambia.
 - **Reabrir:** una tarea terminada tiene en su ficha el botón «↺ Reabrir la tarea» (vuelve a en curso y se quita la fecha de
   finalización).
 
+## META: pasos para cumplir la tarea (15/12/2026, versión 2026-12-15 · 1)
+
+Solo en META. Los pasos van en la columna `Pasos` de la lista, que se crea en Ajustes con «Crear la columna».
+- **Formulario:** recuadro «Pasos para cumplir la tarea», uno por línea: `paso | fecha | responsable`. La fecha y el
+  responsable son opcionales; la fecha puede ir como 18/12, 18/12/2026 o 2026-12-18. Los hechos llevan «[x]» delante.
+- **Ficha:** los pasos salen con casillas y una barra de avance. Se marcan o desmarcan con un clic y queda guardado «hecho el
+  … por …». Un paso pendiente con fecha pasada sale en rojo.
+- **Tarjeta y tabla:** «☑ 2/5 pasos · sigue: …». Va en verde si están todos hechos y en rojo si alguno está vencido.
+- **Calendario:** cada paso pendiente con fecha sale ese día (◆). Al pulsar el día se listan los «Pasos con fecha ese día».
+- **Al terminar la tarea con pasos pendientes:** avisa y pregunta, pero deja terminar.
+- **Ficha impresa e informe detallado:** incluyen los pasos (hechos y pendientes).
+
+## META: sin estado en las pantallas (15/12/2026, versión 2026-12-15 · 2)
+
+En META el estado (REMITIDO AL NEGOCIADO, EN CURSO…) ya no sale en ninguna pantalla:
+- ni en las tarjetas ni en la tabla (sin columna Estado);
+- ni en los filtros (sin desplegable Estado);
+- ni en los informes: sin filtro de estados, sin agrupar por estado (por defecto se agrupa por departamento), sin columna
+  Estado, y el resumen da «En curso» y «Terminados»;
+- ni en la lista «Para tratar» impresa.
+
+En la ficha impresa, en el correo de asignación y en el CSV sale como «Situación: En curso / Terminada». Solo quedan en la
+ficha los botones «⚙️ En curso › ✅ Terminada» y «↺ Reabrir la tarea», para terminar o reabrir.
+

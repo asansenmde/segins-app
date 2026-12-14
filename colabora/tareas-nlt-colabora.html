@@ -222,6 +222,10 @@
   .dia i { display: block; font-style: normal; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4px; padding: 0 3px; margin-top: 2px; background: var(--info-bg); color: var(--info); }
   .dia i.bad { background: var(--bad-bg); color: var(--bad); }
   .dia i.per { opacity: .72; border-left: 3px solid currentColor; border-radius: 0 4px 4px 0; } .dia i.ini { border-left-width: 5px; } .dia i.nlt { opacity: 1; font-weight: 700; outline: 1px solid currentColor; }
+  .badge.pasos { background: var(--info-bg); color: var(--info); } .badge.pasos-ok { background: #e3f4e6; color: #1e6b2f; } .badge.pasos-venc { background: var(--bad-bg); color: var(--bad); }
+  .pasosT { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; } .pasosT .barra { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0 6px; overflow: hidden; } .pasosT .barra span { display: block; height: 100%; background: #2e7d32; }
+  .pasosT label.paso { display: block; margin: 3px 0; cursor: pointer; } .pasosT label.paso.hecho span:first-of-type { text-decoration: line-through; color: var(--muted); } .pasosT label.paso.venc { color: var(--bad); }
+  .dia i.paso { background: transparent; border: 1px dashed currentColor; }
   ul.enlaces { margin: 0; padding-left: 0; list-style: none; } ul.enlaces li { margin: 2px 0; word-break: break-all; }
   dialog { width: min(1280px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: calc(100vh - 24px); border: 0; border-radius: 14px; padding: 0; font-size: 16px; }
   dialog input, dialog select, dialog textarea, dialog button, dialog .btn { font-size: 16px; }
@@ -303,7 +307,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-12-11 · 1';
+  var VERSION = '2026-12-15 · 2';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -387,6 +391,56 @@
     'PersonalImplicado0/Id', 'PersonalImplicado0/Title', 'Author/Id', 'Author/Title', 'Editor/Title',
     'correoResponsable', 'correoimplicados', 'ResponsableDeLaInformacion/EMail', 'PersonalImplicado0/EMail'];
   // 11/12/2026: enlaces de cada asunto (expediente, carpeta, documento…), uno por línea «texto | dirección» o solo la dirección
+  // 15/12/2026 (META): pasos para cumplir la tarea, en la columna «Pasos» (texto, una línea por paso):
+  //   «[ ] texto | fecha | responsable»  o  «[x] texto | fecha | responsable | hecho el dd/mm/aaaa por Nombre»
+  var hayPasos = function () { return PROPIO && !!(infoCampo.Pasos && infoCampo.Pasos.existe); };
+  function fechaPaso(x) {
+    x = String(x || '').trim(); var m;
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(x))) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    if ((m = /^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/.exec(x))) { var y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear()); return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+    return '';
+  }
+  function pasosDe(txt) {
+    return String(txt || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var hecho = /^\[\s*[xX✓✔]\s*\]/.test(l); l = l.replace(/^\[[^\]]*\]\s*/, '');
+      var p = l.split('|').map(function (x) { return x.trim(); }), f = fechaPaso(p[1]);
+      return { hecho: hecho, texto: p[0] || '', fecha: f, fechaTxt: f ? '' : (p[1] || ''), resp: p[2] || '', por: p.slice(3).join(' | ') };
+    }).filter(function (x) { return x.texto; });
+  }
+  var pasosATexto = function (l) { return l.map(function (x) { return '[' + (x.hecho ? 'x' : ' ') + '] ' + [x.texto, x.fecha ? fCorta(x.fecha) : x.fechaTxt, x.resp].concat(x.hecho && x.por ? [x.por] : []).join(' | ').replace(/( \| )+$/, ''); }).join('\n'); };
+  var pasosPend = function (t) { return pasosDe(t.pasos).filter(function (x) { return !x.hecho; }); };
+  var pasoVencido = function (x) { return !x.hecho && x.fecha && x.fecha < hoy(); };
+  var chipPasos = function (t) {
+    if (!PROPIO || !t.pasos) return ''; var l = pasosDe(t.pasos); if (!l.length) return '';
+    var h = l.filter(function (x) { return x.hecho; }).length, sig = l.filter(function (x) { return !x.hecho; })[0], venc = l.some(pasoVencido);
+    return '<span class="badge ' + (h === l.length ? 'pasos-ok' : venc ? 'pasos-venc' : 'pasos') + '" title="' + esc(l.map(function (x) { return (x.hecho ? '☑ ' : '☐ ') + x.texto + (x.fecha ? ' · ' + fCorta(x.fecha) : ''); }).join('\n')) + '">☑ ' + h + '/' + l.length + ' pasos' +
+      (sig ? ' · sigue: ' + esc(sig.texto.length > 40 ? sig.texto.slice(0, 40) + '…' : sig.texto) + (sig.fecha ? ' (' + esc(fCorta(sig.fecha)) + ')' : '') : '') + '</span>';
+  };
+  function htmlPasos(t) {
+    var l = pasosDe(t.pasos); if (!l.length) return '';
+    var h = l.filter(function (x) { return x.hecho; }).length;
+    return '<div class="pasosT"><b class="small">Pasos para cumplir la tarea (' + h + ' de ' + l.length + ')</b><div class="barra"><span style="width:' + Math.round(h / l.length * 100) + '%"></span></div>' +
+      l.map(function (x, i) {
+        return '<label class="paso' + (x.hecho ? ' hecho' : pasoVencido(x) ? ' venc' : '') + '"><input type="checkbox" data-paso="' + i + '" data-id="' + t.id + '"' + (x.hecho ? ' checked' : '') + '> <span>' + esc(x.texto) + '</span>' +
+          (x.fecha || x.fechaTxt ? ' <span class="small">📅 ' + esc(x.fecha ? fCorta(x.fecha) : x.fechaTxt) + (pasoVencido(x) ? ' · vencido' : '') + '</span>' : '') + (x.resp ? ' <span class="small muted">👤 ' + esc(x.resp) + '</span>' : '') +
+          (x.hecho && x.por ? ' <span class="small muted">· ' + esc(x.por) + '</span>' : '') + '</label>';
+      }).join('') + '<span id="pasoMsg" class="small"></span></div>';
+  }
+  function marcarPaso(id, i, on, caja) {
+    var t = tareas.find(function (x) { return x.id === id; }); if (!t) return;
+    var l = pasosDe(t.pasos); if (!l[i]) return;
+    l[i].hecho = on; l[i].por = on ? 'hecho el ' + fCorta(hoy()) + (yo ? ' por ' + yo.Title : '') : '';
+    caja.disabled = true;
+    modificarElemento(t, { __metadata: { type: listaInfo.ListItemEntityTypeFullName }, Pasos: pasosATexto(l) }).then(function () { return cargar(); }).then(function () { if ($('#dlg').open) abrir(id); },
+      function (e) { caja.disabled = false; caja.checked = !on; var m = $('#pasoMsg'); if (m) m.innerHTML = ' <span class="error">' + esc(e.message || e) + '</span>'; });
+  }
+  function crearColumnaPasos(boton) {
+    boton.disabled = true;
+    var xml = '<Field Type="Note" Name="Pasos" StaticName="Pasos" DisplayName="Pasos" NumLines="6" RichText="FALSE" />';
+    enviarSP(urlLista() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: xml, Options: 24 } }, 'No tienes permiso para crear columnas en la lista')
+      .then(function () { return cargar(); }).then(function () { aviso('Columna «Pasos» creada'); render(); })
+      .catch(function (e) { boton.disabled = false; aviso('No se pudo crear la columna: ' + (e.message || e)); });
+  }
   var hayEnlaces = function () { return !!(infoCampo.Enlaces && infoCampo.Enlaces.existe); };
   function enlacesDe(txt) {
     return String(txt || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
@@ -454,7 +508,7 @@
       inicio: fechaSP(it.FechaDeInicio), nlt: fechaSP(it.FechaVencimiento), fin: fechaSP(it.fECHAFINALIZACION),
       negociado: it.NegociadoAsignado || '', negociados: lista(it.NegociadosImplicados).length ? lista(it.NegociadosImplicados) : (Array.isArray(it.NegociadosImplicados) ? it.NegociadosImplicados : []),
       descripcion: texto(it.DescripcionDelAsunto) || texto(it.Descripcion), resumenDesc: texto(it.Descripcion),
-      observaciones: texto(it.Comentarios), enlaces: texto(it.Enlaces), expediente: String(it.Id), ctrlExp: texto(it.ControlExpediente), registro: texto(it.REGISTRODEACTIVIDAD),
+      observaciones: texto(it.Comentarios), enlaces: texto(it.Enlaces), pasos: texto(it.Pasos), expediente: String(it.Id), ctrlExp: texto(it.ControlExpediente), registro: texto(it.REGISTRODEACTIVIDAD),
       respId: resp && resp.Id, responsable: (resp && resp.Title) || it.NombreResponsable || '',
       implicadosIds: lista(it.PersonalImplicado0).map(function (u) { return u.Id; }),
       correoResp: correos(it.correoResponsable).concat(resp && resp.EMail ? [resp.EMail] : []).filter(unico),
@@ -819,7 +873,7 @@
         }),
         cargarMiembros(), cargarSolicitudes(),
         api(urlLista() + "/fields?$select=InternalName,Title,Choices,RichText,Required,TypeAsString,FillInChoice&$filter=(InternalName eq 'ESTADO') or (InternalName eq 'PersonalImplicado0') or (InternalName eq 'Prioridad') or (InternalName eq 'NegociadoAsignado')" +
-          " or (InternalName eq 'NegociadosImplicados') or (InternalName eq 'DescripcionDelAsunto') or (InternalName eq 'Comentarios') or (InternalName eq 'ControlExpediente') or (InternalName eq 'FechaVencimiento') or (InternalName eq 'TratarEn') or (InternalName eq 'Enlaces')")
+          " or (InternalName eq 'NegociadosImplicados') or (InternalName eq 'DescripcionDelAsunto') or (InternalName eq 'Comentarios') or (InternalName eq 'ControlExpediente') or (InternalName eq 'FechaVencimiento') or (InternalName eq 'TratarEn') or (InternalName eq 'Enlaces') or (InternalName eq 'Pasos')")
           .then(function (d) { lista(d.value).forEach(function (f) {
             campos[f.InternalName] = lista(f.Choices).length ? lista(f.Choices) : (f.Choices || []);
             infoCampo[f.InternalName] = Object.assign(infoCampo[f.InternalName] || {}, { rico: !!f.RichText, obligatorio: !!f.Required, tipo: f.TypeAsString || '', abierto: !!f.FillInChoice, existe: true });
@@ -840,7 +894,7 @@
           return sig ? pagina(sig) : todos;
         });
       };
-      return pagina(urlLista() + '/items?$top=500&$select=' + CAMPOS_SEL.concat(hayTratar() ? ['TratarEn'] : [], hayEnlaces() ? ['Enlaces'] : []).join(',') + '&$expand=' + EXPANDIR);
+      return pagina(urlLista() + '/items?$top=500&$select=' + CAMPOS_SEL.concat(hayTratar() ? ['TratarEn'] : [], hayEnlaces() ? ['Enlaces'] : [], hayPasos() ? ['Pasos'] : []).join(',') + '&$expand=' + EXPANDIR);
     }).then(function (items) {
       var antes = cargadoEn ? new Map(tareas.map(function (t) { return [t.id, t.modificada]; })) : null;
       tareas = aplicarAcceso(items.map(aTarea));
@@ -956,7 +1010,7 @@
       if (pref.quien === 'implicado' && !meImplica(t)) return false;
       var fn = depF(pref.negociado);
       if (fn && t.negociado !== fn && t.negociados.indexOf(fn) < 0) return false;
-      if (pref.estado && t.estado !== pref.estado) return false;
+      if (!PROPIO && pref.estado && t.estado !== pref.estado) return false;
       if (pref.prio && t.prioridad !== pref.prio) return false;
       if (pref.resp && !(PROPIO && restringido()) && (t.responsable || 'Sin responsable') !== pref.resp) return false;
       if (q && sinTildes([t.asunto, t.descripcion, t.expediente, t.ctrlExp, 'exp ' + t.expediente, t.responsable, t.implicados.join(' '), t.negociado, t.estado, t.observaciones].join(' ')).indexOf(q) < 0) return false;
@@ -972,7 +1026,7 @@
     return '<option value="">' + esc(vacio) + '</option>' + lista.map(function (v) { return '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
   };
 
-  var hayFiltros = function () { return !!(pref.q || depF(pref.negociado) || pref.estado || pref.prio || pref.resp || pref.terDesde || pref.terHasta); };
+  var hayFiltros = function () { return !!(pref.q || depF(pref.negociado) || (!PROPIO && pref.estado) || pref.prio || pref.resp || pref.terDesde || pref.terHasta); };
   // Terminados: por la fecha en que se terminaron (fecha de fin o, si no hay, la de la última modificación)
   var enRangoTer = function (t) { var f = String(terminadaEn(t) || '').slice(0, 10); return (!pref.terDesde || (f && f >= pref.terDesde)) && (!pref.terHasta || (f && f <= pref.terHasta)); };
   var verHechas = 200;
@@ -986,7 +1040,7 @@
         [['mias', 'Soy responsable'], ['implicado', 'Responsable o implicado'], ['todos', 'Todos']].map(function (o) { return '<option value="' + o[0] + '"' + (pref.quien === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="lbl">' + tx('Departamento') + '</label><select id="fneg">' + opcionesDep(pref.negociado) + '</select></div>' +
       (PROPIO && restringido() ? '' : '<div><label class="lbl">Responsable</label><select id="fresp">' + opciones(resps, pref.resp, 'Todos') + '</select></div>') +
-      '<div><label class="lbl">Estado</label><select id="fest">' + opciones(valores('ESTADO', 'estado'), pref.estado, 'Todos') + '</select></div>' +
+      (PROPIO ? '' : '<div><label class="lbl">Estado</label><select id="fest">' + opciones(valores('ESTADO', 'estado'), pref.estado, 'Todos') + '</select></div>') +
       '<div><label class="lbl">Prioridad</label><select id="fprio">' + opciones(valores('Prioridad', 'prioridad'), pref.prio, 'Todas') + '</select></div>' +
       '<div><label class="lbl">Terminados desde</label><input type="date" id="fterd" value="' + esc(pref.terDesde || '') + '"></div>' +
       '<div><label class="lbl">Terminados hasta</label><input type="date" id="fterh" value="' + esc(pref.terHasta || '') + '"></div>' +
@@ -995,7 +1049,7 @@
 
   // Color de la situación: «vence hoy» en naranja para distinguirlo de lo ya vencido
   var colorU = function (t, u) { return t.clase === 'hecha' ? 'hecha' : u.grupo === 'hoy' ? 'hoy' : u.cls; };
-  var chipEstado = function (t) { return t.estado ? '<span class="badge st-' + t.clase + '">' + esc(t.estado) + '</span>' : ''; };
+  var chipEstado = function (t) { return PROPIO ? '' : t.estado ? '<span class="badge st-' + t.clase + '">' + esc(t.estado) + '</span>' : ''; };
   var chipPrio = function (t) { return t.prioridad ? '<span class="badge pr-' + t.prio + '">' + esc(t.prio === 'critica' && t.clase !== 'hecha' ? t.prioridad.toUpperCase() : t.prioridad) + '</span>' : ''; };
   var chipPlazo = function (t, u) { return '<span class="badge ' + (u.grupo === 'hoy' ? 'hoy' : u.cls) + '">' + (u.cls === 'bad' || u.grupo === 'hoy' ? '⏰ ' : '') + esc(u.txt) + '</span>'; };
 
@@ -1008,18 +1062,18 @@
     return '<div class="card tarea ' + colorU(t, u) + '" data-id="' + t.id + '">' +
       '<div class="t-top"><div><div class="exp">Exp. ' + esc(t.expediente) + '</div>' +
       '<div class="tit">' + chipNovedad(t) + esc(t.asunto) + '</div></div><div class="t-der">' + chipPlazo(t, u) + botonFin(t) + '</div></div><div class="meta">' +
-      chipEstado(t) + chipPrio(t) + chipIncoh(t) + chipTratar(t) +
+      chipEstado(t) + chipPrio(t) + chipIncoh(t) + chipTratar(t) + chipPasos(t) +
       (t.nlt ? '<span class="muted">📅 NLT ' + esc(fMedia(t.nlt)) + '</span>' : '') +
       (t.responsable ? '<span class="muted">👤 ' + esc(t.responsable) + '</span>' : '') +
       (t.negociado ? '<span class="chip">' + esc(t.negociado) + '</span>' : '') + '</div></div>';
   }
   function tablaTareas(ts) {
-    return '<div class="tabla-wrap"><table class="tt"><tr><th>Plazo</th><th>Asunto</th><th>Estado</th><th class="opc">Prioridad</th><th class="opc">Responsable</th><th class="opc">' + tx('Departamento') + '</th></tr>' +
+    return '<div class="tabla-wrap"><table class="tt"><tr><th>Plazo</th><th>Asunto</th>' + (PROPIO ? '' : '<th>Estado</th>') + '<th class="opc">Prioridad</th><th class="opc">Responsable</th><th class="opc">' + tx('Departamento') + '</th></tr>' +
       ts.map(function (t) {
         var u = urgencia(t);
         return '<tr class="tarea ' + colorU(t, u) + '" data-id="' + t.id + '"><td class="nw">' + chipPlazo(t, u) + botonFin(t) + (t.nlt ? '<div class="small muted">' + esc(fCorta(t.nlt)) + '</div>' : '') + '</td>' +
-          '<td><div class="exp">Exp. ' + esc(t.expediente) + '</div>' + chipNovedad(t) + '<b>' + esc(t.asunto) + '</b>' + (t.incoh ? '<div>' + chipIncoh(t) + '</div>' : '') + (t.tratar.length ? '<div>' + chipTratar(t) + '</div>' : '') + '</td>' +
-          '<td>' + chipEstado(t) + '</td><td class="opc">' + chipPrio(t) + '</td><td class="opc">' + esc(t.responsable) + '</td><td class="opc">' + esc(t.negociado) + '</td></tr>';
+          '<td><div class="exp">Exp. ' + esc(t.expediente) + '</div>' + chipNovedad(t) + '<b>' + esc(t.asunto) + '</b>' + (t.incoh ? '<div>' + chipIncoh(t) + '</div>' : '') + (t.tratar.length ? '<div>' + chipTratar(t) + '</div>' : '') + (PROPIO && t.pasos ? '<div>' + chipPasos(t) + '</div>' : '') + '</td>' +
+          (PROPIO ? '' : '<td>' + chipEstado(t) + '</td>') + '<td class="opc">' + chipPrio(t) + '</td><td class="opc">' + esc(t.responsable) + '</td><td class="opc">' + esc(t.negociado) + '</td></tr>';
       }).join('') + '</table></div>';
   }
   var TOPE = 300;
@@ -1117,10 +1171,11 @@
     var ini = new Date(y, m, 1 - ((new Date(y, m, 1).getDay() + 6) % 7));
     var porDia = {};
     var finRej = new Date(ini); finRej.setDate(ini.getDate() + 41);
-    var desde = iso(ini), hasta = iso(finRej), enPer = {};
+    var desde = iso(ini), hasta = iso(finRej), enPer = {}, pasosDia = {};
     filtrar(tareas).forEach(function (t) {
       if (!t.nlt || t.clase === 'hecha') return;
       (porDia[t.nlt] = porDia[t.nlt] || []).push(t);
+      if (PROPIO && t.pasos) pasosDe(t.pasos).forEach(function (x) { if (!x.hecho && x.fecha && x.fecha >= desde && x.fecha <= hasta) (pasosDia[x.fecha] = pasosDia[x.fecha] || []).push({ t: t, p: x }); });
       // 11/12/2026 (META): la tarea se ve todos los días de su periodo, de la fecha de inicio a la NLT (fin prevista)
       if (PROPIO && t.inicio && t.inicio < t.nlt) {
         var d0 = aFecha(t.inicio > desde ? t.inicio : desde), d1 = t.nlt < hasta ? t.nlt : hasta;
@@ -1136,7 +1191,8 @@
         (ts.length ? ' title="' + ts.length + ' asunto' + (ts.length === 1 ? '' : 's') + (hayVenc ? ', fuera de plazo' : '') + '"' : '') + '><b>' + d.getDate() + '</b>' + (hayVenc ? '<span class="pt"></span>' : '') +
         (ts.length ? '<span class="cn">' + ts.length + '</span>' : '') +
         ts.concat(per).slice(0, 4).map(function (t) { var esNlt = t.nlt === s; return '<i class="' + colorCal(t) + (PROPIO && t.inicio && t.inicio < t.nlt ? (esNlt ? ' per nlt' : ' per' + (t.inicio === s ? ' ini' : '')) : '') + '" title="' + esc(t.asunto + (esNlt ? ' · NLT' : ' · en curso hasta el ' + fCorta(t.nlt))) + '">' + (esNlt && PROPIO && t.inicio && t.inicio < t.nlt ? '⚑ ' : '') + esc(t.asunto) + '</i>'; }).join('') +
-        (ts.length + per.length > 4 ? '<span class="small">+' + (ts.length + per.length - 4) + '</span>' : '') + '</button>';
+        (ts.length + per.length > 4 ? '<span class="small">+' + (ts.length + per.length - 4) + '</span>' : '') +
+        (pasosDia[s] || []).slice(0, 2).map(function (x) { return '<i class="paso' + (pasoVencido(x.p) ? ' bad' : '') + '" title="' + esc('Paso de «' + x.t.asunto + '»: ' + x.p.texto) + '">◆ ' + esc(x.p.texto) + '</i>'; }).join('') + '</button>';
       var sig = new Date(d); sig.setDate(d.getDate() + 1);
       if (i % 7 === 6 && sig.getMonth() !== m && i >= 27) break;
     }
@@ -1148,6 +1204,7 @@
       '<span><i style="background:var(--hoy-bg);border:1px solid var(--hoy)"></i>Prioridad alta</span><span><i style="background:var(--esp-bg);border:1px solid var(--esp)"></i>En espera</span><span><i style="background:var(--info-bg);border:1px solid var(--info)"></i>Resto</span>' +
       '<span><span class="pt" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad)"></span> Día con asuntos vencidos</span></div>' +
       '<div class="sec"><span>NLT del ' + esc(fMedia(diaSel)) + '</span><span>' + delDia.length + '</span></div>' + (delDia.map(tarjeta).join('') || '<p class="muted">Ningún asunto vence ese día.</p>') +
+      (PROPIO && (pasosDia[diaSel] || []).length ? '<div class="sec"><span>Pasos con fecha ese día</span><span>' + pasosDia[diaSel].length + '</span></div><div class="card">' + pasosDia[diaSel].map(function (x) { return '<div class="tarea" data-id="' + x.t.id + '" style="cursor:pointer;padding:4px 0">◆ <b>' + esc(x.p.texto) + '</b> <span class="small muted">· ' + esc(x.t.asunto) + (x.p.resp ? ' · 👤 ' + esc(x.p.resp) : '') + '</span></div>'; }).join('') + '</div>' : '') +
       (PROPIO ? '<div class="sec"><span>En curso ese día (de su inicio a su NLT)</span><span>' + enCursoDia.length + '</span></div>' + (enCursoDia.map(tarjeta).join('') || '<p class="muted">Ninguna tarea en curso ese día.</p>') : '');
   }
 
@@ -1216,7 +1273,7 @@
     var f = [{ mias: 'Asuntos de ' + (yo ? yo.Title : 'mi responsabilidad'), implicado: 'Asuntos en los que intervengo', todos: 'Todos los asuntos' }[pref.quien]];
     if (depF(pref.negociado)) f.push(tx('Departamento: ') + pref.negociado);
     if (pref.resp) f.push('Responsable: ' + pref.resp);
-    if (pref.estado) f.push('Estado: ' + pref.estado);
+    if (pref.estado && !PROPIO) f.push('Estado: ' + pref.estado);
     if (pref.prio) f.push('Prioridad: ' + pref.prio);
     if (pref.q) f.push('Búsqueda: «' + pref.q + '»');
     return f.join(' · ');
@@ -1271,11 +1328,11 @@
 
   // ---------- Informes ----------
   var CRITERIOS = { actividad: 'Con actividad en el periodo (creados, modificados o terminados)', nlt: 'Con NLT dentro del periodo', creadas: 'Creados en el periodo', hechas: 'Terminados en el periodo', abiertas: 'Abiertos al final del periodo' };
-  var AGRUPAR = { estado: 'Estado', negociado: tx('Departamento asignado'), responsable: 'Responsable', prioridad: 'Prioridad', ninguno: 'Sin agrupar' };
+  var AGRUPAR = PROPIO ? { negociado: tx('Departamento asignado'), responsable: 'Responsable', prioridad: 'Prioridad', ninguno: 'Sin agrupar' } : { estado: 'Estado', negociado: tx('Departamento asignado'), responsable: 'Responsable', prioridad: 'Prioridad', ninguno: 'Sin agrupar' };
   function infDef() {
     var h = new Date();
     return { desde: iso(new Date(h.getFullYear(), h.getMonth(), 1)), hasta: hoy(), criterio: 'actividad', estados: [], soloVencidas: false,
-      quien: 'todos', negociado: '', prio: '', agrupar: 'estado', resumen: true, tabla: true, detalle: false,
+      quien: 'todos', negociado: '', prio: '', agrupar: PROPIO ? 'negociado' : 'estado', resumen: true, tabla: true, detalle: false,
       titulo: 'Informe de situación de asuntos', organismo: '', destinatario: '', marca: '' };
   }
   var infOpc = function () { return Object.assign(infDef(), pref.informe || {}); };
@@ -1289,7 +1346,7 @@
         : o.criterio === 'abiertas' ? (Date.parse(t.creada) < b && (t.clase !== 'hecha' || (t.fin && aFecha(t.fin).getTime() >= b)))
         : (en(t.creada) || en(t.modificada) || en(t.fin));
       if (!ok) return false;
-      if (o.estados.length && o.estados.indexOf(t.estado) < 0) return false;
+      if (!PROPIO && o.estados.length && o.estados.indexOf(t.estado) < 0) return false;
       if (o.soloVencidas && !(urgencia(t).grupo === 'vencidas' || urgencia(t).txt === 'Terminada fuera de NLT')) return false;
       if (o.quien === 'mias' && !esMia(t)) return false;
       if (o.quien === 'implicado' && !meImplica(t)) return false;
@@ -1328,7 +1385,7 @@
   }
   function filtrosTxt(o) {
     var f = [CRITERIOS[o.criterio]];
-    if (o.estados.length) f.push('Estados: ' + o.estados.join(', '));
+    if (!PROPIO && o.estados.length) f.push('Estados: ' + o.estados.join(', '));
     if (o.soloVencidas) f.push('Solo vencidos o terminados fuera de NLT');
     if (o.quien !== 'todos') f.push(o.quien === 'mias' ? 'Asuntos de ' + (yo ? yo.Title : 'mi responsabilidad') : 'Asuntos en los que intervengo');
     if (depF(o.negociado)) f.push(tx('Departamento: ') + o.negociado);
@@ -1349,7 +1406,7 @@
     var n = 1;
     if (o.resumen) {
       h += '<h3 style="color:#3b4a2f">' + (n++) + '. RESUMEN</h3><table class="t" style="border-collapse:collapse;max-width:480px">' +
-        [['Asuntos incluidos', r.total]].concat(Object.keys(r.porEstado).map(function (k) { return [k, r.porEstado[k]]; }))
+        [['Asuntos incluidos', r.total]].concat(PROPIO ? [['En curso', r.total - r.hechas], ['Terminados', r.hechas]] : Object.keys(r.porEstado).map(function (k) { return [k, r.porEstado[k]]; }))
           .concat([['Terminados dentro de NLT', r.hechas ? r.enPlazo + ' de ' + r.hechas + ' (' + Math.round(r.enPlazo / r.hechas * 100) + ' %)' : '—'],
             ['Vencidos sin terminar', r.vencidas], ['Críticos abiertos', r.criticas]])
           .map(function (x) { return '<tr><td ' + td + ' ><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>';
@@ -1361,7 +1418,7 @@
       h += '<h3 style="color:#3b4a2f">' + (n++) + '. RELACIÓN DE ASUNTOS</h3>';
       grupos(ts, o).forEach(function (g) {
         if (g[0]) h += '<p style="font-weight:bold;margin:12px 0 4px">' + esc(g[0]) + ' (' + g[1].length + ')</p>';
-        var conEstado = o.agrupar !== 'estado';
+        var conEstado = !PROPIO && o.agrupar !== 'estado';
         h += '<table class="t" style="border-collapse:collapse;width:100%;font-size:9pt"><tr><th ' + th + '>Expediente</th><th ' + th + '>Asunto</th><th ' + th + '>Responsable</th><th ' + th + '>' + tx('Departamento') + '</th><th ' + th + '>Prior.</th><th ' + th + '>NLT</th>' +
           (conEstado ? '<th ' + th + '>Estado</th>' : '') + '<th ' + th + '>Situación</th></tr>' +
           g[1].map(fila).map(function (f) {
@@ -1378,9 +1435,10 @@
         if (o.agrupar === 'estado') f.estado = '';
         if (o.agrupar === 'responsable') f.resp = '';
         if (o.agrupar === 'prioridad') f.prio = '';
+        if (PROPIO) f.estado = '';
         return '<div style="margin:0 0 10px 12px;page-break-inside:avoid"><p style="font-weight:bold;color:#3b4a2f;margin:10px 0 2px">' + esc((t.expediente ? t.expediente + ' · ' : '') + t.asunto) + '</p><p style="margin:0 0 4px;font-size:9pt">' +
           esc([f.resp === '—' ? '' : f.resp, f.neg, f.prio, 'NLT ' + f.nlt, f.estado, f.situacion].filter(Boolean).join(' · ')) + '</p><table class="t" style="border-collapse:collapse;width:100%;font-size:9pt">' +
-          [['Descripción', t.descripcion], ['Fecha de inicio', fCorta(t.inicio)], ['Observaciones', t.observaciones], ['Registro de actividad', t.registro]]
+          [['Descripción', t.descripcion], ['Fecha de inicio', fCorta(t.inicio)], [PROPIO && t.pasos ? 'Pasos' : '', PROPIO && t.pasos ? pasosDe(t.pasos).map(function (x) { return (x.hecho ? '☑ ' : '☐ ') + x.texto + (x.fecha ? ' · ' + fCorta(x.fecha) : '') + (x.resp ? ' · ' + x.resp : ''); }).join('\n') : ''], ['Observaciones', t.observaciones], ['Registro de actividad', t.registro]]
             .filter(function (x) { return x[1]; })
             .map(function (x) { return '<tr><td ' + td + ' width="25%"><b>' + esc(x[0]) + '</b></td><td ' + td + '>' + esc(x[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table></div>';
       };
@@ -1398,7 +1456,7 @@
     if (o.marca) l.push(o.marca);
     if (o.organismo) l.push(o.organismo);
     l.push(o.titulo.toUpperCase(), 'Periodo: ' + fLarga(o.desde) + ' a ' + fLarga(o.hasta), filtrosTxt(o), '');
-    if (o.resumen) l.push('RESUMEN: ' + r.total + ' asuntos (' + Object.keys(r.porEstado).map(function (k) { return k + ' ' + r.porEstado[k]; }).join(', ') + '). Vencidos sin terminar: ' + r.vencidas + '.', '');
+    if (o.resumen) l.push('RESUMEN: ' + r.total + ' asuntos (' + (PROPIO ? 'en curso ' + (r.total - r.hechas) + ', terminados ' + r.hechas : Object.keys(r.porEstado).map(function (k) { return k + ' ' + r.porEstado[k]; }).join(', ')) + '). Vencidos sin terminar: ' + r.vencidas + '.', '');
     grupos(ts, o).forEach(function (g) {
       l.push((g[0] || 'ASUNTOS').toUpperCase() + ' (' + g[1].length + ')');
       g[1].forEach(function (t) { var f = fila(t); l.push('- ' + f.asunto + ' · ' + f.resp + ' · NLT ' + f.nlt + ' · ' + f.situacion);
@@ -1415,9 +1473,9 @@
   }
   function csvInforme(o) {
     var c = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var filas = [['Id', 'Expediente', 'Asunto', 'Estado', 'Prioridad', 'Responsable', tx('Departamento'), tx('Departamentos implicados'), 'Personal implicado', 'Fecha inicio', 'NLT', 'Fecha finalización', 'Situación', 'Descripción', 'Observaciones']];
+    var filas = [['Id', 'Expediente', 'Asunto', PROPIO ? 'Situación' : 'Estado', 'Prioridad', 'Responsable', tx('Departamento'), tx('Departamentos implicados'), 'Personal implicado', 'Fecha inicio', 'NLT', 'Fecha finalización', 'Situación', 'Descripción', 'Observaciones']];
     seleccion(o).forEach(function (t) {
-      filas.push([t.id, t.expediente, t.asunto, t.estado, t.prioridad, t.responsable, t.negociado, t.negociados.join(', '), t.implicados.join(', '), fCorta(t.inicio), fCorta(t.nlt), fCorta(t.fin), urgencia(t).txt, t.descripcion, t.observaciones]);
+      filas.push([t.id, t.expediente, t.asunto, PROPIO ? (t.clase === 'hecha' ? 'Terminado' : 'En curso') : t.estado, t.prioridad, t.responsable, t.negociado, t.negociados.join(', '), t.implicados.join(', '), fCorta(t.inicio), fCorta(t.nlt), fCorta(t.fin), urgencia(t).txt, t.descripcion, t.observaciones]);
     });
     return '﻿' + filas.map(function (f) { return f.map(c).join(';'); }).join('\r\n');
   }
@@ -1435,7 +1493,7 @@
       '<div><label class="lbl">' + tx('Departamento') + '</label><select name="negociado">' + opcionesDep(o.negociado) + '</select></div>' +
       '<div><label class="lbl">Prioridad</label><select name="prio">' + opciones(valores('Prioridad', 'prioridad'), o.prio, 'Todas') + '</select></div>' +
       '<div><label class="lbl">Agrupar por</label>' + sel('agrupar', AGRUPAR, o.agrupar) + '</div></div>' +
-      '<label class="lbl">Estados (ninguno marcado = todos)</label><div>' + ests.map(function (e) { return '<label class="check"><input type="checkbox" name="estados" value="' + esc(e) + '"' + (o.estados.indexOf(e) >= 0 ? ' checked' : '') + '> ' + esc(e) + '</label>'; }).join('') +
+      (PROPIO ? '<div hidden>' : '<label class="lbl">Estados (ninguno marcado = todos)</label><div>') + ests.map(function (e) { return '<label class="check"><input type="checkbox" name="estados" value="' + esc(e) + '"' + (o.estados.indexOf(e) >= 0 ? ' checked' : '') + '> ' + esc(e) + '</label>'; }).join('') +
       '<label class="check"><input type="checkbox" name="soloVencidas"' + (o.soloVencidas ? ' checked' : '') + '> Solo vencidos</label></div>' +
       '<label class="lbl">Contenido</label><div><label class="check"><input type="checkbox" name="resumen"' + (o.resumen ? ' checked' : '') + '> Resumen</label>' +
       '<label class="check"><input type="checkbox" name="tabla"' + (o.tabla ? ' checked' : '') + '> Relación de asuntos</label>' +
@@ -1521,9 +1579,9 @@
     var x = TRATAR.filter(function (y) { return y[0] === k; })[0];
     var ts = filtrar(tareas).filter(function (t) { return t.clase !== 'hecha' && tieneTratar(t, k); }).sort(ordenar);
     var cuerpo = '<h2>' + x[2] + ' ASUNTOS PARA TRATAR: ' + esc(x[3].toUpperCase()) + '</h2><p>' + esc(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + ' · ' + ts.length + ' asunto' + (ts.length === 1 ? '' : 's') + '</p>' +
-      '<table class="cal" style="table-layout:auto"><tr><th>Nº</th><th>Exp.</th><th>Asunto</th><th>Estado</th><th>Prioridad</th><th>NLT</th><th>Responsable</th><th>Último comentario / situación</th></tr>' +
+      '<table class="cal" style="table-layout:auto"><tr><th>Nº</th><th>Exp.</th><th>Asunto</th>' + (PROPIO ? '' : '<th>Estado</th>') + '<th>Prioridad</th><th>NLT</th><th>Responsable</th><th>Último comentario / situación</th></tr>' +
       ts.map(function (t, i) { var ult = String(t.observaciones || t.resumenDesc || '').split('\n').filter(Boolean).pop() || '';
-        return '<tr><td>' + (i + 1) + '</td><td>' + esc(t.expediente) + '</td><td><b>' + esc(t.asunto) + '</b></td><td>' + esc(t.estado) + '</td><td>' + esc(t.prioridad) + '</td><td>' + esc(fCorta(t.nlt)) + '</td><td>' + esc(t.responsable) + '</td><td>' + esc(ult.slice(0, 300)) + '</td></tr>'; }).join('') +
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(t.expediente) + '</td><td><b>' + esc(t.asunto) + '</b></td>' + (PROPIO ? '' : '<td>' + esc(t.estado) + '</td>') + '<td>' + esc(t.prioridad) + '</td><td>' + esc(fCorta(t.nlt)) + '</td><td>' + esc(t.responsable) + '</td><td>' + esc(ult.slice(0, 300)) + '</td></tr>'; }).join('') +
       '</table><p style="font-size:8pt;color:#555;margin-top:12px">' + esc(listaInfo ? listaInfo.Title : pref.lista) + ' · ' + (PROPIO ? 'META · Gestión de expedientes MENSADEF' : 'Gestor de tareas') + ' · © 2026 Cte. Alfredo Sánchez Sender</p>';
     imprimirHtml('Para tratar: ' + x[3], cuerpo.replace(/<td>/g, '<td style="border:1px solid #bbb;padding:3px 5px;vertical-align:top;font-size:9pt">'), 'para-tratar-' + k);
   }
@@ -1944,7 +2002,7 @@
     if (pref.quien === 'mias') f.push('Asuntos de ' + (yo ? yo.Title : 'mi responsabilidad'));
     if (pref.quien === 'implicado') f.push('Asuntos en los que intervengo');
     if (depF(pref.negociado)) f.push(tx('Departamento: ') + pref.negociado);
-    if (pref.estado) f.push('Estado: ' + pref.estado);
+    if (pref.estado && !PROPIO) f.push('Estado: ' + pref.estado);
     if (pref.prio) f.push('Prioridad: ' + pref.prio);
     if (pref.q) f.push('Búsqueda: «' + pref.q + '»');
     var cuerpo = '<h2 style="text-align:center;margin:0 0 2px">' + esc(document.title) + '</h2>' +
@@ -2244,6 +2302,7 @@
   function ponerEstado(id, nuevo, boton) {
     var t = tareas.find(function (x) { return x.id === id; });
     if (!t || !nuevo) return Promise.resolve();
+    if (PROPIO && claseEstado(nuevo) === 'hecha' && t.pasos && pasosPend(t).length && !window.confirm('Quedan ' + pasosPend(t).length + ' paso(s) sin hacer:\n- ' + pasosPend(t).map(function (x) { return x.texto; }).join('\n- ') + '\n\n¿Terminar la tarea igualmente?')) return Promise.resolve();
     var cuerpo = { __metadata: { type: listaInfo.ListItemEntityTypeFullName }, ESTADO: nuevo };
     if (claseEstado(nuevo) === 'hecha') { if (!t.fin) cuerpo.fECHAFINALIZACION = aFecha(hoy()).toISOString(); }
     else if (t.fin) cuerpo.fECHAFINALIZACION = null;
@@ -2370,7 +2429,7 @@
   }
   function datosAsignacion(t) {
     var disp = enlaceAsunto(t);
-    var filas = [['Asunto', t.asunto], ['NLT (fecha vencimiento)', t.nlt ? fLarga(t.nlt) : 'Sin fecha'], ['Prioridad', t.prioridad], ['Estado', t.estado],
+    var filas = [['Asunto', t.asunto], ['NLT (fecha vencimiento)', t.nlt ? fLarga(t.nlt) : 'Sin fecha'], ['Prioridad', t.prioridad], [PROPIO ? 'Situación' : 'Estado', PROPIO ? (t.clase === 'hecha' ? 'Terminada' : 'En curso') : t.estado],
       ['Responsable de la información', t.responsable], ['Personal implicado', t.implicados.join(', ')], [tx('Departamento asignado'), t.negociado],
       [tx('Departamentos implicados'), t.negociados.join(', ')], ['Expediente (nº de Colabora)', t.expediente], ['Descripción del asunto', t.descripcion]].filter(function (x) { return x[1]; });
     var quien = yo ? yo.Title : '';
@@ -2722,6 +2781,8 @@
       }).join('') + '</div>' + (DEP ? '<div style="display:flex;gap:6px;margin-top:4px"><input id="nDepTxt" list="nDeps" placeholder="Añadir otra célula de MENSADEF" autocomplete="off"><button type="button" id="nDepAdd">＋</button></div>' : '') +
       '<label class="lbl">Expediente</label><input value="' + (t ? 'Nº ' + esc(t.expediente) + ' (número de Colabora)' : 'Se asigna al crearlo: el número de Colabora') + '" data-exp disabled>' +
       (t && t.ctrlExp && t.ctrlExp !== t.expediente ? '<p class="small muted">Texto anterior de «Control expediente»: ' + esc(t.ctrlExp.split('\n')[0].slice(0, 120)) + ' (se sustituirá por el número al guardar)</p>' : '') +
+      (hayPasos() ? '<label class="lbl">Pasos para cumplir la tarea</label><textarea name="Pasos" rows="4" placeholder="Uno por línea: paso | fecha | responsable. Ejemplos:&#10;Pedir informe a la unidad | 18/12 | García&#10;Redactar la propuesta | 22/12">' + esc(t ? t.pasos || '' : '') + '</textarea>' +
+        '<p class="small muted ayuda">Uno por línea: «paso | fecha | responsable» (fecha y responsable opcionales). Los hechos llevan «[x]» delante; se marcan con un clic en la ficha.</p>' : '') +
       (PROPIO && hayEnlaces() ? '<label class="lbl">Enlaces (expediente, carpeta, documento…)</label><textarea name="Enlaces" rows="3" placeholder="Uno por línea. Ejemplos:&#10;Expediente en Colabora | https://colabora.mdef.es/…&#10;Carpeta del expediente | \\\\servidor\\carpeta">' + esc(t ? t.enlaces || '' : '') + '</textarea>' +
         '<p class="small muted ayuda">Uno por línea: «texto | dirección» o solo la dirección (web, Colabora o carpeta de red \\\\servidor\\carpeta).</p>' : '') +
       '<label class="lbl">Descripción del asunto</label><textarea name="DescripcionDelAsunto" rows="8" ' + AREA + '>' + esc(t ? t.descripcion : pre ? pre.descripcion : '') + '</textarea>' +
@@ -2826,6 +2887,7 @@
       poner('DescripcionDelAsunto', v('DescripcionDelAsunto'), t && t.descripcion, comoTexto('DescripcionDelAsunto', v('DescripcionDelAsunto')));
       if (conObs) poner('Comentarios', v('Comentarios'), t && t.observaciones, comoTexto('Comentarios', v('Comentarios')));
       if (PROPIO && hayEnlaces() && f.querySelector('[name=Enlaces]')) poner('Enlaces', v('Enlaces'), t && t.enlaces);
+      if (hayPasos() && f.querySelector('[name=Pasos]')) { var pz = pasosATexto(pasosDe(v('Pasos'))); poner('Pasos', pz, t && pasosATexto(pasosDe(t.pasos))); }
       if (!t ? resp : (resp ? resp.Id : null) !== (t.respId || null)) {
         cuerpo.ResponsableDeLaInformacionId = resp ? resp.Id : null;
         cuerpo.NombreResponsable = resp ? resp.Title : '';
@@ -3094,6 +3156,7 @@
       '<p class="small muted">Sitio: ' + esc(web ? (web.titulo || '') + ' (' + web.url + ')' : '—') + '<br>Usuario: ' + esc(yo ? yo.Title : '—') +
       (listaInfo ? '<br>Lista: «' + esc(listaInfo.Title) + '», ' + listaInfo.ItemCount + ' elementos' : '') + (cargadoEn ? '<br>Leída a las ' + cargadoEn.toLocaleTimeString('es-ES') : '') + '<br>Versión de la página: ' + esc(VERSION) + '</p>' +
       '<label class="lbl">Nombre de la lista</label><input id="aLista" value="' + esc(pref.lista) + '">' + vistaBiblioteca() + vistaListasPropias() +
+      (PROPIO ? '<p class="small">' + (hayPasos() ? '✔ Columna «Pasos» (pasos para cumplir cada tarea).' : '✕ Falta la columna «Pasos» para apuntar los pasos que faltan para cumplir cada tarea. <button class="prim" data-crearpasos="1">Crear la columna</button>') + '</p>' : '') +
       (PROPIO ? '<p class="small">' + (hayEnlaces() ? '✔ Columna «Enlaces» (enlaces a expedientes y carpetas en cada asunto).' : '✕ Falta la columna «Enlaces» para poner enlaces a expedientes, carpetas o documentos en cada asunto. <button class="prim" data-crearenlaces="1">Crear la columna</button>') + '</p>' : '') +
       '<p class="small">' + (hayTratar() ? '✔ Columna «Tratar en» (marcas «' + TRATAR[0][3] + '» y «' + GEN + '»).' : '✕ Falta la columna «Tratar en» para marcar asuntos para el punto de situación o para tratar con el General. <button type="button" class="btn prim" data-creartratar="1">Crear la columna</button> <span class="muted">(hace falta poder administrar la lista)</span>') + '</p>' +
       vistaCatalogo() +
@@ -3127,7 +3190,7 @@
     var coms = anexa(campo) ? historialComentarios(t, campo).catch(function () { return null; }) : Promise.resolve(null);
     coms.then(function (cs) {
       var u = urgencia(t);
-      var filas = [['Expediente (nº de Colabora)', t.expediente], ['Estado', t.estado], ['Prioridad', t.prioridad], ['NLT (fecha vencimiento)', t.nlt ? fLarga(t.nlt) + ' · ' + u.txt : 'Sin fecha'],
+      var filas = [['Expediente (nº de Colabora)', t.expediente], [PROPIO ? 'Situación' : 'Estado', PROPIO ? (t.clase === 'hecha' ? 'Terminada' : 'En curso') : t.estado], ['Prioridad', t.prioridad], ['NLT (fecha vencimiento)', t.nlt ? fLarga(t.nlt) + ' · ' + u.txt : 'Sin fecha'],
         ['Fecha de inicio', t.inicio && fLarga(t.inicio)], ['Fecha de finalización', t.fin && fLarga(t.fin)], ['Responsable de la información', t.responsable],
         ['Personal implicado', t.implicados.join(', ')], [tx('Departamento asignado'), t.negociado], [tx('Departamentos implicados'), t.negociados.join(', ')],
         ['Para tratar en', (t.tratar || []).join(', ')], ['Control expediente (texto anterior)', t.ctrlExp && t.ctrlExp !== t.expediente ? t.ctrlExp : ''],
@@ -3138,7 +3201,7 @@
         : bloque(campo === 'Comentarios' ? 'Comentarios' : 'Registro de actividad', campo === 'Comentarios' ? t.observaciones : t.registro);
       var cuerpo = '<div class="cab"><div class="org">META · Gestión de expedientes MENSADEF</div><h1>' + esc(t.asunto) + '</h1><div class="sub">Expediente nº ' + esc(t.expediente) + ' · impreso el ' + esc(new Date().toLocaleString('es-ES')) + (yo ? ' por ' + esc(yo.Title) : '') + '</div></div>' +
         '<table>' + filas.map(function (x) { return '<tr><th>' + esc(x[0]) + '</th><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</table>' +
-        bloque('Descripción del asunto', t.descripcion) + (t.enlaces ? '<h3>Enlaces</h3><div class="txt">' + enlacesDe(t.enlaces).map(function (e) { return esc(e.tit) + (e.tit !== e.dir ? ' — ' + esc(e.dir) : ''); }).join('<br>') + '</div>' : '') + (campo === 'Comentarios' ? bloque('Registro de actividad', t.registro) : bloque('Observaciones', t.observaciones)) + hist +
+        bloque('Descripción del asunto', t.descripcion) + (PROPIO && t.pasos ? '<h3>Pasos para cumplir la tarea</h3><div class="txt">' + pasosDe(t.pasos).map(function (x) { return (x.hecho ? '☑ ' : '☐ ') + esc(x.texto) + (x.fecha ? ' · ' + esc(fCorta(x.fecha)) : '') + (x.resp ? ' · ' + esc(x.resp) : '') + (x.hecho && x.por ? ' · ' + esc(x.por) : ''); }).join('<br>') + '</div>' : '') + (t.enlaces ? '<h3>Enlaces</h3><div class="txt">' + enlacesDe(t.enlaces).map(function (e) { return esc(e.tit) + (e.tit !== e.dir ? ' — ' + esc(e.dir) : ''); }).join('<br>') + '</div>' : '') + (campo === 'Comentarios' ? bloque('Registro de actividad', t.registro) : bloque('Observaciones', t.observaciones)) + hist +
         '<p class="pie">' + esc(listaInfo ? listaInfo.Title : pref.lista) + ' · META · © 2026 Cte. Alfredo Sánchez Sender</p>';
       var doc = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc('Expediente ' + t.expediente + ' · ' + t.asunto) + '</title><style>' +
         '@page{size:A4;margin:1.5cm}body{font-family:Arial,sans-serif;font-size:10.5pt;color:#000;margin:0}.cab{border-bottom:3px solid #c9a84c;margin-bottom:12px;padding-bottom:6px}' +
@@ -3175,7 +3238,7 @@
       (PROPIO ? '<div class="pasos elegir"><b class="small">Estado <span class="ayuda">(pulse para cambiar de estado)</span>:</b> ' + FASES.filter(function (f) { return f[0] === 'curso' || f[0] === 'hecha'; }).map(function (f, k) { return (k ? '<span class="fl">›</span>' : '') + '<button type="button" class="c-' + f[0] + (t.clase === f[0] ? ' on' : '') + '" data-fase="' + f[0] + '" data-id="' + t.id + '" title="' + (t.clase === f[0] ? 'Estado actual: ' + esc(t.estado) : 'Pasar a «' + esc(estadoDe(f[0]) || CLASES[f[0]]) + '»') + '">' + f[1] + ' ' + CLASES[f[0]] + '</button>'; }).join('') + '<span id="estMsg" class="small"></span></div>' :
       '<div class="pasos" title="Fase del asunto (se ajusta en Ajustes)">' + FASES.map(function (f, k) { return (k ? '<span class="fl">›</span>' : '') + '<span class="c-' + f[0] + (t.clase === f[0] ? ' on' : '') + '">' + f[1] + ' ' + CLASES[f[0]] + '</span>'; }).join('') + '</div>') +
       c.filter(function (x) { return x[0] && x[1]; }).map(function (x) { return '<div class="campo"><b>' + esc(x[0]) + '</b><div>' + esc(x[1]) + '</div></div>'; }).join('') +
-      (t.enlaces ? '<div class="campo"><b>Enlaces</b><div>' + htmlEnlaces(t.enlaces) + '</div></div>' : '') +
+      (t.enlaces ? '<div class="campo"><b>Enlaces</b><div>' + htmlEnlaces(t.enlaces) + '</div></div>' : '') + (PROPIO && t.pasos ? htmlPasos(t) : '') +
       '<div class="tratar"><b class="small">Para tratar en:</b> ' + (hayTratar() ? TRATAR.map(function (x) { var on = tieneTratar(t, x[0]);
         return '<button type="button" class="btn' + (on ? ' on tr-' + x[0] : '') + '" data-tratar="' + x[0] + '" data-id="' + t.id + '" title="' + (on ? 'Quitar la marca' : 'Marcar para tratar') + '">' + (on ? '✓ ' : '') + x[2] + ' ' + x[3] + '</button>'; }).join(' ') :
         '<span class="small muted">falta la columna «Tratar en» en la lista; la crea quien administre la lista en Ajustes.</span>') + '<span id="trMsg" class="small"></span></div>' +
@@ -3426,6 +3489,8 @@
     if (pso) { psGuardar(tareas.find(function (x) { return x.id === Number(pso.dataset.psok); }), pso); return; }
     if (el.closest('[data-creartratar]')) { crearColumnaTratar(el.closest('[data-creartratar]')); return; }
     if (el.closest('[data-crearenlaces]')) { crearColumnaEnlaces(el.closest('[data-crearenlaces]')); return; }
+    if (el.closest('[data-crearpasos]')) { crearColumnaPasos(el.closest('[data-crearpasos]')); return; }
+    var bpa = el.closest('[data-paso]'); if (bpa) { marcarPaso(Number(bpa.dataset.id), Number(bpa.dataset.paso), bpa.checked, bpa); return; }
     if (el.closest('[data-bibliocerrar]')) { cerrarBiblioteca(el.closest('[data-bibliocerrar]')); return; }
     if (el.closest('[data-biblioabrir]')) { abrirBiblioteca(el.closest('[data-biblioabrir]')); return; }
     if (el.closest('[data-listasprop]')) { ocultarListasPropias(el.closest('[data-listasprop]')); return; }

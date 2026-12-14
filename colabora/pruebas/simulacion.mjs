@@ -32,7 +32,7 @@ items[2].fECHAFINALIZACION = d(-3); items[18].fECHAFINALIZACION = null;
 // Colabora que rechaza direcciones («destinatario válido»): buzonMal = direcciones rechazadas; enviados = las que acepta
 let buzonMal = [], enviados = [];
 const ES_META = /META\.html|mensadef/.test(process.env.TAREAS_HTML || '');
-let conEnlaces = false;   // columna «Enlaces» (META, se crea desde Ajustes)
+let conEnlaces = false, conPasos = false;   // columna «Enlaces» (META, se crea desde Ajustes)
 let conTratar = false, papelera = [], sinBorrar = false;   // asuntos «eliminados» (se restauran tras comprobarlo)   // columna «TratarEn» (se crea desde Ajustes)
 let sinEditarLista = false, soloLista = false, denegar = false, correoFalla = false, anexar = true, versiones = {};
 async function prueba() {
@@ -80,7 +80,7 @@ async function prueba() {
     }
     if (req.method() === 'POST') {
       posts.push({ ruta: resto, cab: req.headers(), cuerpo: req.postData() });
-      if (resto.includes('/fields/createfieldasxml')) { if (/TratarEn/.test(req.postData())) conTratar = true; if (/Name=\\"Enlaces/.test(req.postData())) conEnlaces = true; return r.fulfill({ json: { d: {} } }); }
+      if (resto.includes('/fields/createfieldasxml')) { if (/TratarEn/.test(req.postData())) conTratar = true; if (/Name=\\"Enlaces/.test(req.postData())) conEnlaces = true; if (/Name=\\"Pasos/.test(req.postData())) conPasos = true; return r.fulfill({ json: { d: {} } }); }
       if (resto === 'contextinfo') return r.fulfill({ json: { d: { GetContextWebInformation: { FormDigestValue: 'DIGEST-123', FormDigestTimeoutSeconds: 1800 } } } });
       if (resto.startsWith('SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface')) {
         const q = JSON.parse(req.postData()).queryParams.QueryString.toUpperCase();
@@ -113,7 +113,7 @@ async function prueba() {
     if (resto.startsWith('web/currentuser')) return r.fulfill({ json: { Id: 7, Title: 'USUARIO DE PRUEBA', Email: 'usuario@et.mde.es' } });
     if (resto.startsWith('web/siteusers')) return r.fulfill({ json: { value: [{ Id: 7, Title: 'USUARIO DE PRUEBA', Email: 'usuario@et.mde.es' }, { Id: 31, Title: 'GARCIA LOPEZ ANA', Email: 'agarcia@et.mde.es' }, { Id: 32, Title: 'PEREZ RUIZ LUIS', Email: 'lperez@et.mde.es' }, { Id: 41, Title: 'Garcia Lopez, Ana', Email: 'agarcia2@et.mde.es' }].map(x => ({ LoginName: 'i:0#.w|et\\u' + x.Id, ...x })) } });
     if (resto.includes("/fields")) return r.fulfill({ json: { value: [{ InternalName: 'ESTADO', Choices: ESTADOS }, { InternalName: 'Prioridad', Choices: PRIOS }, { InternalName: 'NegociadoAsignado', Choices: NEGS, FillInChoice: !process.env.SINCELULAS },
-      { InternalName: 'NegociadosImplicados', Choices: NEGS, FillInChoice: !process.env.SINCELULAS }, { InternalName: 'DescripcionDelAsunto', RichText: true }, { InternalName: 'Comentarios', RichText: false }, { InternalName: 'FechaVencimiento', Required: false }].concat(conEnlaces ? [{ InternalName: 'Enlaces', TypeAsString: 'Note' }] : []).concat(conTratar ? [{ InternalName: 'TratarEn', Choices: ['PUNTO DE SITUACIÓN', 'TRATAR CON EL GENERAL'], TypeAsString: 'MultiChoice' }] : []) } });
+      { InternalName: 'NegociadosImplicados', Choices: NEGS, FillInChoice: !process.env.SINCELULAS }, { InternalName: 'DescripcionDelAsunto', RichText: true }, { InternalName: 'Comentarios', RichText: false }, { InternalName: 'FechaVencimiento', Required: false }].concat(conEnlaces ? [{ InternalName: 'Enlaces', TypeAsString: 'Note' }] : []).concat(conPasos ? [{ InternalName: 'Pasos', TypeAsString: 'Note' }] : []).concat(conTratar ? [{ InternalName: 'TratarEn', Choices: ['PUNTO DE SITUACIÓN', 'TRATAR CON EL GENERAL'], TypeAsString: 'MultiChoice' }] : []) } });
     if (resto.includes("/items")) {
       const skip = Number((u.match(/skip=(\d+)/) || [0, 0])[1]);
       const next = skip + 500 < items.length ? `https://colabora.mdef.es${WEB}/_api/web/lists/getbytitle('Gestor de Tareas')/items?skip=${skip + 500}` : undefined;
@@ -420,6 +420,31 @@ async function prueba() {
     const enForm = await p.inputValue('#fNuevo [name=Enlaces]').catch(() => '');
     console.log('META enlaces en el formulario:', /exp1/.test(enForm) ? 'bien' : 'MAL'); if (!/exp1/.test(enForm)) console.log('HAY FALLOS: enlaces en el formulario de META');
     items.forEach(x => { delete x.Enlaces; }); conEnlaces = false; }
+  // 15/12/2026 (META): pasos para cumplir la tarea (ficha con casillas, tarjeta con el avance, calendario con sus fechas)
+  if (ES_META) { conPasos = true;
+    const mañana = new Date(Date.now() + 864e5), f2 = String(mañana.getDate()).padStart(2, '0') + '/' + String(mañana.getMonth() + 1).padStart(2, '0') + '/' + mañana.getFullYear();
+    await p.goto('https://colabora.mdef.es' + WEB + '/seguridad/Documentos%20compartidos/tareas-nlt-colabora.html'); await p.waitForTimeout(1800);
+    await p.click('#tabs [data-v=nlt]'); await p.waitForTimeout(400);
+    { const chipsEst = await p.$$eval('.tarea .badge[class*="st-"]', b => b.length), filtroEst = !!(await p.$('#fest')), conTarj = await p.$$eval('.tarea', t => t.length);
+      const bien = chipsEst === 0 && !filtroEst && conTarj > 0;
+      console.log('META sin estado en pantalla (tarjetas y filtros):', bien ? 'bien' : 'MAL', JSON.stringify({ chipsEst, filtroEst, conTarj })); if (!bien) console.log('HAY FALLOS: estado en pantalla de META'); }
+    const idP = Number(await p.$eval('.tarea[data-id]', e => e.dataset.id)), xP = items.find(x => x.Id === idP);
+    xP.Pasos = '[ ] Pedir informe a la unidad | ' + f2 + ' | García\n[ ] Redactar la propuesta\n[x] Abrir el expediente | | | hecho el 01/12/2026 por Otro';
+    await p.goto('https://colabora.mdef.es' + WEB + '/seguridad/Documentos%20compartidos/tareas-nlt-colabora.html'); await p.waitForTimeout(1800);
+    await p.click('#tabs [data-v=nlt]'); await p.waitForTimeout(400);
+    const chip = await p.$$eval('.tarea[data-id="' + idP + '"] .badge.pasos, .tarea[data-id="' + idP + '"] .badge.pasos-venc', b => b.map(x => x.textContent));
+    await p.click('#tabs [data-v=calendario]'); await p.waitForTimeout(300);
+    const enCal = await p.$$eval('.dia i.paso', x => x.map(e => e.textContent));
+    await p.evaluate(i => { const a = document.createElement('a'); a.dataset.abrir = String(i); document.body.append(a); a.click(); }, idP); await p.waitForTimeout(400);
+    const casillas = await p.$$eval('#dlg [data-paso]', c => c.map(x => x.checked));
+    posts.length = 0; await p.click('#dlg [data-paso="0"]'); await p.waitForTimeout(1500);
+    const mp = posts.find(x => new RegExp('items\\(' + idP + '\\)').test(x.ruta)), pasosG = mp ? JSON.parse(mp.cuerpo).Pasos || '' : '';
+    const bien = chip.some(c => /1\/3 pasos · sigue: Pedir informe/.test(c)) && enCal.some(c => /Pedir informe/.test(c)) && casillas.join() === 'false,false,true' && /^\[x\] Pedir informe a la unidad \| .* \| García \| hecho el .* por USUARIO DE PRUEBA/.test(pasosG);
+    console.log('META pasos (tarjeta, calendario, casillas y marcar):', bien ? 'bien' : 'MAL', JSON.stringify({ chip, enCal, casillas, pasosG })); if (!bien) console.log('HAY FALLOS: pasos de META');
+    await p.click('#dlg [data-modificar]'); await p.waitForTimeout(500);
+    const enForm = await p.inputValue('#fNuevo [name=Pasos]').catch(() => '');
+    console.log('META pasos en el formulario:', /Redactar la propuesta/.test(enForm) ? 'bien' : 'MAL'); if (!/Redactar la propuesta/.test(enForm)) console.log('HAY FALLOS: pasos en el formulario de META');
+    delete xP.Pasos; conPasos = false; }
   // 11/12/2026 (META): una tarea terminada se reabre con el botón «Reabrir la tarea»
   if (ES_META) { const h = items.find(x => x.ESTADO === 'FINALIZADO' && x.fECHAFINALIZACION);
     await p.goto('https://colabora.mdef.es' + WEB + '/seguridad/Documentos%20compartidos/tareas-nlt-colabora.html'); await p.waitForTimeout(1800);
