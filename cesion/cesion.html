@@ -234,7 +234,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-04 · 2';
+  var VERSION = '2026-12-15 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cesión de imágenes · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -343,6 +343,12 @@
       .then(leerGrupoSintseg).then(function () { return cargar(); }).then(function () { return cargarAccesos(); }).then(function () { toast('Grupo ' + GRUPO_SINTSEG + ' creado: añade a sus personas'); render(); })
       .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); leerGrupoSintseg().then(render); });
   }
+  // 15/12/2026: el mando de segundo nivel es siempre el de la cadena de seguridad de las instalaciones (SECOORCEN, SUIGESUR,
+  // SUIGEPIR, SUIGENOR, SUIGECAN o JIGE) del área de responsabilidad de la BAE, aunque su mando de primer nivel no sea IGE.
+  // El de primer nivel se elige libremente. Si la lista M2N no tiene ninguno reconocible, se ofrecen todos (no se bloquea).
+  var SEG2 = ['SECOORCEN', 'SUIGESUR', 'SUIGEPIR', 'SUIGENOR', 'SUIGECAN', 'JEFATURA DE IGE'];
+  function esM2Seg(x) { var n = sinTildes(String(x && x.Title || '')).trim().toUpperCase(); return SEG2.indexOf(normSuige(n)) >= 0 || /^(J\.?\s*)?G?IGE\b|\bJIGE\b|\bGIGE\b/.test(n); }
+  function m2Seg(x) { return esM2Seg(x) || !((aux && aux.m2) || []).some(esM2Seg); }
   var normSuige = function (v) {
     var s = String(v || '').toUpperCase();
     if (/SECO?ORCEN/.test(s)) return 'SECOORCEN';
@@ -1413,7 +1419,7 @@
       (devuelto ? '<div class="aviso"><b>Devuelta para corregir:</b> ' + esc(devuelto) + '</div>' : '') +
       (A.faltan.length ? '<div class="aviso">No se pudieron leer las listas ' + esc(A.faltan.join(', ')) + ' del sitio: avisa al administrador.</div>' : '') +
       '<div class="fsec">Unidad que custodia las imágenes</div><div class="grid">' +
-      '<div><label class="lbl req">Mando de 1.er nivel</label><select name="m1"></select></div><div><label class="lbl req">Mando de 2.º nivel</label><select name="m2"></select></div><div><label class="lbl req">Unidad</label><select name="m3"></select></div></div>' +
+      '<div><label class="lbl req">Mando de 1.er nivel</label><select name="m1"></select></div><div><label class="lbl req">Mando de 2.º nivel</label><select name="m2"></select><p class="small muted" style="margin:3px 0 0">El de la <b>cadena de seguridad de las instalaciones</b> (SUIGE, SECOORCEN o JIGE) del área de responsabilidad de la BAE, aunque su mando de primer nivel no sea IGE.</p></div><div><label class="lbl req">Unidad</label><select name="m3"></select></div></div>' +
       '<p class="small" id="fCadena"></p>' +
       '<div class="fsec">Quién pide las imágenes</div><div class="grid">' +
       '<div><label class="lbl req">Cuerpo u órgano solicitante</label><select name="CUERPOSOLICITANTE">' + opsHtml(CUERPOS, v('cuerpo')) + '</select></div>' +
@@ -1451,16 +1457,16 @@
     var ige = A.m1.find(function (x) { return nrm(x.Title) === 'IGE'; }) || A.m1.find(function (x) { return /\bIGE\b/.test(nrm(x.Title)); });
     if (ige && String(ini[0]) !== String(ige.Id)) ini = [ige.Id, ini[1], ini[2]];
     var hijos3 = function (id) { return A.m3.filter(function (x) { return (x.M2NId === undefined || Number(x.M2NId) === Number(id)) && uuPermite(x.Id); }); };
-    var hijos2 = function (id) { return A.m2.filter(function (x) { return (x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id)) && (!soloUnidad() || hijos3(x.Id).length); }); };
+    var hijos2 = function (id) { return A.m2.filter(function (x) { return m2Seg(x) && (!soloUnidad() || hijos3(x.Id).length); }); };
     var llenar = function (s, l, vv) { s.innerHTML = opsHtml(l.map(function (x) { return [String(x.Id), x.Title]; }), vv == null ? '' : String(vv)); s.disabled = !l.length; };
     var nombre = function (l, id) { var x = l.find(function (y) { return String(y.Id) === String(id); }); return x ? x.Title : ''; };
     var pintarCadena = function () {
       var c = [nombre(A.m1, sM1.value), nombre(A.m2, sM2.value), nombre(A.m3, sM3.value)], s = normSuige(c[1]);
       $('#fCadena').innerHTML = esc(c.filter(Boolean).join(' - ') || 'Elige la cadena de mando') + (c[1] ? ' · <span class="badge ' + (s ? 'rol' : 'f6') + '">' + (s ? 'Se enviará a ' + esc(s) : 'Este mando de 2.º nivel no tiene SUIGE asignada') + '</span>' : '');
     };
-    llenar(sM1, ige ? [ige] : A.m1, ini[0]); if (ige) { sM1.value = String(ige.Id); sM1.disabled = true; }
-    llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
-    sM1.onchange = function () { llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ''); llenar(sM3, [], ''); pintarCadena(); };
+    llenar(sM1, A.m1.slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); }), ini[0]);
+    llenar(sM2, hijos2(), ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
+    sM1.onchange = function () { pintarCadena(); };
     sM2.onchange = function () { llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ''); pintarCadena(); };
     sM3.onchange = pintarCadena; pintarCadena();
     var err = function (m) { $('#fError').innerHTML = '<div class="error">' + esc(m) + '</div>'; $('#fError').scrollIntoView({ block: 'center' }); };
@@ -1473,7 +1479,7 @@
       if (enCurso) return;
       var resp = pResp.valor(), mn = [nombre(A.m1, sM1.value), nombre(A.m2, sM2.value), nombre(A.m3, sM3.value)], suige = normSuige(mn[1]);
       var faltan = [];
-      if (!sM3.value) faltan.push('unidad');
+      if (!sM1.value) faltan.push('mando de primer nivel'); if (!sM3.value) faltan.push('unidad');
       if (enviar) {
         [['CUERPOSOLICITANTE', 'cuerpo solicitante'], ['ORGANOSOLICITANTE', 'unidad o juzgado solicitante'], ['REFSOLICITANTE', 'nº de expediente de la policía'], ['FECHASOLICITUD', 'fecha de la petición'],
           ['MOTIVOSOLICITUD', 'hechos o motivo'], ['IMAGENESDESDE', 'desde cuándo'], ['IMAGENESHASTA', 'hasta cuándo'], ['PRESERVADAS', 'si se ha preservado la grabación'], ['VISIONADASFCS', 'si las FCS ya han visionado las imágenes'], ['CAMARAS', 'cámaras o zonas']]

@@ -234,7 +234,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-14 · 2';
+  var VERSION = '2026-12-15 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1392,7 +1392,7 @@
       caja('BAE afectada',
         '<p class="ayuda">Bases, acuartelamientos y establecimientos (BAE) <b>orgánicos y no orgánicos</b> que dependen de la cadena IGE en seguridad de las instalaciones.</p>' +
         '<div class="grid"><div><label class="lbl req">Mando de primer nivel</label><select name="m1" title="Mando de primer nivel de la BAE"></select></div>' +
-        '<div><label class="lbl req">Mando de segundo nivel</label><select name="m2"></select></div>' +
+        '<div><label class="lbl req">Mando de segundo nivel</label><select name="m2"></select><p class="small muted" style="margin:3px 0 0">El de la <b>cadena de seguridad de las instalaciones</b> (SUIGE, SECOORCEN o JIGE) del área de responsabilidad de la BAE, aunque su mando de primer nivel no sea IGE.</p></div>' +
         '<div><label class="lbl req">Unidad</label><select name="m3"></select></div></div><div class="cadena" id="fCadena"></div>') +
       caja('Datos del incidente',
         '<div class="grid"><div><label class="lbl req">Tipo de incidente</label><select name="tipo">' + ops(opcionesDe('TipoDeIncidente', TIPOS), t ? t.tipo : '') + '</select></div>' +

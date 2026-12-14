@@ -399,7 +399,7 @@ async function prueba(verbose, escenario) {
   console.log(tag, '| formulario:', await p.$$eval('#fParte .fsec', n => n.map(x => x.textContent).join(' | ')), '| preguntas:', (await p.$$('#fParte .preg')).length, '| gestor:', await p.textContent('#fGestor'));
   await p.click('#fRemitir'); await p.waitForTimeout(100);
   console.log(tag, '| enviar vacío:', (await p.textContent('#fError')).slice(0, 160));
-  await p.selectOption('#fParte [name=novedades]', 'CON NOVEDAD'); await p.selectOption('#fParte [name=m2]', '1'); await p.selectOption('#fParte [name=m3]', '1');
+  await p.selectOption('#fParte [name=novedades]', 'CON NOVEDAD'); await p.selectOption('#fParte [name=m1]', { index: 1 }); await p.selectOption('#fParte [name=m2]', '1'); await p.selectOption('#fParte [name=m3]', '1');
   await p.selectOption('#fParte [name=empresa]', 'EULEN');
   console.log(tag, '| primer nivel:', await p.$eval('#fParte [name=m1]', s => s.options[s.selectedIndex].textContent + (s.disabled ? ' (bloqueado)' : '')), '| cadena:', await p.textContent('#fCadena'));
   for (let i = 0; i < 10; i++) await p.selectOption(`#fParte [name=r${i}]`, NOTAS[i % 2]);

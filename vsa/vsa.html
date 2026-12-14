@@ -6395,7 +6395,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-04 · 2';
+  var VERSION = '2026-12-15 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Cuestionario de calidad VSA · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6503,6 +6503,12 @@ var Cipher = {
     'CABO MAYOR', 'CABO PRIMERO', 'CABO', 'SOLDADO', 'CIVIL FUNCIONARIO', 'CIVIL LABORAL'];
   // Cadena de mando: MANDOxN guarda el número del elemento en M1N–M3N y M1N–M3N su nombre; «suige» la SUIGE
   var MANDOS = ['MANDO1N', 'MANDO2N', 'MANDO3N', 'M1N', 'M2N', 'M3N', 'suige'];
+  // 15/12/2026: el mando de segundo nivel es siempre el de la cadena de seguridad de las instalaciones (SECOORCEN, SUIGESUR,
+  // SUIGEPIR, SUIGENOR, SUIGECAN o JIGE) del área de responsabilidad de la BAE, aunque su mando de primer nivel no sea IGE.
+  // El de primer nivel se elige libremente. Si la lista M2N no tiene ninguno reconocible, se ofrecen todos (no se bloquea).
+  var SEG2 = ['SECOORCEN', 'SUIGESUR', 'SUIGEPIR', 'SUIGENOR', 'SUIGECAN', 'JEFATURA DE IGE'];
+  function esM2Seg(x) { var n = sinTildes(String(x && x.Title || '')).trim().toUpperCase(); return SEG2.indexOf(normSuige(n)) >= 0 || /^(J\.?\s*)?G?IGE\b|\bJIGE\b|\bGIGE\b/.test(n); }
+  function m2Seg(x) { return esM2Seg(x) || !((aux && aux.m2) || []).some(esM2Seg); }
   var normSuige = function (v) {
     var s = String(v || '').toUpperCase();
     if (/SECO?ORCEN/.test(s)) return 'SECOORCEN';
@@ -7518,8 +7524,8 @@ var Cipher = {
       (A.faltan.length ? '<div class="aviso">No se pudieron leer estas listas del formulario: ' + esc(A.faltan.join(', ')) + '. Avisa al administrador.</div>' : '') +
       caja('Novedades', '<label class="lbl req">¿Hay novedad?</label><p class="ayuda">Debe indicar si HAY NOVEDAD o NO HAY NOVEDAD obligatoriamente.</p><select name="novedades">' + ops(opcionesDe('NOVEDADES', ['CON NOVEDAD', 'SIN NOVEDAD']), t ? t.novedades : '') + '</select>') +
       caja('BAE evaluada', '<p class="ayuda">BAE orgánicas y no orgánicas que dependen de la cadena IGE en seguridad de las instalaciones.</p>' +
-        '<div class="grid"><div><label class="lbl req">Mando de primer nivel</label><select name="m1" title="Siempre IGE: no se puede cambiar"></select></div>' +
-        '<div><label class="lbl req">Mando de segundo nivel</label><select name="m2"></select></div>' +
+        '<div class="grid"><div><label class="lbl req">Mando de primer nivel</label><select name="m1" title="Mando de primer nivel de la BAE"></select></div>' +
+        '<div><label class="lbl req">Mando de segundo nivel</label><select name="m2"></select><p class="small muted" style="margin:3px 0 0">El de la <b>cadena de seguridad de las instalaciones</b> (SUIGE, SECOORCEN o JIGE) del área de responsabilidad de la BAE, aunque su mando de primer nivel no sea IGE.</p></div>' +
         '<div><label class="lbl req">BAE</label><select name="m3"></select></div></div><div class="cadena" id="fCadena"></div>' +
         '<label class="lbl req">Empresa que realiza el servicio en el ARG</label><select name="empresa">' + ops(opcionesDe('EMPRESA0', EMPRESAS), t ? t.empresa : '') + '</select>') +
       caja('Datos del responsable que firma el informe',
@@ -7549,8 +7555,7 @@ var Cipher = {
     var ini = t ? t.mandoIds.slice() : [null, null, null];
     var norm = function (x) { return sinTildes(x).trim().toUpperCase(); };
     var ige = A.m1.find(function (x) { return norm(x.Title) === 'IGE'; }) || A.m1.find(function (x) { return /\bIGE\b/.test(norm(x.Title)); });
-    if (ige && String(ini[0]) !== String(ige.Id)) ini = [ige.Id, null, null];
-    var hijos2 = function (id) { return A.m2.filter(function (x) { return (x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id)) && (!soloUnidad() || hijos3(x.Id).length); }); };
+    var hijos2 = function (id) { return A.m2.filter(function (x) { return m2Seg(x) && (!soloUnidad() || hijos3(x.Id).length); }); };
     var hijos3 = function (id) { return A.m3.filter(function (x) { return (x.M2NId === undefined || Number(x.M2NId) === Number(id)) && uuPermite(x.Id); }); };
     var llenar = function (s, l, v) { s.innerHTML = ops(l.map(function (x) { return [String(x.Id), x.Title]; }), v == null ? '' : String(v)); s.disabled = !l.length; };
     var nombre = function (l, id) { var x = l.find(function (y) { return String(y.Id) === String(id); }); return x ? x.Title : ''; };
@@ -7558,9 +7563,9 @@ var Cipher = {
       var c = [nombre(A.m1, sM1.value), nombre(A.m2, sM2.value), nombre(A.m3, sM3.value)], s = normSuige(c[1]);
       $('#fCadena').innerHTML = esc(c.filter(Boolean).join(' - ') || 'Elige la cadena de mando') + (c[1] ? ' · <span class="badge ' + (s ? 'rol' : 'f6') + '">' + (s ? 'Lo valorará ' + esc(s) : 'Este mando de 2.º nivel no tiene SUIGE asignada') + '</span>' : '');
     };
-    llenar(sM1, ige ? [ige] : A.m1, ini[0]); if (ige) { sM1.value = String(ige.Id); sM1.disabled = true; }
-    llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
-    sM1.onchange = function () { llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ''); llenar(sM3, [], ''); pintarCadena(); };
+    llenar(sM1, A.m1.slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); }), ini[0]);
+    llenar(sM2, hijos2(), ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
+    sM1.onchange = function () { pintarCadena(); };
     sM2.onchange = function () { llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ''); pintarCadena(); };
     sM3.onchange = pintarCadena;
     pintarCadena();
@@ -7582,7 +7587,7 @@ var Cipher = {
       if (enviar) {
         var faltan = [];
         if (!val('anio')) faltan.push('año'); if (!val('novedades')) faltan.push('novedades');
-        if (!sM1.value || !sM2.value || !sM3.value) faltan.push('BAE (mando de segundo nivel y BAE)');
+        if (!sM1.value || !sM2.value || !sM3.value) faltan.push('BAE (mando de primer nivel, de segundo nivel y BAE)');
         if (!val('empresa')) faltan.push('empresa'); if (!resp) faltan.push('responsable de la BAE');
         var sinNota = ns.map(function (v, i) { return v ? 0 : i + 1; }).filter(Boolean);
         if (sinNota.length) faltan.push('puntuación de la' + (sinNota.length === 1 ? ' pregunta ' : 's preguntas ') + sinNota.join(', ') + ' (si no se ha prestado el servicio, «0 No Observado»)');

@@ -112,6 +112,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
 - **14/12/2026 · Incidentes 2026-12-14 · 1**: BAE afectada con el mando de primer nivel libre y el de segundo nivel solo de la cadena
   de seguridad (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN, JIGE). Subida.
+- **15/12/2026 · Las 6 de IGE 2026-12-15 · 1**: mando de primer nivel libre; segundo nivel solo de la cadena de seguridad, con texto que
+  explica que es el del área de responsabilidad aunque el primer nivel no sea IGE. **Pendiente del usuario:** subir las seis copias.
 - **14/12/2026 · Incidentes 2026-12-14 · 2**: filtrar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas,
   informes). **Pendiente del usuario:** subir la copia.
 - **11/12/2026 · META 2026-12-11 · 1**: sin casilla Estado, enlaces a expedientes y carpetas, calendario con el periodo de cada

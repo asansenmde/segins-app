@@ -181,7 +181,7 @@ async function escenario(verbose) {
   // 2. La unidad crea el parte del trimestre anterior y lo envía a su SUIGE
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   await p.click('#nuevo'); await p.waitForTimeout(1200);
-  await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1');
+  await p.selectOption('[name=m1]', { index: 1 }); await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1');
   ok(/Se enviará a SUIGESUR/.test(await p.textContent('#fCadena')), tag + 'el formulario dice a qué SUIGE va');
   const vals = { NUMEROOPERADORES: '20', OPERADORESTROPA: '15', HPSSINCURSAR: '2', HPSENTRAMITE: '3', HPSEJECUTADA: '14', CERTSINCURSAR: '1', CERTEJECUTADO: '19', COMPROMISOCONF: '20' };
   for (const k in vals) await p.fill('[name=' + k + ']', vals[k]);
@@ -206,7 +206,7 @@ async function escenario(verbose) {
   ok(correos.some(m => /PARTE DE OPERADORES CECONSEG/.test(m.asunto) && m.to.includes('i:0#.w|et\\rsur')), tag + 'sin responsables propios, el aviso llega también al responsable de la SUIGE en Incidentes', JSON.stringify(correos.map(m => m.to)));
   // Segundo trimestral de la misma unidad y trimestre: no deja
   await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) d.close(); }); await p.waitForTimeout(300); await p.click('#nuevo'); await p.waitForTimeout(1200);
-  await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1'); await p.fill('[name=NUMEROOPERADORES]', '5');
+  await p.selectOption('[name=m1]', { index: 1 }); await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1'); await p.fill('[name=NUMEROOPERADORES]', '5');
   await p.click('#fBorrador'); await p.waitForTimeout(800);
   ok(/Ya existe el parte trimestral de esta unidad/.test(await p.textContent('#fError')) && partes().length === 1, tag + 'no deja un segundo parte trimestral de la misma unidad y trimestre');
   // Otro de BASE SUR DOS en borrador y enviado (para devolverlo)
@@ -428,7 +428,7 @@ async function actualizacion() {
   // Con solo ACUARTELAMIENTO X obligada, el formulario solo ofrece esa unidad (y su mando)
   await p.evaluate(() => location.reload()); await p.waitForTimeout(2500); await p.click('#nuevo'); await p.waitForTimeout(1200);
   const o2 = await p.$$eval('[name=m2] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar/.test(x)));
-  await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(200);
+  await p.selectOption('[name=m1]', { index: 1 }); await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(200);
   const o3 = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar/.test(x)));
   ok(o2.join() === 'SUIGESUR' && o3.join() === 'ACUARTELAMIENTO X' && /Solo salen las 1 unidades obligadas/.test(await p.textContent('#fCadena')), tag + 'el formulario solo ofrece las unidades obligadas', o2 + ' / ' + o3);
   ok(errs.length === 0, tag + 'sin errores de página', errs.join(' | '));

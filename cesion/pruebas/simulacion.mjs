@@ -177,7 +177,7 @@ async function escenario(verbose) {
   // 2. La unidad pide la cesión (urgente, grabación sin preservar)
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   await p.click('#nuevo'); await p.waitForTimeout(1200);
-  await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1');
+  await p.selectOption('[name=m1]', { index: 1 }); await p.selectOption('[name=m2]', '1'); await p.waitForTimeout(100); await p.selectOption('[name=m3]', '1');
   ok(/Se enviará a SUIGESUR/.test(await p.textContent('#fCadena')), tag + 'el formulario dice a qué SUIGE va');
   await p.selectOption('[name=CUERPOSOLICITANTE]', 'GUARDIA CIVIL'); await p.fill('[name=ORGANOSOLICITANTE]', 'Puesto de la Guardia Civil de X');
   await p.fill('[name=REFSOLICITANTE]', 'AT-123/26'); await p.selectOption('[name=URGENTE]', 'SI'); await p.fill('[name=MOTIVOSOLICITUD]', 'Robo en el exterior del acuartelamiento');

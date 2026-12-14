@@ -333,3 +333,13 @@ Playwright contra un SharePoint simulado (rutas `page.route`), con formato liger
 modificación con conflicto, comentarios y correo. Para ejecutarlas: `node colabora/pruebas/simulacion.mjs`,
 `node mensadef/pruebas/visor.mjs` y `node mensadef/pruebas/diagnostico.mjs` (Playwright global y Chromium ya
 instalados). Copiarlas a la carpeta del proyecto nuevo y adaptar los datos simulados (sin datos reales).
+
+## Cadena de mando de la BAE (15/12/2026)
+
+En las aplicaciones de IGE, la cadena de mando del formulario funciona así:
+- **M1N** se elige libre (`llenar(sM1, A.m1…)`, sin bloquear en IGE).
+- **M2N** solo ofrece la cadena de seguridad de las instalaciones: `esM2Seg` (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN,
+  Jefatura de IGE / JIGE) y `m2Seg` (si no hay ninguno reconocible, todos). No depende del M1N elegido.
+- **M3N:** las unidades de ese M2N.
+- Bajo el M2N va el texto que explica que es el del área de responsabilidad, aunque el M1N no sea IGE.
+

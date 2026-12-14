@@ -231,3 +231,10 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 - **Pantalla a todo el ancho del monitor**, como META.
 - **Primera pestaña agrupada en vez de una lista** (como en MESEINS): por mes (el más reciente, abierto), unidad (BAE), SUIGE,
   situación y, donde hay datos, provincia o tipo, con filtro por año. Cada grupo muestra total, abiertos, borradores y terminados.
+
+**Cadena de mando del formulario (15/12/2026, versión 2026-12-15 · 1), como en Incidentes:**
+- **Mando de primer nivel:** se elige libremente, porque hay unidades de otros mandos de primer nivel.
+- **Mando de segundo nivel:** solo la cadena de seguridad de las instalaciones (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR,
+  SUIGECAN o JIGE). Debajo, un texto explica que es el del área de responsabilidad de la BAE, aunque su primer nivel no sea IGE.
+- **Unidad:** una de ese mando.
+- Si la lista M2N no tiene ninguno reconocible, se ofrecen todos.

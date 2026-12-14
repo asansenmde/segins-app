@@ -233,7 +233,7 @@ async function escenario(verbose) {
   ok(!/No se pudieron leer las listas/.test(await p.textContent('#dlg')), tag + 'al reintentar ya lee la cadena de mando (el fallo no queda guardado)');
   const m3 = await p.$$eval('[name=m2] option', o => o.map(x => x.textContent));
   ok(m3.includes('SUIGESUR') && !m3.includes('SUIGENOR'), tag + 'el formulario solo ofrece los mandos con unidades cubiertas por un contrato', m3.join(','));
-  await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'ACUARTELAMIENTO X'); await p.waitForTimeout(300);
+  await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'ACUARTELAMIENTO X'); await p.waitForTimeout(300);
   ok(/Basado SUIGESUR/.test(await p.$eval('[name=CONTRATOID]', s => s.options[s.selectedIndex].textContent)) && await p.$eval('[name=EMPRESA]', s => s.value) === 'SECURITAS', tag + 'elige solo el contrato de la unidad y su empresa');
   ok(/respuesta\s*<b>4 h/.test(await p.innerHTML('#fPlazos')) || /Plazos del contrato/.test(await p.textContent('#fPlazos')), tag + 'muestra los plazos del contrato al dar el parte');
   await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'CRÍTICA'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
@@ -248,7 +248,7 @@ async function escenario(verbose) {
   ok(/Fuera de plazo/.test(await texto(p)), tag + 'el parte sale ya fuera de plazo (30 h de 24 h en avería crítica)');
   // 2b. Otra avería sin aviso previo: se comunica a la empresa desde la plataforma y se registra su enterado
   await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
-  await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.waitForTimeout(300);
+  await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.waitForTimeout(300);
   await p.selectOption('[name=SISTEMA]', 'CONTROL DE ACCESOS'); await p.selectOption('[name=SERVICIO]', 'SERVICIO DEGRADADO');
   await p.fill('[name=DESCRIPCION]', 'El torno de la puerta principal no lee las tarjetas'); await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 1 * 36e5));
   await p.click('#fEnviar'); await p.waitForTimeout(3000);
@@ -326,13 +326,13 @@ async function escenario(verbose) {
   ok(p1().ESTADO === 'REPARADO' && p1().SERVICIO === 'OPERATIVO' && correos.some(m => /REPARACIÓN REGISTRADA/.test(m.asunto)), tag + 'reparación registrada: pasa a la SUIGE para validar');
   // Estadillo «sin novedad» de otra unidad (mes anterior) y duplicado
   await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
-  await p.selectOption('[name=CLASE]', 'SN'); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS');
+  await p.selectOption('[name=CLASE]', 'SN'); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS');
   const ant = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'][ant.getMonth()];
   await p.click('#fEnviar'); await p.waitForTimeout(2500);
   const sn = partes().find(x => x.ESTADO === 'SIN NOVEDAD');
   ok(sn && sn.NOMBRE3N === 'BASE SUR DOS' && sn.MESCORRESPONDIENTE === MES && sn.ANIO === ant.getFullYear(), tag + 'estadillo mensual «sin novedad» registrado', JSON.stringify(sn));
   await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
-  await p.selectOption('[name=CLASE]', 'SN'); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.click('#fEnviar'); await p.waitForTimeout(800);
+  await p.selectOption('[name=CLASE]', 'SN'); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.click('#fEnviar'); await p.waitForTimeout(800);
   ok(/ya tiene el estadillo/.test(await p.textContent('#fError')), tag + 'no deja duplicar el estadillo del mismo mes');
   ok(errs.length === 0, tag + 'sin errores de página (unidad 2)', errs.join(' | '));
   await c.close();
@@ -372,7 +372,7 @@ async function escenario(verbose) {
   const nec = () => lista('MESEINS NECESIDADES').items;
   const pedir = async (tit) => {
     await tab(p, 'necesidades'); await p.click('[data-necnueva]'); await p.waitForTimeout(1500);
-    await elige(p, '#fNec [name=m2]', 'SUIGESUR'); await elige(p, '#fNec [name=m3]', 'ACUARTELAMIENTO X');
+    await p.selectOption('#fNec [name=m1]', { index: 1 }); await elige(p, '#fNec [name=m2]', 'SUIGESUR'); await elige(p, '#fNec [name=m3]', 'ACUARTELAMIENTO X');
     await p.fill('#fNec [name=TITULONEC]', tit); await p.selectOption('#fNec [name=MEDIO]', 'CCTV / VIDEOVIGILANCIA'); await p.fill('#fNec [name=UBICACION]', 'ZAR · local de transmisiones');
     await p.selectOption('#fNec [name=PRIORIDADUNIDAD]', '2 · ALTA'); await p.fill('#fNec [name=JUSTIFICACION]', 'Ver mensaje remitido por vía confidencial');
     await p.fill('#fNec [name=FECHASALIDA]', new Date(Date.now() - 864e5).toISOString().slice(0, 10)); await p.selectOption('#fNec [name=CANAL]', 'MENSAJERÍA CLASIFICADA');

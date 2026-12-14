@@ -330,3 +330,5 @@ Jefatura de IGE. La unidad es una de ese mando. Los partes antiguos (con IGE com
 - Estadísticas: gráfico «Por mando de primer nivel».
 - Informes: agrupar por mando de primer o de segundo nivel.
 
+**15/12/2026 (2026-12-15 · 1):** bajo el mando de segundo nivel, un texto explica que es el de la cadena de seguridad de las
+instalaciones del área de responsabilidad de la BAE, aunque su primer nivel no sea IGE.
