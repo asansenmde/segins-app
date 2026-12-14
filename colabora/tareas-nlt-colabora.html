@@ -312,7 +312,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-12-15 · 4';
+  var VERSION = '2026-12-16 · 1';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -568,15 +568,23 @@
     if (!PROPIO) return Promise.resolve();
     return api(urlMiembros() + '?$select=Id,Title,ListItemEntityTypeFullName').then(function (l) {
       acceso.info = l;
-      return api(urlMiembros() + '/items?$top=5000&$select=Id,Title,Negociados,VeTodo,Persona/Id,Persona/Title,Persona/EMail&$expand=Persona');
+      // 15/12/2026: «Departamento» = al que pertenece (si la lista aún no tiene la columna, se lee sin ella)
+      var sel = '/items?$top=5000&$select=Id,Title,Negociados,VeTodo,Persona/Id,Persona/Title,Persona/EMail&$expand=Persona';
+      return api(urlMiembros() + sel.replace('Negociados,', 'Negociados,Departamento,')).then(function (d) { acceso.conDep = true; return d; }, function () { acceso.conDep = false; return api(urlMiembros() + sel); });
     }).then(function (d) {
       acceso.error = '';
       acceso.filas = lista(d.value).map(function (x) {
-        return { id: x.Id, personaId: x.Persona && x.Persona.Id, nombre: (x.Persona && x.Persona.Title) || x.Title || '', correo: (x.Persona && x.Persona.EMail) || '', negs: negsDe(x.Negociados), todo: !!x.VeTodo };
+        var negs = negsDe(x.Negociados), dep = String(x.Departamento || '').trim();
+        // Sin «Departamento» guardado: si solo tiene uno, ese es el suyo (deducido); con varios, queda por elegir
+        return { id: x.Id, personaId: x.Persona && x.Persona.Id, nombre: (x.Persona && x.Persona.Title) || x.Title || '', correo: (x.Persona && x.Persona.EMail) || '', negs: negs, todo: !!x.VeTodo,
+          dep: dep || (negs.length === 1 ? negs[0] : ''), depDeducido: !dep && negs.length === 1, extra: negs.filter(function (n) { return sinTildes(n) !== sinTildes(dep || (negs.length === 1 ? negs[0] : '')); }) };
       }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
     }).catch(function (e) { acceso.info = e.status === 404 ? null : acceso.info; acceso.filas = []; acceso.error = e.status === 404 ? '' : (e.message || String(e)); });
   }
   var restringido = function () { return PROPIO && !esAdmin && !acceso.veTodo; };
+  // Departamento al que pertenece cada persona (por su Id de usuario) y el mío
+  var depDe = function (id) { var f = acceso.filas.find(function (x) { return x.personaId === id; }); return f ? f.dep : ''; };
+  var miDep = function () { return yo ? depDe(yo.Id) : ''; };
   function puedeVer(t) {
     if (!restringido()) return true;
     if (!yo) return false;
@@ -620,15 +628,28 @@
       '<p class="small">✕ Falta la lista «' + esc(MIEMBROS) + '» donde se dan de alta los negociados de cada persona. Mientras no exista, cada uno ve solo lo suyo (creado, responsable o implicado).</p>' +
       '<div class="acciones"><button class="btn prim" data-mmcrear="1">Crear la lista</button></div><div id="mmMsg"></div>') + '</div>';
     var ed = mmEditando ? acceso.filas.find(function (f) { return f.id === mmEditando; }) : null;
-    var filas = acceso.filas.map(function (f) {
-      return '<tr><td>' + esc(f.nombre) + (f.correo ? '<br><span class="small muted">' + esc(f.correo) + '</span>' : '') + '</td><td>' + (f.negs.length ? esc(f.negs.join(', ')) : '<span class="muted">—</span>') + '</td><td>' + (f.todo ? '✔' : '') + '</td>' +
+    var filaHtml = function (f) {
+      return '<tr><td>' + esc(f.nombre) + (f.correo ? '<br><span class="small muted">' + esc(f.correo) + '</span>' : '') + '</td>' +
+        '<td>' + (f.dep ? '<b>' + esc(f.dep) + '</b>' + (f.depDeducido ? ' <span class="small muted">(sin confirmar)</span>' : '') : f.negs.length ? '<span class="txt-bad small">✕ Elige su departamento (✎)</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td>' + (f.extra.length ? esc(f.extra.join(', ')) : '<span class="muted">—</span>') + '</td><td>' + (f.todo ? '✔' : '') + '</td>' +
         '<td style="white-space:nowrap"><button class="btn" data-mmeditar="' + f.id + '">✎</button> <button class="btn" data-mmquitar="' + f.id + '">Quitar</button></td></tr>';
-    }).join('');
-    return cab + '<table class="t"><tr><th>Persona</th><th>Departamentos</th><th>Lo ve todo</th><th></th></tr>' + (filas || '<tr><td colspan="4" class="muted">Nadie dado de alta todavía.</td></tr>') + '</table>' +
+    };
+    var filas;
+    if (pref.mmAgrupar) {   // agrupadas por el departamento al que pertenecen
+      var gr = {}; acceso.filas.forEach(function (f) { var k = f.dep || '(sin departamento)'; (gr[k] = gr[k] || []).push(f); });
+      filas = Object.keys(gr).sort(function (a, b) { return a.localeCompare(b, 'es'); }).map(function (k) { return '<tr><th colspan="5" style="text-align:left;background:var(--surface-2,#eef2f7)">' + esc(k) + ' · ' + gr[k].length + '</th></tr>' + gr[k].map(filaHtml).join(''); }).join('');
+    } else filas = acceso.filas.map(filaHtml).join('');
+    var sinElegir = acceso.filas.filter(function (f) { return !f.dep && f.negs.length; }).length;
+    return cab + (acceso.conDep === false ? '<div class="aviso">Falta la columna «Departamento» (al que pertenece cada persona) en la lista «' + esc(MIEMBROS) + '». <button class="btn prim" data-mmcoldep="1">Crear la columna</button></div>' : '') +
+      (sinElegir ? '<div class="aviso">' + sinElegir + ' persona' + (sinElegir === 1 ? '' : 's') + ' con varios departamentos: elige con ✎ a cuál <b>pertenece</b> (los demás quedan como «Además ve»; no deja de ver nada).</div>' : '') +
+      '<label class="check"><input type="checkbox" id="mmAgrupar"' + (pref.mmAgrupar ? ' checked' : '') + '> Agrupar por departamento</label>' +
+      '<table class="t"><tr><th>Persona</th><th>Pertenece a</th><th>Además ve</th><th>Lo ve todo</th><th></th></tr>' + (filas || '<tr><td colspan="5" class="muted">Nadie dado de alta todavía.</td></tr>') + '</table>' +
       '<h4 style="margin:14px 0 4px">' + (ed ? 'Modificar a ' + esc(ed.nombre) : 'Dar de alta a una persona') + '</h4>' +
       (ed ? '' : '<label class="lbl">Persona</label><input id="mmPersona" placeholder="Escribe nombre o apellido"><div class="sugs" id="mmSug" hidden></div>') +
-      '<label class="lbl">Departamentos que ve <span class="small muted">(células de MENSADEF' + (antiguos.length ? '; al final, los negociados antiguos' : '') + ')</span></label><div id="mmNegs">' + (negs.length ? negs.map(function (n) {
-        return '<label class="check"' + (antiguos.indexOf(n) >= 0 ? ' style="opacity:.75"' : '') + '><input type="checkbox" value="' + esc(n) + '"' + (ed && ed.negs.map(sinTildes).indexOf(sinTildes(n)) >= 0 ? ' checked' : '') + '> ' + esc(n) + '</label>';
+      '<label class="lbl">Pertenece a <span class="small muted">(su departamento o célula de MENSADEF; lo ve siempre y es el de los asuntos que da de alta)</span></label>' +
+      '<input id="mmDep" list="mmDeps" value="' + esc(ed ? ed.dep : '') + '" placeholder="Elige o escribe su célula (p. ej. ET 2SUIGE SEGURIDAD)" autocomplete="off">' +
+      '<label class="lbl">Además ve <span class="small muted">(otros departamentos que le autorizas a ver)</span></label><div id="mmNegs">' + (negs.length ? negs.map(function (n) {
+        return '<label class="check"' + (antiguos.indexOf(n) >= 0 ? ' style="opacity:.75"' : '') + '><input type="checkbox" value="' + esc(n) + '"' + (ed && ed.extra.map(sinTildes).indexOf(sinTildes(n)) >= 0 ? ' checked' : '') + '> ' + esc(n) + '</label>';
       }).join('') : '<span class="small muted">Aún no hay departamentos en los expedientes.</span>') + '</div>' +
       '<div style="display:flex;gap:6px;margin-top:4px"><input id="mmDepTxt" list="mmDeps" placeholder="Añadir otra célula de MENSADEF (p. ej. ET 2SUIGE SEGURIDAD)" autocomplete="off"><button type="button" class="btn" data-mmdep="1">＋</button></div>' +
       '<datalist id="mmDeps">' + celulas.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist>' +
@@ -643,20 +664,31 @@
       .then(function () { return campo('<Field Type="User" Name="Persona" StaticName="Persona" DisplayName="Persona" UserSelectionMode="PeopleOnly" />'); })
       .then(function () { return campo('<Field Type="Note" Name="Negociados" StaticName="Negociados" DisplayName="Negociados" NumLines="3" RichText="FALSE" />'); })
       .then(function () { return campo('<Field Type="Boolean" Name="VeTodo" StaticName="VeTodo" DisplayName="Lo ve todo"><Default>0</Default></Field>'); })
+      .then(function () { return campo('<Field Type="Text" Name="Departamento" StaticName="Departamento" DisplayName="Pertenece a" />'); })
       .then(function () { return cargarMiembros(); }).then(function () { render(); })
       .catch(function (e) { boton.disabled = false; msg('<div class="error">No se pudo crear: ' + esc(e.message || e) + '</div>'); });
+  }
+  function crearColumnaDep(boton) {
+    boton.disabled = true;
+    enviarSP(urlMiembros() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="Text" Name="Departamento" StaticName="Departamento" DisplayName="Pertenece a" />', Options: 24 } }, 'No tienes permiso para crear columnas en la lista ' + MIEMBROS)
+      .then(function () { return cargarMiembros(); }).then(function () { render(); aviso('Columna «Departamento» creada: elige a qué departamento pertenece cada persona'); })
+      .catch(function (e) { boton.disabled = false; aviso('No se pudo crear la columna: ' + (e.message || e)); });
   }
   function guardarMiembro(boton) {
     var msg = function (t) { var el = $('#mmMsg'); if (el) el.innerHTML = t; };
     var ed = mmEditando ? acceso.filas.find(function (f) { return f.id === mmEditando; }) : null;
-    var negs = Array.prototype.filter.call(document.querySelectorAll('#mmNegs input'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    var dep = ($('#mmDep') ? $('#mmDep').value : '').trim();
+    var extra = Array.prototype.filter.call(document.querySelectorAll('#mmNegs input'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    // «Negociados» guarda todo lo que ve (el suyo y los demás), como antes; «Departamento», el suyo
+    var negs = [dep].concat(extra).filter(function (d, i, l) { return d && l.map(sinTildes).indexOf(sinTildes(d)) === i; });
     var todo = $('#mmTodo').checked;
     if (!ed && !mmPersona) return msg('<div class="error">Elige la persona de la lista de sugerencias.</div>');
-    if (!negs.length && !todo) return msg('<div class="error">Marca al menos un departamento o «Lo ve todo».</div>');
+    if (!dep && !todo) return msg('<div class="error">Indica el departamento al que pertenece (o marca «Lo ve todo»).</div>');
     var ya = !ed && acceso.filas.find(function (f) { return f.personaId === mmPersona.Id; });
     var fila = ed || ya;
     boton.disabled = true;
     var cuerpo = { __metadata: { type: acceso.info.ListItemEntityTypeFullName }, Title: fila ? fila.nombre : mmPersona.Title, Negociados: negs.join('; '), VeTodo: todo };
+    if (acceso.conDep) cuerpo.Departamento = dep;
     if (!fila) cuerpo.PersonaId = mmPersona.Id;
     (fila ? enviarSP(urlMiembros() + '/items(' + fila.id + ')', cuerpo, 'No tienes permiso para modificar la lista ' + MIEMBROS, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
       : enviarSP(urlMiembros() + '/items', cuerpo, 'No tienes permiso para escribir en la lista ' + MIEMBROS))
@@ -870,6 +902,7 @@
     var ya = acceso.filas.find(function (x) { return x.personaId === f.personaId; });
     var negs = (ya ? ya.negs : []).concat(f.deps).filter(function (d, i, l) { return d && l.indexOf(d) === i; });
     var cuerpo = { __metadata: { type: acceso.info.ListItemEntityTypeFullName }, Title: f.nombre, Negociados: negs.join('; ') };
+    if (acceso.conDep && (!ya || !ya.dep) && f.deps[0]) cuerpo.Departamento = f.deps[0];   // pertenece al departamento que pidió
     if (!ya) { cuerpo.PersonaId = f.personaId; cuerpo.VeTodo = false; }
     (ya ? enviarSP(urlMiembros() + '/items(' + ya.id + ')', cuerpo, 'No tienes permiso para modificar la lista ' + MIEMBROS, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
       : enviarSP(urlMiembros() + '/items', cuerpo, 'No tienes permiso para escribir en la lista ' + MIEMBROS))
@@ -2685,7 +2718,8 @@
       caja.innerHTML = lst.map(function (u, i) {
         // Con la cuenta del dominio (et\usuario), como en el control de acceso, para distinguir a quien se llama igual
         var cta = String(u.LoginName || u.clave || '').split('|').pop();
-        return '<button type="button" data-sug="' + i + '">' + esc(u.Title) + (cta || u.Email ? ' <span class="small muted">' + esc([cta, u.Email].filter(Boolean).join(' · ')) + '</span>' : '') + '</button>';
+        var dpto = PROPIO && u.Id ? depDe(u.Id) : '';
+        return '<button type="button" data-sug="' + i + '">' + esc(u.Title) + (dpto ? ' · <b class="small">' + esc(dpto) + '</b>' : '') + (cta || u.Email ? ' <span class="small muted">' + esc([cta, u.Email].filter(Boolean).join(' · ')) + '</span>' : '') + '</button>';
       }).join('') + (buscando ? '<div class="small muted">Buscando en el directorio…</div>' : '');
       caja.hidden = !lst.length && !buscando;
     };
@@ -2782,7 +2816,9 @@
     var ests = valores('ESTADO', 'estado'), prios = valores('Prioridad', 'prioridad');
     var estIni = t ? t.estado : estadoAlta(ests);
     var prioIni = t ? t.prioridad : r.prioridad ? (prios.find(function (p) { return clasePrio(p) === r.prioridad; }) || '') : '';
-    var depIni = t ? t.negociado : DEP ? (pre && pre.departamento ? pre.departamento : '') : (pref.negociado || '');
+    var depIni = t ? t.negociado : DEP ? (pre && pre.departamento ? pre.departamento : miDep()) : (pref.negociado || '');
+    // 15/12/2026 (META): quien no administra ni lo ve todo da de alta en su departamento (fijo); a otras células se manda como implicadas
+    var depFijo = PROPIO && !t && restringido() && !!miDep(); if (depFijo) depIni = miDep();
     var deps = DEP ? departamentos([depIni]) : valores('NegociadoAsignado', 'negociado').sort();
     var negsImpl = DEP ? deps : (campos.NegociadosImplicados && campos.NegociadosImplicados.length ? campos.NegociadosImplicados.slice() : deps.slice());
     if (t) negsImpl = t.negociados.reduce(function (a, n) { return con(a, n); }, negsImpl);
@@ -2795,7 +2831,7 @@
       '<label class="lbl">Asunto *</label><input name="Title" value="' + esc(t ? t.asunto : r.titulo || texto || '') + '">' +
       '<p class="small muted" id="nDetect">' + (pre && r.nlt ? 'Fecha detectada en el asunto: ' + esc(fLarga(r.nlt)) + ' (puesta como NLT; cámbiala si no lo es)' : '') + '</p>' +
       // 11/11/2026: después del asunto, departamento y responsable en su propia fila (antes iban apretados con las fechas)
-      '<div class="grid2"><div><label class="lbl">' + tx('Departamento asignado') + '</label>' + (DEP ? '<input name="NegociadoAsignado" list="nDeps" value="' + esc(depIni) + '" placeholder="Elige o escribe la célula de MENSADEF" autocomplete="off">' +
+      '<div class="grid2"><div><label class="lbl">' + tx('Departamento asignado') + '</label>' + (DEP ? '<input name="NegociadoAsignado" list="nDeps" value="' + esc(depIni) + '"' + (depFijo ? ' readonly title="Tu departamento: para mandarlo a otra célula, añádela en «Departamentos implicados»"' : '') + ' placeholder="Elige o escribe la célula de MENSADEF" autocomplete="off">' +
         '<datalist id="nDeps">' + deps.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('') + '</datalist><p class="small muted ayuda">Célula de MENSADEF (p. ej. ET 2SUIGE SEGURIDAD)</p>'
         : '<select name="NegociadoAsignado">' + opciones(con(deps, depIni), depIni, '—') + '</select>') + '</div>' +
       '<div><label class="lbl">Responsable de la información</label><div class="conboton"><input name="resp" value="' + esc(t ? t.responsable : yo ? yo.Title : '') + '" placeholder="Escribe nombre, apellido o cuenta (et\\usuario)" autocomplete="off">' +
@@ -3528,6 +3564,7 @@
     if (el.closest('[data-creartratar]')) { crearColumnaTratar(el.closest('[data-creartratar]')); return; }
     if (el.closest('[data-crearenlaces]')) { crearColumnaEnlaces(el.closest('[data-crearenlaces]')); return; }
     if (el.closest('[data-crearpasos]')) { crearColumnaPasos(el.closest('[data-crearpasos]')); return; }
+    if (el.closest('[data-mmcoldep]')) { crearColumnaDep(el.closest('[data-mmcoldep]')); return; }
     if (el.closest('[data-addpaso]')) { var lp = $('#lPasos'); if (lp) { lp.insertAdjacentHTML('beforeend', filaPaso()); lp.lastElementChild.querySelector('.pTxt').focus(); } return; }
     if (el.closest('[data-addenl]')) { var le = $('#lEnlaces'); if (le) { le.insertAdjacentHTML('beforeend', filaEnlace()); le.lastElementChild.querySelector('.eDir').focus(); } return; }
     if (el.closest('.lfila .lq')) { el.closest('.lfila').remove(); return; }
@@ -3625,6 +3662,7 @@
     if (el.id === 'fquien') pref.quien = el.value;
     else if (el.id === 'fneg') pref.negociado = el.value;
     else if (el.id === 'fest') pref.estado = el.value;
+    else if (el.id === 'mmAgrupar') pref.mmAgrupar = el.checked;
     else if (el.id === 'fprio') pref.prio = el.value;
     else if (el.id === 'fresp') pref.resp = el.value;
     else if (el.id === 'fterd') { pref.terDesde = el.value; verHechas = 200; }

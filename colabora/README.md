@@ -417,3 +417,26 @@ Por dentro se guardan igual que antes, en las columnas `Pasos` y `Enlaces`.
 valores: «Todas (en curso y terminadas)», «Solo en curso (sin las terminadas)» y «Solo terminadas». Sustituye a la lista de
 estados que tiene el Gestor común. La casilla «Solo vencidos» sigue igual.
 
+## META: a qué departamento pertenece cada persona (16/12/2026, versión 2026-12-16 · 1)
+
+En Ajustes › «Quién ve los expedientes de META», cada persona tiene:
+- **«Pertenece a»:** su departamento o célula. Se guarda en la columna nueva `Departamento` de «META MIEMBROS» (si falta, sale
+  «Crear la columna»). Lo ve siempre, y es el departamento de los asuntos que da de alta.
+- **«Además ve»:** otros departamentos que se le autorizan.
+- **«Lo ve todo»:** como antes.
+
+La tabla muestra Persona | Pertenece a | Además ve | Lo ve todo, y se puede «Agrupar por departamento».
+
+**Al aprobar una solicitud,** el departamento pedido queda como «Pertenece a».
+
+**Las personas dadas de alta antes:**
+- con un solo departamento, ese pasa a ser el suyo (sale «sin confirmar» hasta que se guarde);
+- con varios, se avisa para elegir con ✎ cuál es el suyo.
+
+**Al dar de alta un asunto:**
+- quien no tiene Control total ni «Lo ve todo» tiene fijo el «Departamento asignado» con el suyo;
+- para mandar trabajo a otra célula, se añade en «Departamentos implicados», que admite cualquiera;
+- al elegir responsable o implicados, junto al nombre sale su departamento.
+
+«Negociados» sigue guardando todo lo que ve la persona (el suyo y los demás), así que lo que cada uno ve no cambia.
+

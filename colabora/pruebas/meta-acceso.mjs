@@ -97,7 +97,7 @@ await p.route('https://colabora.mdef.es/**', async r0 => {
   if (lst === MIEM) {
     if (!hayMiembros) return ful({ status: 404, json: { error: { message: { value: 'List does not exist' } } } });
     if (!resto.includes('/items')) return ful({ json: { Id: 'm', Title: MIEM, ListItemEntityTypeFullName: 'SP.Data.META_x0020_MIEMBROSListItem' } });
-    return ful({ json: { value: filas.map(f => ({ Id: f.Id, Title: f.Title, Negociados: f.Negociados, VeTodo: f.VeTodo, Persona: f.Persona })) } });
+    return ful({ json: { value: filas.map(f => ({ Id: f.Id, Title: f.Title, Negociados: f.Negociados, Departamento: f.Departamento, VeTodo: f.VeTodo, Persona: f.Persona })) } });
   }
   if (lst === LISTA) {
     if (resto.includes('/fields?')) return ful({ json: { value: [{ InternalName: 'ESTADO', Choices: per(['EN CURSO', 'FINALIZADO']) }, { InternalName: 'NegociadoAsignado', Choices: per(['Seguridad', 'PRL', 'Infraestructura', 'ET 2SUIGE SETEC PRL']) }, { InternalName: 'NegociadosImplicados', Choices: per(['Seguridad', 'PRL', 'Infraestructura']) }] } });
@@ -157,7 +157,7 @@ await p.click('[data-bibliocerrar]'); await p.click('[data-bibliocerrar]'); awai
 await p.click('[data-biblioabrir]'); await p.click('[data-biblioabrir]'); await p.waitForTimeout(1500);
 comprueba('se puede volver a abrir (hereda del sitio)', !bUnica && /ve todo lo que hay dentro/.test(await p.textContent('#vista')));
 posts.length = 0; await p.click('[data-mmcrear]'); await p.waitForTimeout(1500);
-comprueba('crea la lista y sus 3 columnas', posts.some(x => x.ruta === 'web/lists' && /META MIEMBROS/.test(x.cuerpo)) && posts.filter(x => x.ruta.includes('createfieldasxml')).length === 3);
+comprueba('crea la lista y sus 4 columnas (con «Pertenece a»)', posts.some(x => x.ruta === 'web/lists' && /META MIEMBROS/.test(x.cuerpo)) && posts.filter(x => x.ruta.includes('createfieldasxml')).length === 4 && posts.some(x => /Name=\\"Departamento/.test(x.cuerpo)));
 comprueba('después muestra el alta', !!(await p.$('#mmPersona')));
 // Alta sin elegir persona
 await p.click('[data-mmguardar]'); await p.waitForTimeout(200);
@@ -165,13 +165,14 @@ comprueba('sin persona lo pide', /Elige la persona/.test(await p.textContent('#m
 await p.fill('#mmPersona', 'OTRA'); await p.waitForTimeout(400);
 await p.click('#mmSug [data-sug="0"]'); await p.waitForTimeout(500);
 await p.click('[data-mmguardar]'); await p.waitForTimeout(200);
-comprueba('sin negociados ni «lo ve todo» lo pide', /al menos un (departamento|negociado)/.test(await p.textContent('#mmMsg')));
+comprueba('sin departamento ni «lo ve todo» lo pide', /departamento al que pertenece/.test(await p.textContent('#mmMsg')));
 // Solo se ofrecen células de MENSADEF; los nombres de esta prueba se añaden con el campo «Añadir otra célula»
 comprueba('no ofrece negociados antiguos', !(await p.$('#mmNegs input[value="PRL"]')));
-for (const n of ['PRL', 'Infraestructura']) { await p.fill('#mmDepTxt', n); await p.click('[data-mmdep]'); }
+// 16/12/2026: «Pertenece a» (su departamento) y «Además ve» (otros)
+await p.fill('#mmDep', 'Infraestructura'); await p.fill('#mmDepTxt', 'PRL'); await p.click('[data-mmdep]');
 await p.click('[data-mmguardar]'); await p.waitForTimeout(1200);
-comprueba('alta guardada', filas.length === 1 && filas[0].PersonaId === 20 && filas[0].Negociados === 'Infraestructura; PRL' && filas[0].VeTodo === false, JSON.stringify(filas[0] && { P: filas[0].PersonaId, N: filas[0].Negociados, T: filas[0].VeTodo }));
-comprueba('sale en la tabla', /OTRA PERSONA.*Infraestructura, PRL/.test((await p.textContent('#vista table.t')).replace(/\s+/g, ' ')));
+comprueba('alta guardada (pertenece a Infraestructura y además ve PRL)', filas.length === 1 && filas[0].PersonaId === 20 && filas[0].Negociados === 'Infraestructura; PRL' && filas[0].Departamento === 'Infraestructura' && filas[0].VeTodo === false, JSON.stringify(filas[0] && { P: filas[0].PersonaId, N: filas[0].Negociados, D: filas[0].Departamento, T: filas[0].VeTodo }));
+comprueba('sale en la tabla', /OTRA PERSONA.*Infraestructura.*PRL/.test((await p.textContent('#vista table.t')).replace(/\s+/g, ' ')));
 // Del directorio (no está en el sitio): ensureuser
 await p.fill('#mmPersona', 'NUEVA'); await p.waitForTimeout(900);
 const sug = await p.$$eval('#mmSug [data-sug]', n => n.map(x => x.textContent));
@@ -180,9 +181,9 @@ await p.click('#mmSug [data-sug="0"]'); await p.waitForTimeout(600); await p.che
 comprueba('alta del directorio con «lo ve todo»', filas.some(f => f.PersonaId === 30 && f.VeTodo === true));
 // Modificar
 await p.click('[data-mmeditar="1"]'); await p.waitForTimeout(300);
-comprueba('modificar muestra sus negociados marcados', await p.isChecked('#mmNegs input[value="PRL"]') && await p.isChecked('#mmNegs input[value="Infraestructura"]'));
-await p.uncheck('#mmNegs input[value="Infraestructura"]'); posts.length = 0; await p.click('[data-mmguardar]'); await p.waitForTimeout(1200);
-comprueba('cambio guardado con MERGE', filas.find(f => f.Id === 1).Negociados === 'PRL' && posts.some(x => /items\(1\)$/.test(x.ruta) && x.cab['x-http-method'] === 'MERGE'));
+comprueba('modificar muestra su departamento y lo que además ve', await p.inputValue('#mmDep') === 'Infraestructura' && await p.isChecked('#mmNegs input[value="PRL"]'), JSON.stringify([await p.inputValue('#mmDep').catch(() => 'sin mmDep'), await p.$$eval('#mmNegs input', i => i.map(x => x.value + ':' + x.checked)), (await p.textContent('#vista h4').catch(() => ''))]));
+await p.uncheck('#mmNegs input[value="PRL"]'); posts.length = 0; await p.click('[data-mmguardar]'); await p.waitForTimeout(1200);
+comprueba('cambio guardado con MERGE', filas.find(f => f.Id === 1).Negociados === 'Infraestructura' && filas.find(f => f.Id === 1).Departamento === 'Infraestructura' && posts.some(x => /items\(1\)$/.test(x.ruta) && x.cab['x-http-method'] === 'MERGE'));
 // Elegir a alguien ya dado de alta pasa a modificarlo (no duplica)
 await p.fill('#mmPersona', 'OTRA'); await p.waitForTimeout(400); await p.click('#mmSug [data-sug="0"]'); await p.waitForTimeout(500);
 comprueba('elegir a quien ya está pasa a modificarlo', /Modificar a OTRA PERSONA/.test(await p.textContent('#vista')));
@@ -224,8 +225,18 @@ await p.click('#tabs a[data-v="ajustes"]'); await p.waitForTimeout(400);
 comprueba('la solicitud sale en Ajustes', /USUARIO DE PRUEBA/.test(await p.textContent('#vista table.t:last-of-type')));
 await p.click('[data-solalta="1"]'); await p.waitForTimeout(1500);
 comprueba('dado de alta en su departamento y solicitud aprobada', filas.some(f => f.PersonaId === 7 && f.Negociados === solicitudes[0].Departamentos) && solicitudes[0].Estado === 'Aprobada');
+comprueba('al aprobar, el departamento pedido queda como «Pertenece a»', filas.some(f => f.PersonaId === 7 && f.Departamento === solicitudes[0].Departamentos.split(';')[0].trim()), JSON.stringify(filas.find(f => f.PersonaId === 7)));
+await recargar(); await p.click('#tabs a[data-v="ajustes"]'); await p.waitForTimeout(400);
+{ const tx = await p.textContent('#vista'); comprueba('Accesos muestra «Pertenece a» y «Además ve»', /Pertenece a/.test(tx) && /Además ve/.test(tx)); }
+await p.check('#mmAgrupar'); await p.dispatchEvent('#mmAgrupar', 'change'); await p.waitForTimeout(300);
+comprueba('se puede agrupar por departamento', (await p.$$eval('#vista table.t th[colspan="5"]', t => t.map(x => x.textContent))).some(x => /· \d+$/.test(x)));
+await p.uncheck('#mmAgrupar'); await p.dispatchEvent('#mmAgrupar', 'change'); await p.waitForTimeout(200);
 comprueba('correo de acceso concedido', correos.some(c => /acceso concedido/.test(c.Subject)));
 admin = false; await recargar(); comprueba('ya entra en META', !(await p.isHidden('#tabs')) && !/No tienes acceso a META/.test(await p.textContent('#vista')));
+{ await p.click('#nuevo').catch(() => {}); await p.waitForTimeout(500);
+  const d = await p.$eval('#fNuevo [name=NegociadoAsignado]', e => [e.value, e.readOnly]).catch(() => ['', false]);
+  comprueba('al dar de alta, el departamento asignado es el suyo y no se cambia', d[0] === solicitudes[0].Departamentos.split(';')[0].trim() && d[1] === true, JSON.stringify(d));
+  await p.click('#dlg [data-cerrar]').catch(() => {}); }
 // denegar: otra solicitud
 filas = filas.filter(f => f.PersonaId !== 7); await recargar(); await p.selectOption('#solEmpleo', 'COMANDANTE'); await p.fill('#solTel', '600111222'); await p.fill('#solMotivo', 'Otra vez'); await p.check('#solDeps input >> nth=0'); await p.click('[data-solpedir]'); await p.waitForTimeout(1000);
 admin = true; await recargar(); await p.click('#tabs a[data-v="ajustes"]'); await p.waitForTimeout(400);
