@@ -408,8 +408,11 @@ autoría.
       en cuadrícula, cada uno con su color (META acero, Responder verde azulado, Distribuir bronce, PSIT morado, Rúbrica rojo);
       «Al PSIT» → «Incluir en PSIT» (solo en el profesional). 2026-12-14 · 4: botones RELLENOS de su color (el usuario los veía en
       blanco) y en fila también con la ficha ampliada al bajar (antes se apilaban y tapaban la ficha).
-      2026-12-14 · 5: el selector de bandera vuelve a tener el color de la bandera puesta y cada opción el suyo (salían en blanco). PENDIENTE: «Responder desde SENDERO» (borrador de respuesta): falta
-      la escucha de «Responder» en MENSADEF para saber cómo enlaza la respuesta con el mensaje original.
+      2026-12-14 · 5: el selector de bandera vuelve a tener el color de la bandera puesta y cada opción el suyo (salían en blanco). 
+      SENDERO 2026-12-14 · 6 (pruebas): «↩ Responder» en SENDERO (escucha v9 del usuario): MensajeCrearRespuestaObtener rellena
+      asunto, S/REF, N/REF y la autoridad; se guarda con POST mensaje/Responder?idMensajeOrigen&idBuzonCelula&idPlantilla (enlazada
+      al original; idPlantilla no se ve en la escucha: se prueba «null», vacío y «0» si hay 400). «↗ Responder en MENSADEF» sigue en
+      el formulario. PENDIENTE: prueba real con un borrador de respuesta.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
