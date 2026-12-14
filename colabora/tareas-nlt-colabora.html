@@ -226,6 +226,11 @@
   .pasosT { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; } .pasosT .barra { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0 6px; overflow: hidden; } .pasosT .barra span { display: block; height: 100%; background: #2e7d32; }
   .pasosT label.paso { display: block; margin: 3px 0; cursor: pointer; } .pasosT label.paso.hecho span:first-of-type { text-decoration: line-through; color: var(--muted); } .pasosT label.paso.venc { color: var(--bad); }
   .dia i.paso { background: transparent; border: 1px dashed currentColor; }
+  .lfilas { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; } .lfila { display: grid; gap: 6px; align-items: center; }
+  .lfila.lpaso { grid-template-columns: minmax(0, 1fr) 150px minmax(120px, 200px) auto; } .lfila.lenl { grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto; }
+  .lfila input { width: 100%; min-width: 0; } .lfila .lq { padding: 4px 9px; } .lfila .lhecho { grid-column: 1 / -1; margin-top: -4px; }
+  .lfila.hecho .pTxt { text-decoration: line-through; color: var(--muted); }
+  @media (max-width: 700px) { .lfila.lpaso, .lfila.lenl { grid-template-columns: 1fr auto; } .lfila .pFec, .lfila .pRes, .lfila .eDir { grid-column: 1 / 2; } }
   ul.enlaces { margin: 0; padding-left: 0; list-style: none; } ul.enlaces li { margin: 2px 0; word-break: break-all; }
   dialog { width: min(1280px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: calc(100vh - 24px); border: 0; border-radius: 14px; padding: 0; font-size: 16px; }
   dialog input, dialog select, dialog textarea, dialog button, dialog .btn { font-size: 16px; }
@@ -307,7 +312,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-12-15 · 2';
+  var VERSION = '2026-12-15 · 3';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -425,6 +430,29 @@
           (x.fecha || x.fechaTxt ? ' <span class="small">📅 ' + esc(x.fecha ? fCorta(x.fecha) : x.fechaTxt) + (pasoVencido(x) ? ' · vencido' : '') + '</span>' : '') + (x.resp ? ' <span class="small muted">👤 ' + esc(x.resp) + '</span>' : '') +
           (x.hecho && x.por ? ' <span class="small muted">· ' + esc(x.por) + '</span>' : '') + '</label>';
       }).join('') + '<span id="pasoMsg" class="small"></span></div>';
+  }
+  var filaPaso = function (x) {
+    x = x || {};
+    return '<div class="lfila lpaso' + (x.hecho ? ' hecho' : '') + '"><input class="pTxt" placeholder="Qué hay que hacer" value="' + esc(x.texto || '') + '">' +
+      '<input type="date" class="pFec" title="Fecha límite del paso (opcional)" value="' + esc(x.fecha || '') + '"><input class="pRes" placeholder="Responsable (opcional)" value="' + esc(x.resp || '') + '">' +
+      '<input type="hidden" class="pHecho" value="' + (x.hecho ? '1' : '') + '"><input type="hidden" class="pPor" value="' + esc(x.por || '') + '">' +
+      '<button type="button" class="lq" title="Quitar este paso">✕</button>' + (x.hecho ? '<span class="small muted lhecho">✔ ' + esc(x.por || 'hecho') + '</span>' : '') + '</div>';
+  };
+  var filaEnlace = function (e) {
+    e = e || {};
+    return '<div class="lfila lenl"><input class="eTit" placeholder="Texto que se verá (p. ej. Salida en MENSADEF)" value="' + esc(e.tit && e.tit !== e.dir ? e.tit : '') + '">' +
+      '<input class="eDir" placeholder="Dirección: https://… o \\\\servidor\\carpeta" value="' + esc(e.dir || '') + '"><button type="button" class="lq" title="Quitar este enlace">✕</button></div>';
+  };
+  // Pasa las filas del formulario a los campos ocultos que se guardan
+  function filasACampos(f) {
+    var cp = f.querySelector('[name=Pasos]'), ce = f.querySelector('[name=Enlaces]');
+    if (cp && f.querySelector('#lPasos')) cp.value = pasosATexto(Array.prototype.map.call(f.querySelectorAll('#lPasos .lpaso'), function (r) {
+      return { texto: r.querySelector('.pTxt').value.trim().replace(/\|/g, '/'), fecha: r.querySelector('.pFec').value, fechaTxt: '', resp: r.querySelector('.pRes').value.trim().replace(/\|/g, '/'), hecho: r.querySelector('.pHecho').value === '1', por: r.querySelector('.pPor').value };
+    }).filter(function (x) { return x.texto; }));
+    if (ce && f.querySelector('#lEnlaces')) ce.value = Array.prototype.map.call(f.querySelectorAll('#lEnlaces .lenl'), function (r) {
+      var tit = r.querySelector('.eTit').value.trim().replace(/\|/g, '/'), dir = r.querySelector('.eDir').value.trim();
+      return dir ? (tit ? tit + ' | ' + dir : dir) : '';
+    }).filter(Boolean).join('\n');
   }
   function marcarPaso(id, i, on, caja) {
     var t = tareas.find(function (x) { return x.id === id; }); if (!t) return;
@@ -2781,10 +2809,13 @@
       }).join('') + '</div>' + (DEP ? '<div style="display:flex;gap:6px;margin-top:4px"><input id="nDepTxt" list="nDeps" placeholder="Añadir otra célula de MENSADEF" autocomplete="off"><button type="button" id="nDepAdd">＋</button></div>' : '') +
       '<label class="lbl">Expediente</label><input value="' + (t ? 'Nº ' + esc(t.expediente) + ' (número de Colabora)' : 'Se asigna al crearlo: el número de Colabora') + '" data-exp disabled>' +
       (t && t.ctrlExp && t.ctrlExp !== t.expediente ? '<p class="small muted">Texto anterior de «Control expediente»: ' + esc(t.ctrlExp.split('\n')[0].slice(0, 120)) + ' (se sustituirá por el número al guardar)</p>' : '') +
-      (hayPasos() ? '<label class="lbl">Pasos para cumplir la tarea</label><textarea name="Pasos" rows="4" placeholder="Uno por línea: paso | fecha | responsable. Ejemplos:&#10;Pedir informe a la unidad | 18/12 | García&#10;Redactar la propuesta | 22/12">' + esc(t ? t.pasos || '' : '') + '</textarea>' +
-        '<p class="small muted ayuda">Uno por línea: «paso | fecha | responsable» (fecha y responsable opcionales). Los hechos llevan «[x]» delante; se marcan con un clic en la ficha.</p>' : '') +
-      (PROPIO && hayEnlaces() ? '<label class="lbl">Enlaces (expediente, carpeta, documento…)</label><textarea name="Enlaces" rows="3" placeholder="Uno por línea. Ejemplos:&#10;Expediente en Colabora | https://colabora.mdef.es/…&#10;Carpeta del expediente | \\\\servidor\\carpeta">' + esc(t ? t.enlaces || '' : '') + '</textarea>' +
-        '<p class="small muted ayuda">Uno por línea: «texto | dirección» o solo la dirección (web, Colabora o carpeta de red \\\\servidor\\carpeta).</p>' : '') +
+      // 15/12/2026: pasos y enlaces en filas, con «＋ Añadir paso» / «＋ Añadir enlace» (el texto se guarda en un campo oculto)
+      (hayPasos() ? '<label class="lbl">Pasos para cumplir la tarea</label><textarea name="Pasos" hidden>' + esc(t ? t.pasos || '' : '') + '</textarea>' +
+        '<div id="lPasos" class="lfilas">' + (t ? pasosDe(t.pasos) : []).map(filaPaso).join('') + '</div>' +
+        '<button type="button" class="btn" data-addpaso="1">＋ Añadir paso</button> <span class="small muted">La fecha y el responsable son opcionales. Los pasos se marcan como hechos con un clic en la ficha.</span>' : '') +
+      (PROPIO && hayEnlaces() ? '<label class="lbl">Enlaces (expediente, carpeta, documento…)</label><textarea name="Enlaces" hidden>' + esc(t ? t.enlaces || '' : '') + '</textarea>' +
+        '<div id="lEnlaces" class="lfilas">' + (t ? enlacesDe(t.enlaces) : []).map(filaEnlace).join('') + '</div>' +
+        '<button type="button" class="btn" data-addenl="1">＋ Añadir enlace</button> <span class="small muted">Web, Colabora o carpeta de red (\\\\servidor\\carpeta).</span>' : '') +
       '<label class="lbl">Descripción del asunto</label><textarea name="DescripcionDelAsunto" rows="8" ' + AREA + '>' + esc(t ? t.descripcion : pre ? pre.descripcion : '') + '</textarea>' +
       (conObs ? '<label class="lbl">Observaciones</label><textarea name="Comentarios" rows="4" ' + AREA + '>' + esc(t ? t.observaciones : '') + '</textarea>' : '') +
       '<label class="check"><input type="checkbox" id="nCorreo"' + (pref.correoAlta !== false ? ' checked' : '') + '> ' +
@@ -2850,6 +2881,7 @@
       if (!nlt && obligNlt) return err('La fecha de vencimiento es obligatoria en esta lista.');
       var resp = !v('resp') ? null : respElegido && respElegido.Title === v('resp') ? respElegido : usuarioPorNombre(v('resp'));
       if (v('resp') && !resp) return err('No encuentro al responsable «' + v('resp') + '»: escribe al menos 3 letras del nombre o apellido y elígelo de la lista.');
+      if (PROPIO) filasACampos(f);
       if (PROPIO) {   // estado deducido: con fecha de finalización, terminado; sin ella, el que tenía (o en curso si estaba terminado)
         var eL = valores('ESTADO', 'estado'), eH = eL.filter(function (e) { return claseEstado(e) === 'hecha'; })[0] || 'FINALIZADO';
         var eC = eL.filter(function (e) { return claseEstado(e) === 'curso'; })[0] || eL.filter(function (e) { return claseEstado(e) === 'pendiente'; })[0] || '';
@@ -3490,6 +3522,9 @@
     if (el.closest('[data-creartratar]')) { crearColumnaTratar(el.closest('[data-creartratar]')); return; }
     if (el.closest('[data-crearenlaces]')) { crearColumnaEnlaces(el.closest('[data-crearenlaces]')); return; }
     if (el.closest('[data-crearpasos]')) { crearColumnaPasos(el.closest('[data-crearpasos]')); return; }
+    if (el.closest('[data-addpaso]')) { var lp = $('#lPasos'); if (lp) { lp.insertAdjacentHTML('beforeend', filaPaso()); lp.lastElementChild.querySelector('.pTxt').focus(); } return; }
+    if (el.closest('[data-addenl]')) { var le = $('#lEnlaces'); if (le) { le.insertAdjacentHTML('beforeend', filaEnlace()); le.lastElementChild.querySelector('.eDir').focus(); } return; }
+    if (el.closest('.lfila .lq')) { el.closest('.lfila').remove(); return; }
     var bpa = el.closest('[data-paso]'); if (bpa) { marcarPaso(Number(bpa.dataset.id), Number(bpa.dataset.paso), bpa.checked, bpa); return; }
     if (el.closest('[data-bibliocerrar]')) { cerrarBiblioteca(el.closest('[data-bibliocerrar]')); return; }
     if (el.closest('[data-biblioabrir]')) { abrirBiblioteca(el.closest('[data-biblioabrir]')); return; }

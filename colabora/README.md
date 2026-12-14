@@ -408,3 +408,8 @@ En META el estado (REMITIDO AL NEGOCIADO, EN CURSO…) ya no sale en ninguna pan
 En la ficha impresa, en el correo de asignación y en el CSV sale como «Situación: En curso / Terminada». Solo quedan en la
 ficha los botones «⚙️ En curso › ✅ Terminada» y «↺ Reabrir la tarea», para terminar o reabrir.
 
+**Pasos y enlaces en filas (15/12/2026, versión 2026-12-15 · 3).** En el formulario, cada paso es una fila con un campo largo para
+el texto, la fecha con calendario, el responsable y una ✕ para quitarlo; se añaden con «＋ Añadir paso». Los hechos se ven
+tachados y con «✔ hecho el … por …». Los enlaces también van en filas (texto que se verá, dirección y ✕), con «＋ Añadir enlace».
+Por dentro se guardan igual que antes, en las columnas `Pasos` y `Enlaces`.
+

@@ -112,6 +112,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
 - **14/12/2026 · Incidentes 2026-12-14 · 1**: BAE afectada con el mando de primer nivel libre y el de segundo nivel solo de la cadena
   de seguridad (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN, JIGE). Subida.
+- **15/12/2026 · META 2026-12-15 · 3**: pasos y enlaces en filas con «＋ Añadir paso» / «＋ Añadir enlace». **Pendiente del usuario:**
+  subir META.html (sustituye a la · 2).
 - **15/12/2026 · META 2026-12-15 · 2**: pasos para cumplir cada tarea (casillas, avance, calendario, aviso al terminar) y sin estado
   en las pantallas. **Pendiente del usuario:** subir META.html y, en Ajustes, «Crear la columna» de Pasos (y la de Enlaces si falta).
 - **15/12/2026 · Las 6 de IGE 2026-12-15 · 1**: mando de primer nivel libre; segundo nivel solo de la cadena de seguridad, con texto que

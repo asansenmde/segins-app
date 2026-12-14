@@ -444,6 +444,22 @@ async function prueba() {
     await p.click('#dlg [data-modificar]'); await p.waitForTimeout(500);
     const enForm = await p.inputValue('#fNuevo [name=Pasos]').catch(() => '');
     console.log('META pasos en el formulario:', /Redactar la propuesta/.test(enForm) ? 'bien' : 'MAL'); if (!/Redactar la propuesta/.test(enForm)) console.log('HAY FALLOS: pasos en el formulario de META');
+    // Filas con «＋ Añadir paso» / «＋ Añadir enlace»
+    conEnlaces = true; xP.Enlaces = 'Salida en MENSADEF | https://mensadef.mdef.es/ambito/2SUIGE/x';
+    await p.goto('https://colabora.mdef.es' + WEB + '/seguridad/Documentos%20compartidos/tareas-nlt-colabora.html'); await p.waitForTimeout(1800);
+    await p.evaluate(i => { const a = document.createElement('a'); a.dataset.abrir = String(i); document.body.append(a); a.click(); }, idP); await p.waitForTimeout(400);
+    await p.click('#dlg [data-modificar]'); await p.waitForTimeout(500);
+    const filasP = await p.$$eval('#lPasos .lpaso', r => r.length), filasE = await p.$$eval('#lEnlaces .lenl .eDir', r => r.map(x => x.value));
+    await p.click('[data-addpaso]'); await p.fill('#lPasos .lpaso:last-child .pTxt', 'Remitir la respuesta'); await p.fill('#lPasos .lpaso:last-child .pFec', '2026-12-30'); await p.fill('#lPasos .lpaso:last-child .pRes', 'Pérez');
+    await p.click('#lPasos .lpaso:nth-child(2) .lq');
+    await p.click('[data-addenl]'); await p.fill('#lEnlaces .lenl:last-child .eTit', 'Carpeta'); await p.fill('#lEnlaces .lenl:last-child .eDir', '\\\\servidor\\carpeta');
+    if (process.env.CAPTURAS) { const vp = p.viewportSize(); await p.setViewportSize({ width: 1300, height: 900 }); await p.waitForTimeout(300); await p.locator('#lPasos').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.CAPTURAS + '/meta-pasos-enlaces.png' }); await p.setViewportSize(vp); }
+    posts.length = 0; await p.click('#nCrear'); await p.waitForTimeout(1500);
+    const mg = posts.find(x => new RegExp('items\\(' + idP + '\\)').test(x.ruta)), cu = mg ? JSON.parse(mg.cuerpo) : {};
+    const bienF = filasP === 3 && filasE.join() === 'https://mensadef.mdef.es/ambito/2SUIGE/x' && /\[ \] Remitir la respuesta \| 30\/12\/2026 \| Pérez/.test(cu.Pasos || '') && !/Redactar la propuesta/.test(cu.Pasos || '') && /\[x\] Pedir informe/.test(cu.Pasos || '') &&
+      cu.Enlaces === 'Salida en MENSADEF | https://mensadef.mdef.es/ambito/2SUIGE/x\nCarpeta | \\\\servidor\\carpeta';
+    console.log('META filas de pasos y enlaces (añadir, quitar y guardar):', bienF ? 'bien' : 'MAL', JSON.stringify({ filasP, filasE, Pasos: cu.Pasos, Enlaces: cu.Enlaces })); if (!bienF) console.log('HAY FALLOS: filas de pasos y enlaces');
+    delete xP.Enlaces; conEnlaces = false;
     delete xP.Pasos; conPasos = false; }
   // 11/12/2026 (META): una tarea terminada se reabre con el botón «Reabrir la tarea»
   if (ES_META) { const h = items.find(x => x.ESTADO === 'FINALIZADO' && x.fECHAFINALIZACION);
