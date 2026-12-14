@@ -512,7 +512,7 @@
   // Disuasorio (07/11/2026): sin menú del botón derecho (salvo en campos de texto o con texto seleccionado, para copiar) ni
   // F12, Ctrl+U o Ctrl+Mayús+I/J/C. No impide del todo ver el código (nada lo impide en un navegador): eso lo hace el cifrado.
   // Alto de la cabecera fija, para que la barra de la ficha ampliada quede justo debajo
-  var altoCab = function () { var h = document.querySelector('header'); if (!h) return; var a = getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0, m = document.getElementById('dnLat');
+  var altoCab = function () { var h = document.querySelector('header'); if (!h) return; var a = getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0, m = document.getElementById(document.documentElement.classList.contains('pro') ? 'proTop' : 'dnLat');
     document.documentElement.style.setProperty('--cabSola', a + 'px'); document.documentElement.style.setProperty('--cab', (a + (m && getComputedStyle(m).position === 'sticky' ? m.offsetHeight : 0)) + 'px'); };
   window.addEventListener('resize', altoCab); setTimeout(altoCab, 0);
   // Barra de la ficha ampliada siempre a la vista: además del «sticky», al bajar se fija por código (en algunos equipos el
@@ -553,7 +553,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-11 · 3';
+  var VERSION = '2026-12-14 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2823,7 +2823,7 @@
       if (!u) return localizarEnMensadef(m, 'responder');
       if (!window.open(u, '_blank')) alert('El navegador ha bloqueado la pestaña nueva. Permite las ventanas emergentes de MENSADEF.');
     });
-    pintarColabora(m); pintarComentario(m); if (m._api && apiCtx) pintarTraza(m, $('cajaTraza')); setTimeout(fijarBarra, 0);
+    pintarColabora(m); pintarComentario(m); if (m._api && apiCtx) pintarTraza(m, $('cajaTraza')); if (DISENO === 'pro') fichaPestanas(); setTimeout(fijarBarra, 0);
     try { reagruparFicha(); } catch (e) { /* diseño nuevo */ }
     if ($('leidoBtn')) $('leidoBtn').addEventListener('click', function () { cambiarLeido(m, m._leido === false); });
     // Al abrir un mensaje no leído se marca leído también en MENSADEF (como al abrirlo allí)
@@ -4015,7 +4015,8 @@
   // Barra lateral (azul noche y oro) con Panel, Gestión, Firma, Consultas, Informes y Administración (esta, solo para los
   // administradores de SENDERO: lo dice Colabora con la autorización). «Gestión» es la pantalla de siempre (bandejas, filtros,
   // agrupaciones y ficha). «↺ Diseño clásico» vuelve al de antes, y se recuerda en este navegador.
-  var DISENO = leer('diseno', 'nuevo') === 'clasico' ? 'clasico' : 'nuevo', vistaD = 'bandejas', DNMENU = leer('dnMenu', 'arriba') === 'lateral' ? 'lateral' : 'arriba';
+  // 14/12/2026: tres diseños: 'clasico', 'nuevo' (el actual) y 'pro' (Profesional, sobre las mismas secciones que el actual)
+  var DISENO = (function () { var d = leer('diseno', 'nuevo'); return d === 'clasico' || d === 'pro' ? d : 'nuevo'; })(), vistaD = 'bandejas', DNMENU = leer('dnMenu', 'arriba') === 'lateral' ? 'lateral' : 'arriba';
   // 27/11/2026 (tarde, estrategia acordada con el usuario): UNA sola pantalla principal, «Bandejas», que es la de siempre (lista y
   // ficha al lado, filtros a la vista), con una línea «Filtrando por» y el repaso rápido. El resto, en la barra lateral.
   var SECCIONES = [['bandejas', '📥', 'Bandejas', 'Tus mensajes y su ficha, como siempre'],
@@ -4053,13 +4054,192 @@
     'html.dnLateral #dnLat nav a{padding:9px 10px;font-size:14px}html.dnLateral #dnLat nav a.on{box-shadow:inset 3px 0 0 #c9a227}html.dnLateral #dnLat nav a .n{margin-left:auto}' +
     'html.dnLateral #dnLat .pie{flex-direction:column;align-items:stretch;margin-top:auto}html.dnLateral main,html.dnLateral footer.autor{margin-left:200px}' +
     '@media (max-width:900px){#dnLat,html.dnLateral #dnLat{position:static;width:auto}html.dnLateral main,html.dnLateral footer.autor{margin-left:0}.dnRej{grid-template-columns:1fr}}';
+  function esDn() { return DISENO === 'nuevo' || DISENO === 'pro'; }
+  // ---------- ◆ Diseño «Profesional» (14/12/2026, fase 1; aprobado por el usuario sobre la maqueta sendero-v3) ----------
+  // Tercer diseño aparte: se apoya en las secciones del diseño actual (mismos botones, campos e identificadores) y cambia solo el
+  // aspecto: barra lateral grafito con filo de bronce y autoría, barra superior fija (búsqueda, periodo, filtros, actualizar),
+  // filtros plegables, tabla y ficha sobrias, y la ficha en pestañas (Resumen · Texto · Anexos · Trazabilidad · Gestión).
+  // Paleta: grafito #141b23, acero #1f4e79 (acciones), bronce #b8963e (filo institucional), niebla #eef1f4, pizarra #5b6776,
+  // rojo #b42318 solo para alertas. Letra Segoe UI con cifras alineadas; Georgia solo para «SENDERO» y el texto del oficio.
+  var CSS_PRO = [
+    'html.pro{--g1:#141b23;--g2:#1c2530;--g3:#263240;--bronce:#b8963e;--bronce2:#dcc489;--niebla:#eef1f4;--linea:#dde3ea;--linea2:#edf0f4;--tinta:#17212c;--pizarra:#5b6776;--gris:#8a96a4;--acero:#1f4e79;--acero2:#2b6aa6;--acero3:#e8f0f8;--alerta:#b42318;--latw:236px}',
+    'html.pro body{background:var(--niebla);color:var(--tinta);font-family:"Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}',
+    'html.pro body>header{position:static!important;box-shadow:none!important;background:none!important;padding:0!important;border:0!important}',
+    'html.pro body>header>div:not(.franja){display:none!important}',
+    'html.pro body>header .franja{background:#0b1016!important;color:var(--bronce2)!important;border-bottom:1px solid #3a3218!important;padding:5px 12px!important;text-align:center;min-height:0!important}',
+    'html.pro body>header .franja *{color:inherit!important;font-size:11px!important;letter-spacing:.2em!important;font-weight:600!important;text-shadow:none!important}',
+    'html.pro body>header .franja .mo{color:#f0dea0!important;margin-left:14px}',
+    'html.pro #dnLat{width:var(--latw)!important;background:var(--g1)!important;border-right:0!important;box-shadow:inset -1px 0 0 #000,inset -2px 0 0 rgba(184,150,62,.35)!important;padding:0!important;gap:0!important;color:#c3cdd8!important}',
+    'html.pro #dnLat .marca{display:flex!important;align-items:center;gap:10px;padding:16px 16px 14px;border-bottom:1px solid rgba(255,255,255,.07)}',
+    'html.pro #dnLat .emb{width:36px!important;height:36px!important;border-radius:50%!important;flex:none;background:radial-gradient(circle at 35% 30%,#f1e2a8,var(--bronce) 55%,#6f5615)!important;color:#1b1505!important;box-shadow:0 0 0 2px #2a2410,0 0 0 3px rgba(184,150,62,.45)}',
+    'html.pro #dnLat .marca b{display:block;font:700 17px Georgia,serif!important;letter-spacing:.26em!important;color:#fff!important}',
+    'html.pro #dnLat .marca small{display:block;color:var(--bronce2);font:italic 11px Georgia,serif;margin-top:1px}',
+    'html.pro #dnLat nav{padding:10px 8px!important;flex:1 1 auto;overflow:auto}',
+    'html.pro #dnLat nav .sep{display:block!important;margin:12px 10px 6px!important;font-size:11px!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--gris)!important}',
+    'html.pro #dnLat nav a{padding:9px 12px!important;border-radius:8px!important;font-weight:500!important;font-size:14px!important;color:#c3cdd8!important;position:relative}',
+    'html.pro #dnLat nav a:hover{background:var(--g3)!important;color:#fff!important}',
+    'html.pro #dnLat nav a.on{background:var(--g3)!important;color:#fff!important;box-shadow:inset 3px 0 0 var(--bronce)!important}',
+    'html.pro #dnLat nav a .n{background:#2c3946!important;color:#e3eaf2!important;border-radius:6px!important;font-weight:700!important}',
+    'html.pro #dnLat nav a[data-dn="firma"] .n{background:var(--alerta)!important;color:#fff!important}',
+    'html.pro #dnLat .usuario{padding:0 16px 8px;font-size:12px!important;color:#c3cdd8!important}',
+    'html.pro .proRed{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 8px 6px;width:calc(100% - 16px);padding:10px;border-radius:8px;border:1px solid #3c4a5a;background:linear-gradient(180deg,#24313f,#1a2430);color:#fff;font:600 14px inherit;cursor:pointer}',
+    'html.pro .proRed:hover{border-color:var(--bronce)}',
+    'html.pro .proAutor{padding:12px 16px;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.4;color:var(--gris)}',
+    'html.pro .proAutor b{display:block;color:#fff;font-weight:600}',
+    'html.pro .proAutor span{display:block;font-size:11px;margin-top:2px}',
+    'html.pro #dnLat .pie{padding:8px 12px 12px!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px}',
+    'html.pro #dnLat .pie button{background:transparent!important;border:1px solid #3c4a5a!important;color:#c3cdd8!important;border-radius:6px!important;padding:4px 9px!important;font-size:12px!important}',
+    'html.pro #dnMenuCambio,html.pro #dnPro,html:not(.pro) #proActual{display:none!important}',
+    'html.pro main,html.pro footer.autor{margin-left:var(--latw)!important;max-width:none!important}',
+    'html.pro main{padding:0 22px 40px!important}',
+    'html.pro #dnCab{display:none!important}',
+    'html.pro #proTop{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;margin:0 -22px 16px;padding:10px 22px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--linea)}',
+    'html:not(.pro) #proTop{display:none}',
+    '#proTop .proPleg{border:0;background:none;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--pizarra);font-size:18px;line-height:1}',
+    '#proTop .proPleg:hover{background:var(--linea2)}',
+    '#proTop .tit{font-size:16px;font-weight:700;white-space:nowrap}',
+    '#proTop .proBusca{flex:1;max-width:560px;display:flex;align-items:center;gap:8px;border:1px solid var(--linea);background:#f7f9fb;border-radius:8px;padding:0 10px;height:36px}',
+    '#proTop .proBusca:focus-within{border-color:var(--acero2);background:#fff;box-shadow:0 0 0 3px rgba(43,106,166,.15)}',
+    '#proTop .proBusca input{border:0;background:none;outline:0;flex:1;min-width:0;font:inherit;padding:0}',
+    '#proTop .proBusca kbd{font:600 11px inherit;color:var(--gris);border:1px solid var(--linea);border-radius:4px;padding:0 5px;background:#fff}',
+    '#proTop .pb{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--linea);background:#fff;cursor:pointer;font:600 13px inherit;color:var(--tinta);white-space:nowrap}',
+    '#proTop .pb:hover{border-color:#b9c4d0;background:#f8fafc}',
+    '#proTop .pb.on{background:var(--acero3);border-color:#bcd0e6;color:var(--acero)}',
+    '#proTop .seg{display:inline-flex;border:1px solid var(--linea);border-radius:8px;overflow:hidden;background:#fff}',
+    '#proTop .seg button{border:0;background:none;padding:0 11px;height:32px;cursor:pointer;font:600 13px inherit;color:var(--pizarra)}',
+    '#proTop .seg button+button{border-left:1px solid var(--linea)}',
+    '#proTop .seg button:hover{background:var(--acero3);color:var(--acero)}',
+    '#proTop .der{margin-left:auto;display:flex;align-items:center;gap:8px}',
+    '#proTop .hora{font-size:12px;color:var(--gris);white-space:nowrap}',
+    'html.pro .card{border-radius:10px!important;border:1px solid var(--linea)!important;box-shadow:0 1px 2px rgba(16,24,40,.05)!important}',
+    'html.pro #filtros label:has(#buscar),html.pro #buscarTodo{display:none!important}',
+    'html.pro:not(.proFiltrosOn) #filtros{display:none!important}',
+    'html.pro #kpis{gap:10px!important}',
+    'html.pro #kpis .kpi{background:#fff!important;border:1px solid var(--linea)!important;border-radius:10px!important;box-shadow:none!important;font-size:12px!important;font-weight:600!important;color:var(--pizarra)!important;position:relative;overflow:hidden}',
+    'html.pro #kpis .kpi b{font-size:26px!important;font-weight:700!important;letter-spacing:-.02em}',
+    'html.pro #kpis .kpi.on{outline:2px solid var(--acero2)!important;outline-offset:-1px}',
+    'html.pro #lista{border-radius:10px!important;border:1px solid var(--linea)!important;background:#fff!important;box-shadow:0 1px 2px rgba(16,24,40,.05)!important}',
+    'html.pro #lista th{background:#f6f8fa!important;color:var(--pizarra)!important;font-size:12px!important;font-weight:600!important;letter-spacing:.01em!important;text-transform:none!important;border-bottom:1px solid var(--linea)!important}',
+    'html.pro #lista td{border-bottom:1px solid var(--linea2)!important}',
+    'html.pro #lista tbody tr[data-i]:hover td{background:#f6f9fc!important}',
+    'html.pro #lista tbody tr.sel td{background:var(--acero3)!important}',
+    'html.pro #lista tr.dia-cab td{background:#f9fafb!important;color:var(--pizarra)!important;font-size:12px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important}',
+    'html.pro #detalle{border-radius:10px!important;border:1px solid var(--linea)!important;box-shadow:0 1px 3px rgba(16,24,40,.08)!important;background:#fff!important}',
+    'html.pro #detalle .barra-ficha{background:#fff!important;border-bottom:1px solid var(--linea2)!important;color:var(--tinta)!important}',
+    'html.pro #detalle .barra-ficha .piso1 button,html.pro #detalle .barra-ficha .utiles button,html.pro #detalle .barra-ficha .utiles select{background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important}',
+    'html.pro #detalle .grandes .gr{background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important;min-height:40px}',
+    'html.pro #detalle .grandes .gr .i{color:var(--acero)!important}',
+    'html.pro #detalle .grandes .gr small{color:var(--gris)!important}',
+    'html.pro #detalle .grandes .gr:hover{border-color:#b9c4d0!important;background:#f8fafc!important}',
+    'html.pro #detalle .grandes .gr-meta{background:var(--acero)!important;border-color:var(--acero)!important;color:#fff!important}',
+    'html.pro #detalle .grandes .gr-meta .i,html.pro #detalle .grandes .gr-meta small{color:#dbe8f6!important}',
+    'html.pro #detalle .grandes .gr-rub{border-color:#e9c9c5!important}',
+    'html.pro #detalle .cab-msg h2{font-size:17px!important;line-height:1.35!important;color:var(--tinta)!important}',
+    'html.pro #detalle .cab-msg{background:#fff!important;color:var(--tinta)!important;border:0!important;border-bottom:1px solid var(--linea2)!important;border-radius:0!important;box-shadow:none!important;padding:12px 2px 10px!important;margin:0 0 6px!important}',
+    'html.pro #detalle .cab-msg .linea{color:var(--pizarra)!important}',
+    'html.pro #detalle .firmamot div{background:#f7f9fb!important;border:1px solid var(--linea)!important;color:var(--tinta)!important;font-weight:600!important}',
+    'html.pro #detalle .firmamot span{color:var(--pizarra)!important;letter-spacing:.01em!important;text-transform:none!important;font-size:12px!important;font-weight:600!important}',
+    'html.pro #detalle .barra-ficha .piso1,html.pro #detalle .barra-ficha .piso2{background:#fff!important;color:var(--tinta)!important;box-shadow:none!important;border:0!important}',
+    'html.pro #detalle .barra-ficha .piso1 *{text-shadow:none!important}',
+    'html.pro #detalle .barra-ficha .titmax,html.pro #detalle .barra-ficha .titmax *{color:var(--tinta)!important}',
+    'html.pro #lista td.nowrap,html.pro #lista .tag{white-space:normal!important}',
+    'html.pro #detalle .cuerpo{font:15px/1.6 Georgia,"Times New Roman",serif!important;background:#fcfcfd!important;border:1px solid var(--linea2)!important;border-radius:8px!important}',
+    '.proPes{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--linea);background:#fff;position:relative;z-index:1}',
+    '.proPes button{border:0;background:none;padding:10px;font:600 13px inherit;color:var(--pizarra);cursor:pointer;border-bottom:2px solid transparent}',
+    '.proPes button.on{color:var(--acero);border-bottom-color:var(--acero)}',
+    '.proPes button:focus-visible,#proTop button:focus-visible,#dnLat a:focus-visible{outline:2px solid var(--acero2);outline-offset:2px}',
+    'html.pro #detalle[data-pes="resumen"] :is(#colabora,#adjuntos,#docs,#cuerpo,#cajaComentario,#cajaTraza){display:none!important}',
+    'html.pro #detalle[data-pes="texto"] :is(#colabora,.ficha-campos,.firmamot,#adjuntos,#docs,#cajaComentario,#cajaTraza){display:none!important}',
+    'html.pro #detalle[data-pes="anexos"] :is(#colabora,.ficha-campos,.firmamot,#cuerpo,#cajaComentario,#cajaTraza){display:none!important}',
+    'html.pro #detalle[data-pes="traza"] :is(#colabora,.ficha-campos,.firmamot,#adjuntos,#docs,#cuerpo,#cajaComentario){display:none!important}',
+    'html.pro #detalle[data-pes="gestion"] :is(.ficha-campos,.firmamot,#adjuntos,#docs,#cuerpo,#cajaTraza){display:none!important}',
+    'html.pro.proMini{--latw:68px}',
+    'html.pro.proMini #dnLat .marca>div:not(.emb),html.pro.proMini #dnLat .marca b,html.pro.proMini #dnLat .marca small,html.pro.proMini #dnLat nav .sep,html.pro.proMini .proAutor,html.pro.proMini #dnLat .usuario,html.pro.proMini #dnLat .pie{display:none!important}',
+    'html.pro.proMini #dnLat nav a{font-size:0!important;justify-content:center}',
+    'html.pro.proMini #dnLat nav a .i,html.pro.proMini .proRed .i{font-size:18px!important}',
+    'html.pro.proMini .proRed{font-size:0;padding:10px 0}',
+    '@media (max-width:1100px){html.pro{--latw:68px}html.pro #dnLat .marca b,html.pro #dnLat .marca small,html.pro #dnLat nav .sep,html.pro .proAutor,html.pro #dnLat .usuario,html.pro #dnLat .pie{display:none!important}html.pro #dnLat nav a{font-size:0!important;justify-content:center}html.pro #dnLat nav a .i,html.pro .proRed .i{font-size:18px!important}html.pro .proRed{font-size:0;padding:10px 0}#proTop .tit,#proTop .hora,#proTop .pb .tx{display:none}}',
+    '@media (max-width:760px){html.pro #dnLat{position:fixed!important;top:auto!important;bottom:0!important;left:0!important;right:0!important;width:auto!important;height:60px;flex-direction:row!important;z-index:40;box-shadow:none!important;border-top:1px solid #000}html.pro #dnLat .marca{display:none!important}html.pro #dnLat nav{display:flex!important;flex-direction:row!important;overflow-x:auto;padding:4px!important}html.pro #dnLat nav a{font-size:11px!important;flex-direction:column;gap:2px;min-width:64px;padding:6px 8px!important}html.pro #dnLat nav a .i{font-size:18px!important}html.pro .proRed{width:auto;margin:6px;padding:8px 12px;font-size:0}html.pro main,html.pro footer.autor{margin-left:0!important}html.pro main{padding:0 12px 80px!important}#proTop{flex-wrap:wrap;margin:0 -12px 12px;padding:8px 12px}#proTop .seg{display:none}#proTop .proBusca{order:3;flex-basis:100%;max-width:none}}',
+    '@media (prefers-reduced-motion:reduce){html.pro *{transition:none!important;animation:none!important}}'
+  ].join('');
+  var PESTANAS_PRO = [['resumen', 'Resumen'], ['texto', 'Texto'], ['anexos', 'Anexos'], ['traza', 'Trazabilidad'], ['gestion', 'Gestión']];
+  function iniciarPro() {
+    if (DISENO !== 'pro' || $('proTop')) return;
+    document.documentElement.classList.add('pro', 'dnLateral');
+    document.documentElement.classList.toggle('proFiltrosOn', !!leer('proFiltros', false));
+    document.documentElement.classList.toggle('proMini', !!leer('proMini', false));
+    if (!$('proCss')) { var st = document.createElement('style'); st.id = 'proCss'; st.textContent = CSS_PRO; document.head.appendChild(st); }
+    var lat = $('dnLat');
+    if (lat) {
+      var mc = lat.querySelector('.marca'); if (mc && !mc.querySelector('small')) mc.querySelector('b').insertAdjacentHTML('afterend', '<small>El camino de cada mensaje</small>');
+      if (mc && !mc.querySelector('.proTxt')) { var b = mc.querySelector('b'), sm = mc.querySelector('small'), dv = document.createElement('div'); dv.className = 'proTxt'; mc.insertBefore(dv, b); dv.appendChild(b); dv.appendChild(sm); }
+      if (!$('proRedactar')) $('dnNav').insertAdjacentHTML('afterend', '<button type="button" class="proRed" id="proRedactar" title="Crea un oficio como borrador en MENSADEF (no se envía)"><span class="i">✍</span> Redactar oficio</button>');
+      if (!lat.querySelector('.proAutor')) lat.querySelector('.pie').insertAdjacentHTML('beforebegin', '<div class="proAutor">Desarrollado por el<b>Cte. Alfredo Sánchez Sender</b><span>© 2026 · versión ' + esc(VERSION) + '</span></div>');
+      $('proRedactar').onclick = function () { if ($('redactarOficio') && !$('redactarOficio').hidden) $('redactarOficio').click(); else alert('«Redactar oficio» estará disponible en cuanto SENDERO termine de conectar con MENSADEF.'); };
+    }
+    var main = document.querySelector('main'), top = document.createElement('div'); top.id = 'proTop';
+    top.innerHTML = '<button type="button" class="proPleg" id="proPleg" title="Plegar o desplegar el menú">☰</button><span class="tit" id="proTit">Bandejas</span>' +
+      '<label class="proBusca" title="Busca en lo cargado (tecla /)"><span aria-hidden="true">🔎</span><input id="proBuscar" placeholder="Buscar asunto, autoridad, referencia, expediente…" autocomplete="off"><kbd>/</kbd></label>' +
+      '<button type="button" class="pb" id="proTodo" title="Busca lo escrito en todo MENSADEF (todas tus células, cualquier fecha)">🔎 <span class="tx">En todo MENSADEF</span></button>' +
+      '<div class="der"><span class="seg" title="Periodo que se carga">' + [['0', 'Hoy'], ['2', '3 d'], ['6', '7 d'], ['29', '30 d']].map(function (x) { return '<button type="button" data-prodias="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</span>' +
+      '<button type="button" class="pb" id="proFiltros" title="Ver u ocultar todos los filtros">⚙ <span class="tx">Filtros</span></button><span class="hora" id="proHora"></span>' +
+      '<button type="button" class="pb" id="proAct" title="Vuelve a leer MENSADEF">⟳</button></div>';
+    main.insertBefore(top, main.firstChild);
+    $('proPleg').addEventListener('click', function () { var on = !document.documentElement.classList.contains('proMini'); document.documentElement.classList.toggle('proMini', on); guardar('proMini', on); });
+    $('proBuscar').addEventListener('input', function () { var b = $('buscar'); if (!b) return; b.value = this.value; b.dispatchEvent(new Event('input', { bubbles: true })); });
+    $('proBuscar').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.ctrlKey && $('buscarTodo')) $('buscarTodo').click(); });
+    $('proTodo').addEventListener('click', function () { var b = $('buscar'); if (b) b.value = $('proBuscar').value; if ($('buscarTodo')) $('buscarTodo').click(); });
+    Array.prototype.forEach.call(top.querySelectorAll('[data-prodias]'), function (bt) { bt.addEventListener('click', function () { var o = document.querySelector('main [data-dias="' + bt.getAttribute('data-prodias') + '"]'); if (o) o.click(); }); });
+    $('proFiltros').addEventListener('click', function () { var on = !document.documentElement.classList.contains('proFiltrosOn'); document.documentElement.classList.toggle('proFiltrosOn', on); guardar('proFiltros', on); proSync(); });
+    $('proAct').addEventListener('click', function () { if ($('actualizar')) $('actualizar').click(); });
+    if (!iniciarPro.tecla) { iniciarPro.tecla = true; document.addEventListener('keydown', function (e) { if (DISENO === 'pro' && e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && !(document.activeElement || {}).isContentEditable && $('proBuscar')) { e.preventDefault(); $('proBuscar').focus(); } }); }
+    altoCab(); proSync();
+    if (abierto && $('detalle') && !$('detalle').hidden) abrir(abierto);
+  }
+  function quitarPro() {
+    document.documentElement.classList.remove('pro', 'proFiltrosOn', 'proMini');
+    document.documentElement.classList.toggle('dnLateral', DISENO === 'nuevo' && DNMENU === 'lateral');
+    ['proTop', 'proRedactar'].forEach(function (id) { var e = $(id); if (e) e.parentNode.removeChild(e); });
+    Array.prototype.forEach.call(document.querySelectorAll('.proAutor,.proPes'), function (e) { e.parentNode.removeChild(e); });
+    if ($('detalle')) $('detalle').removeAttribute('data-pes');
+    altoCab();
+  }
+  // Lo que la barra superior refleja de la pantalla de siempre (título, búsqueda, última lectura, filtros activos)
+  function proSync() {
+    if (DISENO !== 'pro' || !$('proTop')) return;
+    var sec = SECCIONES.filter(function (x) { return x[0] === vistaD; })[0];
+    if (sec) $('proTit').textContent = sec[2];
+    var b = $('buscar'); if (b && document.activeElement !== $('proBuscar') && $('proBuscar').value !== b.value) $('proBuscar').value = b.value;
+    var u = $('ultimaAct'); $('proHora').textContent = u ? u.textContent.replace(/^Última actualización:\s*/, '') : '';
+    var on = document.documentElement.classList.contains('proFiltrosOn');
+    $('proFiltros').classList.toggle('on', on); $('proFiltros').title = on ? 'Ocultar los filtros' : 'Ver todos los filtros';
+  }
+  // Ficha en pestañas (los bloques de siempre; solo se ven los de la pestaña elegida, que se recuerda)
+  function fichaPestanas() {
+    var d = $('detalle'); if (DISENO !== 'pro' || !d) return;
+    var bar = d.querySelector('.barra-ficha'), viejo = d.querySelector('.proPes'); if (viejo) viejo.parentNode.removeChild(viejo);
+    var pes = PESTANAS_PRO.some(function (x) { return x[0] === leer('proPes', 'resumen'); }) ? leer('proPes', 'resumen') : 'resumen';
+    var caja = document.createElement('div'); caja.className = 'proPes'; caja.setAttribute('role', 'tablist');
+    caja.innerHTML = PESTANAS_PRO.map(function (x) { return '<button type="button" role="tab" data-pes="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+    var ref = d.querySelector('.cab-msg') || (bar && bar.nextSibling);
+    if (ref && ref.parentNode) ref.parentNode.insertBefore(caja, ref.nextSibling); else d.appendChild(caja);
+    var poner = function (p) {
+      d.setAttribute('data-pes', p); guardar('proPes', p);
+      Array.prototype.forEach.call(caja.querySelectorAll('button'), function (x) { var on = x.getAttribute('data-pes') === p; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      if (p === 'traza') { var dt = d.querySelector('#cajaTraza details.traza'); if (dt && !dt.open) dt.open = true; }
+    };
+    Array.prototype.forEach.call(caja.querySelectorAll('button'), function (x) { x.addEventListener('click', function () { poner(x.getAttribute('data-pes')); }); });
+    poner(pes);
+  }
   function iniciarDiseno() {
-    if (DISENO !== 'nuevo' || $('dnLat')) return;
+    if (!esDn() || $('dnLat')) return;
     document.documentElement.classList.add('dn'); document.documentElement.classList.toggle('dnLateral', DNMENU === 'lateral');
     if (!$('dnCss')) { var st = document.createElement('style'); st.id = 'dnCss'; st.textContent = CSS_DN; document.head.appendChild(st); }
     var lat = document.createElement('aside'); lat.id = 'dnLat';
     lat.innerHTML = '<div class="marca"><div class="emb">S</div><b>SENDERO</b></div><nav id="dnNav"></nav><div id="dnUsuario" class="usuario" hidden></div>' +
       '<div class="pie"><button type="button" id="dnMenuCambio" title="Probar el menú en el otro sitio (se recuerda en este navegador)">' + (DNMENU === 'lateral' ? '⇆ Menú arriba' : '⇆ Menú lateral') + '</button>' +
+      '<button type="button" id="dnPro" title="Diseño profesional: barra lateral, barra superior fija y ficha en pestañas (se recuerda en este navegador)">◆ Profesional</button>' +
+      '<button type="button" id="proActual" title="Vuelve al diseño actual (se recuerda en este navegador)">◇ Diseño actual</button>' +
       '<button type="button" id="dnClasico" title="Vuelve al diseño de siempre (se recuerda en este navegador)">↺ Clásico</button></div>';
     var hd = document.querySelector('body > header'); hd.parentNode.insertBefore(lat, hd.nextSibling);
     altoCab();
@@ -4070,12 +4250,15 @@
     var cab = document.createElement('div'); cab.id = 'dnCab'; main.insertBefore(cab, main.firstChild);
     var vs = document.createElement('div'); vs.id = 'dnVistas'; main.insertBefore(vs, cab.nextSibling);
     iniciarGestionDn();
-    $('dnClasico').addEventListener('click', function () { guardar('diseno', 'clasico'); DISENO = 'clasico'; quitarDiseno(); });
+    $('dnClasico').addEventListener('click', function () { var eraPro = DISENO === 'pro'; guardar('diseno', 'clasico'); DISENO = 'clasico'; if (eraPro) quitarPro(); quitarDiseno(); });
+    $('dnPro').addEventListener('click', function () { guardar('diseno', 'pro'); DISENO = 'pro'; iniciarPro(); refrescarDiseno(); proSync(); });
+    $('proActual').addEventListener('click', function () { guardar('diseno', 'nuevo'); DISENO = 'nuevo'; quitarPro(); refrescarDiseno(); if (abierto && $('detalle') && !$('detalle').hidden) abrir(abierto); });
     $('dnMenuCambio').addEventListener('click', function () {
       DNMENU = DNMENU === 'lateral' ? 'arriba' : 'lateral'; guardar('dnMenu', DNMENU);
       document.documentElement.classList.toggle('dnLateral', DNMENU === 'lateral'); this.textContent = DNMENU === 'lateral' ? '⇆ Menú arriba' : '⇆ Menú lateral'; altoCab(); refrescarDiseno();
     });
     irSeccion('bandejas');
+    if (DISENO === 'pro') iniciarPro();
   }
   function quitarDiseno() {
     document.documentElement.classList.remove('dn'); document.documentElement.classList.remove('dnLateral');
@@ -4089,7 +4272,7 @@
   }
   // En el diseño clásico, un botón discreto para volver a probar el nuevo
   function botonDisenoNuevo() {
-    if ($('dnProbar') || DISENO === 'nuevo') return;
+    if ($('dnProbar') || esDn()) return;
     var f = $('actualizar'); if (!f) return;
     f.insertAdjacentHTML('afterend', ' <button type="button" id="dnProbar" title="Barra lateral con Panel, Gestión, Firma, Consultas, Informes y Administración">✨ Diseño nuevo</button>');
     $('dnProbar').addEventListener('click', function () { guardar('diseno', 'nuevo'); DISENO = 'nuevo'; this.parentNode.removeChild(this); iniciarDiseno(); refrescarDiseno(); });
@@ -4143,7 +4326,8 @@
       l.map(function (x) { var f = fechaDe(x.m); return '<tr data-dnm="' + mensajes.indexOf(x.m) + '"><td class="nowrap">' + esc(f ? verFecha(f) : '') + '</td><td>' + esc(x.m._asunto || '') + '</td><td>' + esc(x.de || '') + '</td><td>' + esc(x.a || '—') + '</td><td>' + esc(x.mot) + '</td><td>' + esc(x.dec || '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No hay distribuciones en el periodo cargado.</p>') + '</div>';
   }
   function refrescarDiseno() {
-    if (DISENO !== 'nuevo' || !$('dnLat')) return;
+    if (!esDn() || !$('dnLat')) return;
+    try { proSync(); } catch (e) { /* diseño profesional */ }
     var adm = esAdminSendero(), acc = accesoGuardado();
     var sinLeer = mensajes.filter(function (m) { return m._leido === false; }).length, firma = mensajes.filter(enFirmaD).length;
     $('dnNav').innerHTML = SECCIONES.filter(function (s) { return s[0] !== 'admin' || adm; }).map(function (s) {
@@ -4322,7 +4506,7 @@
   // Ficha: los botones de siempre, agrupados (se mueven, no se copian: siguen funcionando igual)
   function reagruparFicha() {
     return;   // 27/11/2026 (tarde): la ficha, la de siempre
-    if (DISENO !== 'nuevo' || !$('dnLat')) return;
+    if (!esDn() || !$('dnLat')) return;
     var p2 = document.querySelector('#detalle .piso2'); if (!p2 || p2.querySelector('.dnGrupos')) return;
     var g = document.createElement('div'); g.className = 'dnGrupos';
     var grupos = [['Tramitar', ['aModificar', 'aPasarCel', 'aDistribuir', 'aResponder', 'aRubrica', 'irRubrica']], ['Seguimiento', ['aColabora', 'aPunto', 'verDet', 'leidoBtn', 'selBandera']], ['Compartir', ['porCorreo', 'imprimirMsg', 'copiarTarea']]];
@@ -4335,7 +4519,7 @@
   }
   // El estado de la carga también en la cabecera de las secciones
   if (window.MutationObserver && $('estado')) new MutationObserver(function () { if ($('dnEstado')) $('dnEstado').textContent = $('estado').textContent; }).observe($('estado'), { childList: true, characterData: true, subtree: true });
-  if (DISENO === 'nuevo') iniciarDiseno(); else botonDisenoNuevo();
+  if (esDn()) iniciarDiseno(); else botonDisenoNuevo();
 })();
 </script>
 </body>

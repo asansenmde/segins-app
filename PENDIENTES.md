@@ -397,6 +397,10 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      14/12/2026: SENDERO 2026-12-14 · 1 (pruebas): diseño «◆ Profesional», FASE 1 (aprobada la maqueta): barra lateral grafito con
+      «Desarrollado por el Cte. Alfredo Sánchez Sender», barra superior fija (búsqueda «/», En todo MENSADEF, periodo, filtros, ⟳),
+      filtros plegables, tabla y ficha sobrias, ficha en pestañas (Resumen, Texto, Anexos, Trazabilidad, Gestión); cambio entre
+      Clásico · Actual · Profesional. Inventario: nada del clásico falta. PENDIENTE: fase 2 (Panel con gráficas) y fase 3 (resto y móvil).
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).

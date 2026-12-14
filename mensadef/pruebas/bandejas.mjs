@@ -318,6 +318,66 @@ if (process.env.DISENO === 'nuevo') {
   if (!clasico || !boton || recordado !== '"clasico"' || !otraVez) console.log('Error: diseño clásico');
   await fin();
 }
+// 14/12/2026: diseño «Profesional» (tercer diseño, fase 1): barra lateral con autoría, barra superior (búsqueda, periodo, filtros,
+// actualizar), filtros plegables, ficha en pestañas; INVENTARIO: todo lo del clásico sigue a mano; cambio entre los tres diseños
+if (process.env.DISENO === 'pro') {
+  const ok = await cargadas(); await p.waitForTimeout(500);
+  const cap = n => process.env.CAPTURA_PRO ? p.screenshot({ path: process.env.CAPTURA_PRO + '-' + n + '.png' }) : null;
+  if (process.env.CAPTURA_PRO) await p.setViewportSize({ width: 1440, height: 900 });
+  const base = await p.evaluate(() => { const h = document.documentElement, vis = e => !!(e && e.offsetParent); return { pro: h.classList.contains('pro'), top: vis(document.getElementById('proTop')), autor: (document.querySelector('.proAutor') || {}).textContent || '',
+    cabGrande: vis(document.querySelector('body > header .tit')), franja: vis(document.querySelector('body > header .franja')), filtros: vis(document.getElementById('filtros')), lat: Math.round(document.getElementById('dnLat').getBoundingClientRect().width), redactar: vis(document.getElementById('proRedactar')) }; });
+  await cap('bandejas');
+  // Búsqueda de la barra superior = la de siempre
+  const n0 = await p.$$eval('#lista tbody tr[data-i]', l => l.length); await p.fill('#proBuscar', 'Mensaje 1'); await p.waitForTimeout(450);
+  const bus = await p.inputValue('#buscar'), n1 = await p.$$eval('#lista tbody tr[data-i]', l => l.length); await p.fill('#proBuscar', ''); await p.waitForTimeout(450);
+  // La tecla «/» lleva a la búsqueda
+  await p.click('body', { position: { x: 600, y: 300 } }).catch(() => 0); await p.keyboard.press('/'); const foco = await p.evaluate(() => document.activeElement && document.activeElement.id);
+  await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  // Periodo: «7 d» = el «7 días» de siempre
+  const desde0 = await p.inputValue('#desde'); await p.click('[data-prodias="6"]'); await p.waitForTimeout(1200); const desde1 = await p.inputValue('#desde');
+  await p.click('[data-prodias="2"]'); await p.waitForTimeout(1200);
+  // Filtros plegables (se recuerda)
+  await p.click('#proFiltros'); await p.waitForTimeout(200); const filtrosAbiertos = await p.evaluate(() => !!document.getElementById('filtros').offsetParent), memF = await p.evaluate(M => localStorage.getItem(M + 'proFiltros'), MEM);
+  // Ficha en pestañas: cada una enseña su parte
+  await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(900);
+  const pest = await p.$$eval('#detalle .proPes button', l => l.map(b => b.textContent)), visiblePor = {};
+  for (const k of ['resumen', 'texto', 'anexos', 'traza', 'gestion']) {
+    await p.click('#detalle .proPes [data-pes="' + k + '"]'); await p.waitForTimeout(250);
+    visiblePor[k] = await p.evaluate(() => { const v = s => { const e = document.querySelector('#detalle ' + s); return !!(e && e.offsetParent); }; return ['.ficha-campos', '#cuerpo', '#adjuntos', '#cajaTraza', '#colabora', '#cajaComentario', '.grandes', '.cab-msg h2'].filter(v).join(','); });
+    if (k === 'traza') await cap('traza');
+  }
+  await p.click('#detalle .proPes [data-pes="resumen"]'); await p.waitForTimeout(200); await cap('ficha');
+  const pesRec = await p.evaluate(M => localStorage.getItem(M + 'proPes'), MEM);
+  console.log('◆ profesional: carga', ok, '| clase', base.pro, '| barra superior', base.top, '| barra lateral', base.lat, 'px | autoría', /Desarrollado por el\s*Cte\. Alfredo Sánchez Sender/.test(base.autor), '| cabecera grande oculta', !base.cabGrande, '| franja', base.franja, '| filtros plegados', !base.filtros, '| redactar', base.redactar);
+  console.log('◆ barra superior: buscar «Mensaje 1» →', JSON.stringify(bus), n0, '→', n1, '| tecla / →', foco, '| 7 d:', desde0, '→', desde1, '| filtros al pulsar', filtrosAbiertos, memF);
+  console.log('◆ ficha: pestañas', pest.join(','), '|', JSON.stringify(visiblePor), '| recordada', pesRec);
+  if (!ok || !base.pro || !base.top || base.lat !== 236 || !/Desarrollado por el\s*Cte\. Alfredo Sánchez Sender/.test(base.autor) || base.cabGrande || !base.franja || base.filtros || bus !== 'Mensaje 1' || !(n1 < n0) || foco !== 'proBuscar' || desde0 === desde1 || !filtrosAbiertos || memF !== 'true') console.log('Error: diseño profesional (pantalla)');
+  if (pest.join() !== 'Resumen,Texto,Anexos,Trazabilidad,Gestión' || visiblePor.resumen !== '.ficha-campos,.grandes,.cab-msg h2' || visiblePor.texto !== '#cuerpo,.grandes,.cab-msg h2' || visiblePor.anexos !== '#adjuntos,.grandes,.cab-msg h2' ||
+    visiblePor.traza !== '#cajaTraza,.grandes,.cab-msg h2' || !/#colabora/.test(visiblePor.gestion) || !/#cajaComentario/.test(visiblePor.gestion) || /#cuerpo|\.ficha-campos/.test(visiblePor.gestion) || pesRec !== '"resumen"') console.log('Error: ficha en pestañas');
+  // INVENTARIO: lo visible en el clásico (pantalla y ficha) tiene que estar en el profesional (sumando las pestañas)
+  const inventario = () => p.evaluate(() => {
+    const vis = e => !!e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
+    const sel = 'main button[id], main input[id], main select[id], main a[id], main [data-kpi], main [data-dias], #detalle button, #detalle select, #detalle dt';
+    return [...new Set([...document.querySelectorAll(sel)].filter(vis).map(e => e.id || (e.dataset.kpi && 'kpi:' + e.dataset.kpi) || (e.dataset.dias && 'dias:' + e.dataset.dias) || (e.tagName === 'DT' ? 'campo:' + e.textContent.trim() : e.textContent.trim().slice(0, 25))))];
+  });
+  const invPro = new Set();
+  for (const k of ['resumen', 'texto', 'anexos', 'traza', 'gestion']) { await p.click('#detalle .proPes [data-pes="' + k + '"]'); await p.waitForTimeout(150); (await inventario()).forEach(x => invPro.add(x)); }
+  await p.click('#detalle .proPes [data-pes="resumen"]');
+  // «Diseño actual» y vuelta
+  await p.click('#proActual'); await p.waitForTimeout(400); const actual = await p.evaluate(() => !document.documentElement.classList.contains('pro') && !!document.getElementById('dnLat') && !document.getElementById('proTop') && !document.querySelector('#detalle .proPes'));
+  const memA = await p.evaluate(M => localStorage.getItem(M + 'diseno'), MEM);
+  await p.click('#dnPro'); await p.waitForTimeout(400); const otraVez = await p.evaluate(() => document.documentElement.classList.contains('pro') && !!document.getElementById('proTop') && !!document.querySelector('#detalle .proPes'));
+  // «Clásico» desde el profesional: el de siempre, intacto
+  await p.click('#dnClasico'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(800);
+  const clasico = await p.evaluate(() => !document.documentElement.classList.contains('pro') && !document.getElementById('dnLat') && !document.getElementById('proTop') && !document.querySelector('.proAutor') && !!document.querySelector('body > header .tit').offsetParent);
+  const invClasico = await inventario();
+  // En el profesional la búsqueda y «En todo MENSADEF» están en la barra superior (proBuscar y proTodo)
+  const QUITADOS = ['dnProbar', 'informe', 'csv', 'fx_EnviableARubrica'], MOVIDOS = { buscar: 'proBuscar', buscarTodo: 'proTodo' };
+  const faltan = invClasico.filter(x => !invPro.has(x) && !QUITADOS.includes(x) && !(MOVIDOS[x] && invPro.has(MOVIDOS[x])));
+  console.log('◆ cambio de diseño: «Diseño actual»', actual, memA, '| vuelve al profesional', otraVez, '| «Clásico» intacto', clasico, '| inventario: el clásico enseña', invClasico.length, 'cosas; en el profesional faltan', faltan.length ? JSON.stringify(faltan) : 'ninguna');
+  if (!actual || memA !== '"nuevo"' || !otraVez || !clasico || faltan.length) console.log('Error: cambio de diseño o inventario del profesional');
+  await fin();
+}
 if (process.env.RECORDADO) {
   const ok = await cargadas(), txt = await p.textContent('body');
   if (process.env.VERDOM) console.log('estado:', await p.textContent('#estado').catch(() => '-'), '| cuerpo:', (await p.textContent('body')).slice(0, 400));
