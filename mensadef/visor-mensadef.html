@@ -553,7 +553,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-14 · 2';
+  var VERSION = '2026-12-14 · 3';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -4074,7 +4074,9 @@
     'html.pro #dnLat .emb{width:36px!important;height:36px!important;border-radius:50%!important;flex:none;background:radial-gradient(circle at 35% 30%,#f1e2a8,var(--bronce) 55%,#6f5615)!important;color:#1b1505!important;box-shadow:0 0 0 2px #2a2410,0 0 0 3px rgba(184,150,62,.45)}',
     'html.pro #dnLat .marca b{display:block;font:700 17px Georgia,serif!important;letter-spacing:.26em!important;color:#fff!important}',
     'html.pro #dnLat .marca small{display:block;color:var(--bronce2);font:italic 11px Georgia,serif;margin-top:1px}',
-    'html.pro #dnLat nav{padding:10px 8px!important;flex:1 1 auto;overflow:auto}',
+    'html.pro #dnLat nav{padding:10px 8px 0!important;flex:0 1 auto;overflow:auto;order:1}',
+    'html.pro #dnLat .marca{order:0}html.pro #dnLat .pie{order:2}html.pro .proRed{order:3}html.pro #dnLat .usuario{order:4;margin-top:auto}html.pro .proAutor{order:5}',
+    'html.pro #dnLat .pie::before{content:"Diseño";display:block;width:100%;font-size:11px;color:var(--gris);margin:2px 2px 2px}',
     'html.pro #dnLat nav .sep{display:block!important;margin:12px 10px 6px!important;font-size:11px!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--gris)!important}',
     'html.pro #dnLat nav a{padding:9px 12px!important;border-radius:8px!important;font-weight:500!important;font-size:14px!important;color:#c3cdd8!important;position:relative}',
     'html.pro #dnLat nav a:hover{background:var(--g3)!important;color:#fff!important}',
@@ -4084,10 +4086,10 @@
     'html.pro #dnLat .usuario{padding:0 16px 8px;font-size:12px!important;color:#c3cdd8!important}',
     'html.pro .proRed{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 8px 6px;width:calc(100% - 16px);padding:10px;border-radius:8px;border:1px solid #3c4a5a;background:linear-gradient(180deg,#24313f,#1a2430);color:#fff;font:600 14px inherit;cursor:pointer}',
     'html.pro .proRed:hover{border-color:var(--bronce)}',
-    'html.pro .proAutor{padding:12px 16px;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.4;color:var(--gris)}',
+    'html.pro .proAutor{padding:12px 16px;border-top:1px solid rgba(255,255,255,.07);font-size:12px;line-height:1.4;color:var(--gris);margin-top:auto}',
     'html.pro .proAutor b{display:block;color:#fff;font-weight:600}',
     'html.pro .proAutor span{display:block;font-size:11px;margin-top:2px}',
-    'html.pro #dnLat .pie{padding:8px 12px 12px!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px}',
+    'html.pro #dnLat .pie{padding:6px 16px 8px!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px;margin-top:0!important}',
     'html.pro #dnLat .pie button{background:transparent!important;border:1px solid #3c4a5a!important;color:#c3cdd8!important;border-radius:6px!important;padding:4px 9px!important;font-size:12px!important}',
     'html.pro #dnMenuCambio,html.pro #dnPro,html:not(.pro) #proActual{display:none!important}',
     'html.pro main,html.pro footer.autor{margin-left:var(--latw)!important;max-width:none!important}',
@@ -4127,13 +4129,18 @@
     'html.pro #detalle{border-radius:10px!important;border:1px solid var(--linea)!important;box-shadow:0 1px 3px rgba(16,24,40,.08)!important;background:#fff!important}',
     'html.pro #detalle .barra-ficha{background:#fff!important;border-bottom:1px solid var(--linea2)!important;color:var(--tinta)!important}',
     'html.pro #detalle .barra-ficha .piso1 button,html.pro #detalle .barra-ficha .utiles button,html.pro #detalle .barra-ficha .utiles select{background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important}',
-    'html.pro #detalle .grandes .gr{background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;box-shadow:none!important;border-radius:8px!important;min-height:40px}',
-    'html.pro #detalle .grandes .gr .i{color:var(--acero)!important}',
-    'html.pro #detalle .grandes .gr small{color:var(--gris)!important}',
-    'html.pro #detalle .grandes .gr:hover{border-color:#b9c4d0!important;background:#f8fafc!important}',
-    'html.pro #detalle .grandes .gr-meta{background:var(--acero)!important;border-color:var(--acero)!important;color:#fff!important}',
-    'html.pro #detalle .grandes .gr-meta .i,html.pro #detalle .grandes .gr-meta small{color:#dbe8f6!important}',
-    'html.pro #detalle .grandes .gr-rub{border-color:#e9c9c5!important}',
+    // 14/12/2026 (usuario: «que se identifiquen los botones»): cuadrícula de acciones iguales, cada una con su icono en un recuadro de su color
+    'html.pro #detalle .grandes{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px!important;margin:10px 0!important}',
+    'html.pro #detalle .grandes .gr{--c:var(--acero);--cs:var(--acero3);display:flex!important;align-items:center;gap:10px;width:auto!important;min-height:54px;padding:8px 12px!important;text-align:left!important;background:#fff!important;color:var(--tinta)!important;border:1px solid var(--linea)!important;border-left:3px solid var(--c)!important;box-shadow:none!important;border-radius:8px!important;font-size:14px!important;font-weight:600!important;line-height:1.25!important}',
+    'html.pro #detalle .grandes .gr .i{display:grid!important;place-items:center;flex:none;width:34px!important;height:34px!important;border-radius:8px;background:var(--cs)!important;color:var(--c)!important;font-size:17px!important;margin:0!important}',
+    'html.pro #detalle .grandes .gr small{display:block!important;font-size:12px!important;font-weight:400!important;color:var(--pizarra)!important;margin-top:1px}',
+    'html.pro #detalle .grandes .gr:hover:not(:disabled){background:var(--cs)!important}',
+    'html.pro #detalle .grandes .gr:disabled{opacity:.55}',
+    'html.pro #detalle .grandes .gr-resp{--c:#0f6b66;--cs:#e3f3f1}',
+    'html.pro #detalle .grandes .gr-dist{--c:#8a6a14;--cs:#f6efdc}',
+    'html.pro #detalle .grandes .gr-psit{--c:#5b3fa0;--cs:#efeafb}',
+    'html.pro #detalle .grandes .gr-rub{--c:var(--alerta);--cs:#fdecea}',
+    'html.pro #detalle .grandes #aModificar,html.pro #detalle .grandes #aPasarCel{--c:var(--acero2);--cs:var(--acero3)}',
     'html.pro #detalle .cab-msg h2{font-size:17px!important;line-height:1.35!important;color:var(--tinta)!important}',
     'html.pro #detalle .cab-msg{background:#fff!important;color:var(--tinta)!important;border:0!important;border-bottom:1px solid var(--linea2)!important;border-radius:0!important;box-shadow:none!important;padding:12px 2px 10px!important;margin:0 0 6px!important}',
     'html.pro #detalle .cab-msg .linea{color:var(--pizarra)!important}',
@@ -4248,6 +4255,8 @@
   // Ficha en pestañas (los bloques de siempre; solo se ven los de la pestaña elegida, que se recuerda)
   function fichaPestanas() {
     var d = $('detalle'); if (DISENO !== 'pro' || !d) return;
+    // 14/12/2026 (usuario): «Al PSIT» se llama «Incluir en PSIT» en el diseño profesional
+    var ps = d.querySelector('#aPunto span:not(.i)'); if (ps && ps.firstChild && /^Al PSIT$/.test(ps.firstChild.textContent)) ps.firstChild.textContent = 'Incluir en PSIT';
     var bar = d.querySelector('.barra-ficha'), viejo = d.querySelector('.proPes'); if (viejo) viejo.parentNode.removeChild(viejo);
     var pes = PESTANAS_PRO.some(function (x) { return x[0] === leer('proPes', 'resumen'); }) ? leer('proPes', 'resumen') : 'resumen';
     var caja = document.createElement('div'); caja.className = 'proPes'; caja.setAttribute('role', 'tablist');

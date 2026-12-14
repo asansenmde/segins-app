@@ -369,6 +369,12 @@ if (process.env.DISENO === 'pro') {
     if (k === 'traza') await cap('traza');
   }
   await p.click('#detalle .proPes [data-pes="resumen"]'); await p.waitForTimeout(200); await cap('ficha');
+  // 14/12/2026: botones de gestión identificables (cada uno su color) y «Incluir en PSIT»; «Diseño» después de Informes
+  const gest = await p.evaluate(() => { const bs = [...document.querySelectorAll('#detalle .grandes .gr')].filter(b => b.offsetParent);
+    const nav = document.getElementById('dnNav').getBoundingClientRect(), pie = document.querySelector('#dnLat .pie').getBoundingClientRect(), red = document.getElementById('proRedactar').getBoundingClientRect();
+    return { colores: [...new Set(bs.map(b => getComputedStyle(b).borderLeftColor))].length, n: bs.length, psit: (document.querySelector('#aPunto') || {}).textContent || '', disenoTrasInformes: pie.top >= nav.bottom - 1 && pie.top - nav.bottom < 30 && pie.bottom <= red.top + 1 }; });
+  console.log('◆ gestión: botones', gest.n, 'con', gest.colores, 'colores | PSIT:', gest.psit.trim(), '| «Diseño» después de Informes', gest.disenoTrasInformes);
+  if (gest.colores < 3 || !/^.?\s*Incluir en PSIT/.test(gest.psit.trim().replace(/^★/, '')) || !gest.disenoTrasInformes) console.log('Error: botones de gestión o diseño en el menú');
   const pesRec = await p.evaluate(M => localStorage.getItem(M + 'proPes'), MEM);
   console.log('◆ profesional: carga', ok, '| clase', base.pro, '| barra superior', base.top, '| barra lateral', base.lat, 'px | autoría', /Desarrollado por el\s*Cte\. Alfredo Sánchez Sender/.test(base.autor), '| cabecera grande oculta', !base.cabGrande, '| franja', base.franja, '| filtros plegados', !base.filtros, '| redactar', base.redactar);
   console.log('◆ barra superior: buscar «Mensaje 1» →', JSON.stringify(bus), n0, '→', n1, '| tecla / →', foco, '| 7 d:', desde0, '→', desde1, '| filtros al pulsar', filtrosAbiertos, memF);
