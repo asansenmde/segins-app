@@ -253,7 +253,7 @@ comprueba('el estado dice «pulse para cambiar de estado»', /Estado \(pulse par
 comprueba('con Control total sí está el filtro de responsable', !!(await p.$('#fresp')));
 { const [imp] = await Promise.all([p.context().waitForEvent('page'), p.click('#dlg .dh [data-fichaimp]')]); await imp.waitForLoadState(); await imp.waitForTimeout(800);
   const txt = (await imp.textContent('body')).replace(/\s+/g, ' ');
-  comprueba('«🖨 Imprimir» saca la ficha completa', /META · Gestión de expedientes MENSADEF/.test(txt) && /Expediente nº \d+/.test(txt) && /Estado/.test(txt) && /Descripción del asunto/.test(txt) && /Responsable de la información/.test(txt), txt.slice(0, 120));
+  comprueba('«🖨 Imprimir» saca la ficha completa', /META · Gestión de expedientes MENSADEF/.test(txt) && /Expediente nº \d+/.test(txt) && /Situación/.test(txt) && /En curso|Terminada/.test(txt) && /Descripción del asunto/.test(txt) && /Responsable de la información/.test(txt), txt.slice(0, 120));
   await imp.close(); }
 comprueba('la pantalla principal ocupa todo el ancho', await p.evaluate(() => { const m = document.querySelector('main'); return m.getBoundingClientRect().width > window.innerWidth * 0.9; }));
 await p.evaluate(() => { const b = [...document.querySelectorAll('#dlg button[data-cerrar]')].pop(); b.click(); }); await p.waitForTimeout(300);
