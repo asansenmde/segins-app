@@ -112,6 +112,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
 - **14/12/2026 · Incidentes 2026-12-14 · 1**: BAE afectada con el mando de primer nivel libre y el de segundo nivel solo de la cadena
   de seguridad (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN, JIGE). Subida.
+- **16/12/2026 · META 2026-12-16 · 2**: al pulsar ✎ en Accesos la página baja al formulario de modificar. **Pendiente del usuario:**
+  subir META.html (sustituye a la · 1).
 - **16/12/2026 · META 2026-12-16 · 1**: «Pertenece a» y «Además ve» en Accesos; el alta va al departamento de cada uno. **Pendiente
   del usuario:** subir META.html; en Ajustes, «Crear la columna» Departamento si sale y elegir con ✎ el departamento de quien tenga varios.
 - **15/12/2026 · META 2026-12-15 · 4**: pasos y enlaces en filas con «＋ Añadir paso» / «＋ Añadir enlace»; en el informe, «Incluir»

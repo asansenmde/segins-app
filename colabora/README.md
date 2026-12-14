@@ -440,3 +440,5 @@ La tabla muestra Persona | Pertenece a | Además ve | Lo ve todo, y se puede «A
 
 «Negociados» sigue guardando todo lo que ve la persona (el suyo y los demás), así que lo que cada uno ve no cambia.
 
+**16/12/2026 (2026-12-16 · 2):** al pulsar ✎ en la tabla de Accesos, la página baja al formulario «Modificar a …» (está
+debajo de la tabla), deja el cursor en «Pertenece a» y resalta la fila de esa persona.

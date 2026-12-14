@@ -312,7 +312,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-12-16 · 1';
+  var VERSION = '2026-12-16 · 2';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -629,7 +629,7 @@
       '<div class="acciones"><button class="btn prim" data-mmcrear="1">Crear la lista</button></div><div id="mmMsg"></div>') + '</div>';
     var ed = mmEditando ? acceso.filas.find(function (f) { return f.id === mmEditando; }) : null;
     var filaHtml = function (f) {
-      return '<tr><td>' + esc(f.nombre) + (f.correo ? '<br><span class="small muted">' + esc(f.correo) + '</span>' : '') + '</td>' +
+      return '<tr' + (f.id === mmEditando ? ' style="background:#fff4d6"' : '') + '><td>' + esc(f.nombre) + (f.correo ? '<br><span class="small muted">' + esc(f.correo) + '</span>' : '') + '</td>' +
         '<td>' + (f.dep ? '<b>' + esc(f.dep) + '</b>' + (f.depDeducido ? ' <span class="small muted">(sin confirmar)</span>' : '') : f.negs.length ? '<span class="txt-bad small">✕ Elige su departamento (✎)</span>' : '<span class="muted">—</span>') + '</td>' +
         '<td>' + (f.extra.length ? esc(f.extra.join(', ')) : '<span class="muted">—</span>') + '</td><td>' + (f.todo ? '✔' : '') + '</td>' +
         '<td style="white-space:nowrap"><button class="btn" data-mmeditar="' + f.id + '">✎</button> <button class="btn" data-mmquitar="' + f.id + '">Quitar</button></td></tr>';
@@ -644,7 +644,7 @@
       (sinElegir ? '<div class="aviso">' + sinElegir + ' persona' + (sinElegir === 1 ? '' : 's') + ' con varios departamentos: elige con ✎ a cuál <b>pertenece</b> (los demás quedan como «Además ve»; no deja de ver nada).</div>' : '') +
       '<label class="check"><input type="checkbox" id="mmAgrupar"' + (pref.mmAgrupar ? ' checked' : '') + '> Agrupar por departamento</label>' +
       '<table class="t"><tr><th>Persona</th><th>Pertenece a</th><th>Además ve</th><th>Lo ve todo</th><th></th></tr>' + (filas || '<tr><td colspan="5" class="muted">Nadie dado de alta todavía.</td></tr>') + '</table>' +
-      '<h4 style="margin:14px 0 4px">' + (ed ? 'Modificar a ' + esc(ed.nombre) : 'Dar de alta a una persona') + '</h4>' +
+      '<h4 id="mmForm" style="margin:14px 0 4px;scroll-margin-top:80px' + (ed ? ';background:#fff4d6;padding:6px 8px;border-radius:6px' : '') + '">' + (ed ? '✎ Modificar a ' + esc(ed.nombre) : 'Dar de alta a una persona') + '</h4>' +
       (ed ? '' : '<label class="lbl">Persona</label><input id="mmPersona" placeholder="Escribe nombre o apellido"><div class="sugs" id="mmSug" hidden></div>') +
       '<label class="lbl">Pertenece a <span class="small muted">(su departamento o célula de MENSADEF; lo ve siempre y es el de los asuntos que da de alta)</span></label>' +
       '<input id="mmDep" list="mmDeps" value="' + esc(ed ? ed.dep : '') + '" placeholder="Elige o escribe su célula (p. ej. ET 2SUIGE SEGURIDAD)" autocomplete="off">' +
@@ -3549,7 +3549,9 @@
     if (el.closest('[data-mmdep]')) { var dv = $('#mmDepTxt').value.trim(); if (!dv) return; var ya = Array.prototype.filter.call(document.querySelectorAll('#mmNegs input'), function (x) { return x.value === dv; })[0];
       if (ya) ya.checked = true; else $('#mmNegs').insertAdjacentHTML('afterbegin', '<label class="check"><input type="checkbox" value="' + esc(dv) + '" checked> ' + esc(dv) + '</label>'); $('#mmDepTxt').value = ''; return; }
     if (el.closest('[data-mmquitar]')) { quitarMiembro(el.closest('[data-mmquitar]')); return; }
-    if (el.closest('[data-mmeditar]')) { mmEditando = Number(el.closest('[data-mmeditar]').dataset.mmeditar); mmPersona = null; render(); return; }
+    // 16/12/2026: al pulsar ✎ se baja al formulario (está debajo de la tabla) y se deja el cursor en «Pertenece a»
+    if (el.closest('[data-mmeditar]')) { mmEditando = Number(el.closest('[data-mmeditar]').dataset.mmeditar); mmPersona = null; render();
+      var fm = $('#mmForm'); if (fm) { fm.scrollIntoView({ behavior: 'smooth', block: 'start' }); var dd = $('#mmDep'); if (dd) setTimeout(function () { dd.focus({ preventScroll: true }); }, 350); } return; }
     if (el.closest('[data-mmcancelar]')) { mmEditando = null; mmPersona = null; render(); return; }
     if (el.closest('[data-crearpruebas]')) { crearListaPruebas(el.closest('[data-crearpruebas]')); return; }
     var trb = el.closest('[data-tratar]');

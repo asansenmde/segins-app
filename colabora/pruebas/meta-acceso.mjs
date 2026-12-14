@@ -180,7 +180,8 @@ comprueba('busca en el directorio', sug.some(x => /NUEVA PERSONA/.test(x)), sug.
 await p.click('#mmSug [data-sug="0"]'); await p.waitForTimeout(600); await p.check('#mmTodo'); await p.click('[data-mmguardar]'); await p.waitForTimeout(1200);
 comprueba('alta del directorio con «lo ve todo»', filas.some(f => f.PersonaId === 30 && f.VeTodo === true));
 // Modificar
-await p.click('[data-mmeditar="1"]'); await p.waitForTimeout(300);
+await p.click('[data-mmeditar="1"]'); await p.waitForTimeout(900);
+comprueba('✎ baja al formulario y deja el cursor en «Pertenece a»', await p.evaluate(() => document.activeElement && document.activeElement.id === 'mmDep' && document.querySelector('#mmForm').getBoundingClientRect().top < innerHeight));
 comprueba('modificar muestra su departamento y lo que además ve', await p.inputValue('#mmDep') === 'Infraestructura' && await p.isChecked('#mmNegs input[value="PRL"]'), JSON.stringify([await p.inputValue('#mmDep').catch(() => 'sin mmDep'), await p.$$eval('#mmNegs input', i => i.map(x => x.value + ':' + x.checked)), (await p.textContent('#vista h4').catch(() => ''))]));
 await p.uncheck('#mmNegs input[value="PRL"]'); posts.length = 0; await p.click('[data-mmguardar]'); await p.waitForTimeout(1200);
 comprueba('cambio guardado con MERGE', filas.find(f => f.Id === 1).Negociados === 'Infraestructura' && filas.find(f => f.Id === 1).Departamento === 'Infraestructura' && posts.some(x => /items\(1\)$/.test(x.ruta) && x.cab['x-http-method'] === 'MERGE'));
