@@ -402,6 +402,11 @@ async function prueba() {
     await p.selectOption('#infOpts [name=agrupar]', 'negociado'); await p.check('#infOpts [name=detalle]'); await p.dispatchEvent('#infOpts [name=detalle]', 'change'); await p.waitForTimeout(600);
     const d = await p.innerHTML('#informeDoc');
     const iRel = d.indexOf('. RELACIÓN DE ASUNTOS<'), iDet = d.indexOf('. DETALLE DE LOS ASUNTOS<'), det = d.slice(iDet);
+    if (ES_META) { const n0 = (await p.innerHTML('#informeDoc')).length; await p.selectOption('#infOpts [name=situacion]', 'curso'); await p.dispatchEvent('#infOpts [name=situacion]', 'change'); await p.waitForTimeout(600);
+      const dc = await p.innerHTML('#informeDoc'), mT = dc.match(/<b>Terminados<\/b><\/td><td[^>]*>(\d+)</), mC = dc.match(/<b>En curso<\/b><\/td><td[^>]*>(\d+)</);
+      const sinHechas = !!mT && mT[1] === '0' && !!mC && Number(mC[1]) > 0 && /Solo en curso/.test(dc);
+      console.log('META informe «Solo en curso (sin las terminadas)»:', sinHechas ? 'bien' : 'MAL', '| vencidos y estado', /Solo vencidos/.test(await p.textContent('#infOpts'))); if (!sinHechas) console.log('HAY FALLOS: informe sin terminadas en META');
+      await p.selectOption('#infOpts [name=situacion]', 'todos'); await p.dispatchEvent('#infOpts [name=situacion]', 'change'); await p.waitForTimeout(400); }
     const bien = iRel > 0 && iDet > iRel && /border-left:4px[^>]*>[^<]+\(\d+\)<\/p><div/.test(det) && !/Personal implicado/.test(det) && !/implicados/i.test(det);
     console.log('informe: relación por negociado y después el detalle agrupado igual, sin implicados:', bien ? 'bien' : 'MAL');
     if (!bien) console.log('HAY FALLOS: informe agrupado con detalle', d.slice(0, 600)); }

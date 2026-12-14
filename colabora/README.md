@@ -413,3 +413,7 @@ el texto, la fecha con calendario, el responsable y una ✕ para quitarlo; se a�
 tachados y con «✔ hecho el … por …». Los enlaces también van en filas (texto que se verá, dirección y ✕), con «＋ Añadir enlace».
 Por dentro se guardan igual que antes, en las columnas `Pasos` y `Enlaces`.
 
+**Informe: incluir o no las terminadas (15/12/2026, versión 2026-12-15 · 4).** En el informe de META, la opción «Incluir» tiene tres
+valores: «Todas (en curso y terminadas)», «Solo en curso (sin las terminadas)» y «Solo terminadas». Sustituye a la lista de
+estados que tiene el Gestor común. La casilla «Solo vencidos» sigue igual.
+

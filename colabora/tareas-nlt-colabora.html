@@ -312,7 +312,7 @@
   var fCorta = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; };
   var fLarga = function (s) { return aFecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); };
   var fMedia = function (s) { return s ? aFecha(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
-  var VERSION = '2026-12-15 · 3';
+  var VERSION = '2026-12-15 · 4';
   // Asunto pedido en el enlace de un correo (…tareas-nlt-colabora.html?id=N)
   var idInicial = Number(new URLSearchParams(location.search).get('id')) || null;
   $('#verPie').textContent = 'versión ' + VERSION;
@@ -1359,7 +1359,7 @@
   var AGRUPAR = PROPIO ? { negociado: tx('Departamento asignado'), responsable: 'Responsable', prioridad: 'Prioridad', ninguno: 'Sin agrupar' } : { estado: 'Estado', negociado: tx('Departamento asignado'), responsable: 'Responsable', prioridad: 'Prioridad', ninguno: 'Sin agrupar' };
   function infDef() {
     var h = new Date();
-    return { desde: iso(new Date(h.getFullYear(), h.getMonth(), 1)), hasta: hoy(), criterio: 'actividad', estados: [], soloVencidas: false,
+    return { desde: iso(new Date(h.getFullYear(), h.getMonth(), 1)), hasta: hoy(), criterio: 'actividad', estados: [], situacion: 'todos', soloVencidas: false,
       quien: 'todos', negociado: '', prio: '', agrupar: PROPIO ? 'negociado' : 'estado', resumen: true, tabla: true, detalle: false,
       titulo: 'Informe de situación de asuntos', organismo: '', destinatario: '', marca: '' };
   }
@@ -1375,6 +1375,9 @@
         : (en(t.creada) || en(t.modificada) || en(t.fin));
       if (!ok) return false;
       if (!PROPIO && o.estados.length && o.estados.indexOf(t.estado) < 0) return false;
+      // 15/12/2026 (META): incluir todas, solo en curso (sin las terminadas) o solo las terminadas
+      if (PROPIO && o.situacion === 'curso' && t.clase === 'hecha') return false;
+      if (PROPIO && o.situacion === 'hechas' && t.clase !== 'hecha') return false;
       if (o.soloVencidas && !(urgencia(t).grupo === 'vencidas' || urgencia(t).txt === 'Terminada fuera de NLT')) return false;
       if (o.quien === 'mias' && !esMia(t)) return false;
       if (o.quien === 'implicado' && !meImplica(t)) return false;
@@ -1414,6 +1417,7 @@
   function filtrosTxt(o) {
     var f = [CRITERIOS[o.criterio]];
     if (!PROPIO && o.estados.length) f.push('Estados: ' + o.estados.join(', '));
+    if (PROPIO && o.situacion === 'curso') f.push('Solo en curso (sin las terminadas)'); if (PROPIO && o.situacion === 'hechas') f.push('Solo terminadas');
     if (o.soloVencidas) f.push('Solo vencidos o terminados fuera de NLT');
     if (o.quien !== 'todos') f.push(o.quien === 'mias' ? 'Asuntos de ' + (yo ? yo.Title : 'mi responsabilidad') : 'Asuntos en los que intervengo');
     if (depF(o.negociado)) f.push(tx('Departamento: ') + o.negociado);
@@ -1521,7 +1525,8 @@
       '<div><label class="lbl">' + tx('Departamento') + '</label><select name="negociado">' + opcionesDep(o.negociado) + '</select></div>' +
       '<div><label class="lbl">Prioridad</label><select name="prio">' + opciones(valores('Prioridad', 'prioridad'), o.prio, 'Todas') + '</select></div>' +
       '<div><label class="lbl">Agrupar por</label>' + sel('agrupar', AGRUPAR, o.agrupar) + '</div></div>' +
-      (PROPIO ? '<div hidden>' : '<label class="lbl">Estados (ninguno marcado = todos)</label><div>') + ests.map(function (e) { return '<label class="check"><input type="checkbox" name="estados" value="' + esc(e) + '"' + (o.estados.indexOf(e) >= 0 ? ' checked' : '') + '> ' + esc(e) + '</label>'; }).join('') +
+      (PROPIO ? '<label class="lbl">Incluir</label><select name="situacion">' + [['todos', 'Todas (en curso y terminadas)'], ['curso', 'Solo en curso (sin las terminadas)'], ['hechas', 'Solo terminadas']].map(function (x) { return '<option value="' + x[0] + '"' + ((o.situacion || 'todos') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><div>' :
+        '<label class="lbl">Estados (ninguno marcado = todos)</label><div>') + (PROPIO ? [] : ests).map(function (e) { return '<label class="check"><input type="checkbox" name="estados" value="' + esc(e) + '"' + (o.estados.indexOf(e) >= 0 ? ' checked' : '') + '> ' + esc(e) + '</label>'; }).join('') +
       '<label class="check"><input type="checkbox" name="soloVencidas"' + (o.soloVencidas ? ' checked' : '') + '> Solo vencidos</label></div>' +
       '<label class="lbl">Contenido</label><div><label class="check"><input type="checkbox" name="resumen"' + (o.resumen ? ' checked' : '') + '> Resumen</label>' +
       '<label class="check"><input type="checkbox" name="tabla"' + (o.tabla ? ' checked' : '') + '> Relación de asuntos</label>' +
@@ -1536,6 +1541,7 @@
     var f = $('#infOpts'), o = infOpc();
     ['desde', 'hasta', 'criterio', 'quien', 'negociado', 'prio', 'agrupar', 'titulo', 'organismo', 'destinatario', 'marca'].forEach(function (k) { var el = f.querySelector('[name=' + k + ']'); if (el) o[k] = el.value; });
     o.estados = Array.from(f.querySelectorAll('[name=estados]:checked')).map(function (x) { return x.value; });
+    var fsit = f.querySelector('[name=situacion]'); if (fsit) o.situacion = fsit.value || 'todos';
     ['soloVencidas', 'resumen', 'tabla', 'detalle'].forEach(function (k) { o[k] = f.querySelector('[name=' + k + ']').checked; });
     if (o.desde > o.hasta) { var x = o.desde; o.desde = o.hasta; o.hasta = x; }
     return o;
