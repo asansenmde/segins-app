@@ -369,10 +369,18 @@ if (process.env.DISENO === 'pro') {
     if (k === 'traza') await cap('traza');
   }
   await p.click('#detalle .proPes [data-pes="resumen"]'); await p.waitForTimeout(200); await cap('ficha');
+  // 14/12/2026 (usuario: «no lo veo así»): con la ficha ampliada y al bajar (barra fija), los botones de gestión siguen en fila y con su color
+  { await p.click('#ampliar').catch(() => 0); await p.waitForTimeout(500); await cap('ampliada'); await p.evaluate(() => scrollTo(0, 700)); await p.waitForTimeout(500); await cap('ampliada-bajando');
+    const fila = await p.evaluate(() => { const bs = [...document.querySelectorAll('#detalle .grandes .gr')].filter(b => b.offsetParent), tops = [...new Set(bs.map(b => Math.round(b.getBoundingClientRect().top)))];
+      return { n: bs.length, filas: tops.length, colores: [...new Set(bs.map(b => getComputedStyle(b).backgroundColor))].filter(c => !/255, 255, 255|rgba\(0, 0, 0, 0\)/.test(c)).length, fija: !!document.querySelector('#detalle .barra-ficha.fija') }; });
+    console.log('◆ ficha ampliada al bajar: barra fija', fila.fija, '| botones', fila.n, 'en', fila.filas, 'fila(s) con', fila.colores, 'colores');
+    if (fila.filas > 2 || fila.colores < 3) console.log('Error: botones de gestión con la ficha ampliada');
+    await p.click('#ampliar').catch(() => 0); await p.waitForTimeout(400); await p.evaluate(() => scrollTo(0, 0)); }
   // 14/12/2026: botones de gestión identificables (cada uno su color) y «Incluir en PSIT»; «Diseño» después de Informes
   const gest = await p.evaluate(() => { const bs = [...document.querySelectorAll('#detalle .grandes .gr')].filter(b => b.offsetParent);
     const nav = document.getElementById('dnNav').getBoundingClientRect(), pie = document.querySelector('#dnLat .pie').getBoundingClientRect(), red = document.getElementById('proRedactar').getBoundingClientRect();
-    return { colores: [...new Set(bs.map(b => getComputedStyle(b).borderLeftColor))].length, n: bs.length, psit: (document.querySelector('#aPunto') || {}).textContent || '', disenoTrasInformes: pie.top >= nav.bottom - 1 && pie.top - nav.bottom < 30 && pie.bottom <= red.top + 1 }; });
+    return { colores: [...new Set(bs.map(b => getComputedStyle(b).backgroundColor))].filter(c => !/255, 255, 255|rgba\(0, 0, 0, 0\)/.test(c)).length, n: bs.length, psit: (document.querySelector('#aPunto') || {}).textContent || '', disenoTrasInformes: pie.top >= nav.bottom - 1 && pie.top - nav.bottom < 30 && pie.bottom <= red.top + 1 }; });
+  if (process.env.DEPURA) console.log('colores:', JSON.stringify(await p.$$eval('#detalle .grandes .gr', l => l.map(b => b.id + ' ' + getComputedStyle(b).backgroundColor + ' ' + getComputedStyle(b).getPropertyValue('--c')))));
   console.log('◆ gestión: botones', gest.n, 'con', gest.colores, 'colores | PSIT:', gest.psit.trim(), '| «Diseño» después de Informes', gest.disenoTrasInformes);
   if (gest.colores < 3 || !/^.?\s*Incluir en PSIT/.test(gest.psit.trim().replace(/^★/, '')) || !gest.disenoTrasInformes) console.log('Error: botones de gestión o diseño en el menú');
   const pesRec = await p.evaluate(M => localStorage.getItem(M + 'proPes'), MEM);

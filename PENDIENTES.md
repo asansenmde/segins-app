@@ -406,7 +406,8 @@ autoría.
       bandera; todo pulsable (lleva a Bandejas ya filtrado). PENDIENTE: fase 3 (Firma, Consultas, Informes, Administración y móvil).
       SENDERO 2026-12-14 · 3 (pruebas), pedido por el usuario: «Diseño» en la barra lateral después de Informes; botones de gestión
       en cuadrícula, cada uno con su color (META acero, Responder verde azulado, Distribuir bronce, PSIT morado, Rúbrica rojo);
-      «Al PSIT» → «Incluir en PSIT» (solo en el profesional). PENDIENTE: «Responder desde SENDERO» (borrador de respuesta): falta
+      «Al PSIT» → «Incluir en PSIT» (solo en el profesional). 2026-12-14 · 4: botones RELLENOS de su color (el usuario los veía en
+      blanco) y en fila también con la ficha ampliada al bajar (antes se apilaban y tapaban la ficha). PENDIENTE: «Responder desde SENDERO» (borrador de respuesta): falta
       la escucha de «Responder» en MENSADEF para saber cómo enlaza la respuesta con el mensaje original.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
