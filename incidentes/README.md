@@ -324,4 +324,9 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 **BAE afectada (14/12/2026, versión 2026-12-14 · 1):** el mando de primer nivel ya no está fijo en IGE, se elige el de la BAE. El de
 segundo nivel solo ofrece la cadena de seguridad de las instalaciones: SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN o la
 Jefatura de IGE. La unidad es una de ese mando. Los partes antiguos (con IGE como primer nivel) se abren y modifican igual.
+**Mando de primer nivel en las consultas (14/12/2026, versión 2026-12-14 · 2):**
+- Primera pestaña: se puede agrupar por mando de primer nivel.
+- Búsqueda y consulta: filtro «Mando de primer nivel» y agrupar por mando de primer o de segundo nivel.
+- Estadísticas: gráfico «Por mando de primer nivel».
+- Informes: agrupar por mando de primer o de segundo nivel.
 

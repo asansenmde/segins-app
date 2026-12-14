@@ -618,6 +618,17 @@ async function prueba(verbose, escenario) {
   await p.click('#dlg [data-cerrar]');
   await p.click('#tabs a[data-v=panel]'); await p.waitForTimeout(200);
   if (!verbose) await p.screenshot({ path: new URL('panel.png', import.meta.url).pathname, fullPage: true });
+  // 14/12/2026: consultar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas e informes)
+  { const enPanel = await p.$$eval('#panAgr option', o => o.map(x => x.value)).catch(() => []);
+    await p.click('#tabs a[data-v=consulta]'); await p.waitForTimeout(300);
+    const agr = await p.$$eval('#fAgrupar option', o => o.map(x => x.value)), fil = await p.$$eval('#fMando1 option', o => o.map(x => x.textContent));
+    await p.selectOption('#fAgrupar', 'mando1'); await p.waitForTimeout(300);
+    const grupos = await p.$$eval('details.card > summary > b', b => b.map(x => x.textContent));
+    await p.click('#tabs a[data-v=estadisticas]'); await p.waitForTimeout(300); const est = /Por mando de primer nivel/.test(await p.textContent('#vista'));
+    await p.selectOption('#fAgrupar', '').catch(() => {});
+    const bien = enPanel.includes('mando1') && agr.includes('mando1') && agr.includes('mando2') && fil.includes('MCANA') && grupos.includes('MCANA') && est;
+    console.log(tag, '| mando de primer nivel (panel, filtro, agrupar, estadísticas):', bien ? 'bien' : 'MAL', JSON.stringify({ enPanel, fil, grupos, est })); if (!bien) console.log('HAY FALLOS: mando de primer nivel');
+    await p.click('#tabs a[data-v=consulta]'); await p.selectOption('#fAgrupar', ''); await p.click('#tabs a[data-v=panel]'); await p.waitForTimeout(200); }
   console.log(tag, '| errores:', errs);
   await b.close();
 }

@@ -234,7 +234,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-14 · 1';
+  var VERSION = '2026-12-14 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -413,6 +413,8 @@
     // La SUIGE del parte: el InfoPath la decide por el mando de 2.º nivel (MN2); si no, la columna SUIGES
     t.suige = normSuige(t.cadena[1]) || normSuige(t.suigesCampo) || t.mandos.map(normSuige).filter(Boolean)[0] || '';
     t.lugar = [t.unidad, t.otro].filter(Boolean).join(' · ') || t.cadena.slice(-1)[0] || '';
+    // 14/12/2026: mandos de primer y segundo nivel por separado (para filtrar, agrupar y estadísticas)
+    t.mando1 = t.mandos[3] || (esNum(t.mandos[0]) ? '' : t.mandos[0]) || ''; t.mando2 = t.mandos[4] || (esNum(t.mandos[1]) ? '' : t.mandos[1]) || '';
     return t;
   }
   function cargar() {
@@ -648,7 +650,7 @@
   var MESES_MIN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var nombreMesG = function (k) { var m = /^(\d{4})-(\d{2})$/.exec(k); return m ? MESES_MIN[Number(m[2]) - 1] + ' ' + m[1] : k; };
   var unidadDe = function (t) { return t.unidad || (t.cadena && t.cadena.filter(Boolean).slice(-1)[0]) || ''; };
-  var CLAVES_G = { mes: ['Mes', function (t) { return t.creado ? String(t.creado).slice(0, 7) : ''; }], unidad: ['Unidad (BAE)', unidadDe], suige: ['SUIGE', function (t) { return t.suige; }],
+  var CLAVES_G = { mes: ['Mes', function (t) { return t.creado ? String(t.creado).slice(0, 7) : ''; }], unidad: ['Unidad (BAE)', unidadDe], mando1: ['Mando de primer nivel', function (t) { return t.mando1; }], suige: ['SUIGE', function (t) { return t.suige; }],
     situacion: ['Situación', function (t) { return String(faseTxt(t) || '').replace(/\s*\([^)]*\)\s*$/, ''); }], provincia: ['Provincia', function (t) { return t.provincia; }], tipo: ['Tipo', function (t) { return t.tipo; }] };
   function bloqueAgrupado(ls) {
     var ops = Object.keys(CLAVES_G).filter(function (k) { return k === 'mes' || k === 'situacion' || ls.some(function (t) { return CLAVES_G[k][1](t); }); });
@@ -724,6 +726,7 @@
       if (f.fase === 'abiertos' ? !abierto(t) : f.fase !== '' && String(fase(t)) !== f.fase) return false;
       if (f.tipo && t.tipo !== f.tipo) return false;
       if (f.suige && t.suige !== f.suige) return false;
+      if (f.mando1 && t.mando1 !== f.mando1) return false;
       if (f.prob === 'alta' ? probN(t) < 4 : f.prob && t.prob !== f.prob) return false;
       if (f.desde && (!t.fecha || t.fecha < f.desde)) return false;
       if (f.hasta && (!t.fecha || t.fecha > f.hasta)) return false;
@@ -739,6 +742,7 @@
       '<div><label class="lbl">Buscar</label><input id="fq" type="search" value="' + esc(f.q) + '" placeholder="Nº, tipo, provincia, unidad…"></div>' +
       '<div><label class="lbl">Fase</label>' + sel('fFase', [['abiertos', 'Expedientes abiertos']].concat(FASES.slice(0, 6).map(function (x, i) { return [String(i), x]; })), f.fase, 'Todas') + '</div>' +
       '<div><label class="lbl">Tipo de incidente</label>' + sel('fTipo', valores('tipo'), f.tipo, 'Todos') + '</div>' +
+      '<div><label class="lbl">Mando de primer nivel</label>' + sel('fMando1', Object.keys(items.reduce(function (m, t) { if (t.mando1) m[t.mando1] = 1; return m; }, {})).sort(function (a, b) { return a.localeCompare(b, 'es'); }), f.mando1 || '', 'Todos') + '</div>' +
       '<div><label class="lbl">SUIGE</label>' + sel('fSuige', SUIGES.filter(function (s) { return items.some(function (t) { return t.suige === s; }); }), f.suige, 'Todas') + '</div>' +
       '<div><label class="lbl">Probabilidad</label>' + sel('fProb', [['alta', 'Alta o muy alta']].concat(PROBS), f.prob, 'Todas') + '</div>' +
       '<div><label class="lbl">Desde</label><input id="fDesde" type="date" value="' + esc(f.desde) + '"></div>' +
@@ -746,7 +750,7 @@
       '</div><div class="acciones"><button data-relimp="1">🖨 Imprimir relación / PDF</button><button data-csv="1">📊 Excel (CSV)</button><button data-limpiar="1">Quitar filtros</button></div></div>';
   }
   // Agrupación de la consulta para que la lista no se haga interminable
-  var AGRUPAR = [['provincia', 'Provincia'], ['lugar', 'Unidad / lugar'], ['prob', 'Probabilidad'], ['suige', 'SUIGE'], ['tipo', 'Tipo de incidente'], ['fase', 'Fase'], ['mes', 'Mes del incidente'], ['', 'Sin agrupar']];
+  var AGRUPAR = [['mando1', 'Mando de primer nivel'], ['mando2', 'Mando de segundo nivel'], ['provincia', 'Provincia'], ['lugar', 'Unidad / lugar'], ['prob', 'Probabilidad'], ['suige', 'SUIGE'], ['tipo', 'Tipo de incidente'], ['fase', 'Fase'], ['mes', 'Mes del incidente'], ['', 'Sin agrupar']];
   function claveGrupo(t, k) {
     if (k === 'fase') return FASES[fase(t)];
     if (k === 'mes') return t.fecha ? aFecha(t.fecha).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) : '(sin fecha)';
@@ -811,6 +815,7 @@
       barras('Por tipo de incidente', contar(ts, function (t) { return t.tipo; }), N, false, '#6a3d9a') +
       barras('Partes por mes (fecha del incidente, últimos 12 meses)', porMes, N, true, '#1d4f91') +
       barras('Por SUIGE', contar(ts, function (t) { return t.suige || '(sin determinar)'; }), N, false, '#00838f') +
+      barras('Por mando de primer nivel', contar(ts, function (t) { return t.mando1 || '(sin dato)'; }), N, false, '#5e35b1') +
       barras('Por probabilidad', PROBS.slice().reverse().map(function (p) { return [p.charAt(0) + p.slice(1).toLowerCase(), ts.filter(function (t) { return t.prob === p; }).length]; }), N, true, function (k) { return colProb[k] || '#888'; }) +
       barras('Por fase', nomFase.map(function (fz, k) { return [fz, ts.filter(function (t) { return fase(t) === k; }).length]; }), N, true, function (k) { return colFase[nomFase.indexOf(k)]; }) +
       barras('Provincias con más partes', prov, N, true, '#d98400') +
@@ -1827,7 +1832,7 @@
   // ---------- Informe detallado (como el de VSA): por tipo, SUIGE, provincia, unidad, probabilidad, año, mes… ----------
   // Cuentan los partes enviados (sin borradores). Los textos del parte y las valoraciones solo se leen al imprimir el
   // detalle, y solo de los partes del informe.
-  var INF_DIM = [['tipo', 'Tipo de incidente'], ['suige', 'SUIGE'], ['provincia', 'Provincia'], ['lugar', 'Unidad / lugar'], ['prob', 'Probabilidad'], ['anio', 'Año'], ['trimestre', 'Trimestre'], ['mes', 'Mes'], ['fase', 'Situación'], ['', 'Sin agrupar (solo totales)']];
+  var INF_DIM = [['tipo', 'Tipo de incidente'], ['suige', 'SUIGE'], ['mando1', 'Mando de primer nivel'], ['mando2', 'Mando de segundo nivel'], ['provincia', 'Provincia'], ['lugar', 'Unidad / lugar'], ['prob', 'Probabilidad'], ['anio', 'Año'], ['trimestre', 'Trimestre'], ['mes', 'Mes'], ['fase', 'Situación'], ['', 'Sin agrupar (solo totales)']];
   var INF_SEC = [['resumen', 'Resumen general', true], ['comparativa', 'Comparativa por grupo', true], ['evolucion', 'Evolución mensual', true], ['probabilidad', 'Distribución por probabilidad', true],
     ['tipos', 'Distribución por tipo de incidente', true], ['reiterados', 'Lugares con incidentes repetidos', true], ['relacion', 'Relación de partes', true],
     ['detalle', 'Detalle de cada parte (datos, observación, análisis, medidas, conclusión)', false], ['valoraciones', 'Valoraciones de SUIGE, DIACU e IGE e historial en el detalle', false]];
@@ -2661,7 +2666,7 @@
 
   function descFiltros() {
     var f = pref.f, x = [];
-    if (f.fase !== '') x.push('Fase: ' + (f.fase === 'abiertos' ? 'expedientes abiertos' : FASES[Number(f.fase)])); if (f.tipo) x.push('Tipo: ' + f.tipo); if (f.suige) x.push('SUIGE: ' + f.suige);
+    if (f.fase !== '') x.push('Fase: ' + (f.fase === 'abiertos' ? 'expedientes abiertos' : FASES[Number(f.fase)])); if (f.tipo) x.push('Tipo: ' + f.tipo); if (f.suige) x.push('SUIGE: ' + f.suige); if (f.mando1) x.push('Mando de primer nivel: ' + f.mando1);
     if (f.prob) x.push('Probabilidad: ' + (f.prob === 'alta' ? 'alta o muy alta' : f.prob)); if (f.desde) x.push('Desde ' + fCorta(f.desde)); if (f.hasta) x.push('Hasta ' + fCorta(f.hasta)); if (f.q) x.push('Búsqueda: «' + f.q + '»');
     return x.join(' · ') || 'Sin filtros';
   }
@@ -2906,7 +2911,7 @@
     if (el.id === 'fAgrupar') { pref.agrupar = el.value; guardarPref(); render(); return; }
     if (el.id === 'iAgr') { infCfg().agr = el.value; guardarPref(); render(); return; }
     if (el.dataset && el.dataset.isec) { infCfg().sec[el.dataset.isec] = el.checked; guardarPref(); render(); return; }
-    var f = { fFase: 'fase', fTipo: 'tipo', fSuige: 'suige', fProb: 'prob', fDesde: 'desde', fHasta: 'hasta' }[el.id];
+    var f = { fFase: 'fase', fTipo: 'tipo', fSuige: 'suige', fMando1: 'mando1', fProb: 'prob', fDesde: 'desde', fHasta: 'hasta' }[el.id];
     if (f) { pref.f[f] = el.value; guardarPref(); render(); return; }
     if (el.id === 'aCorreo' && esAdmin) { pref.correo = el.checked; guardarPref(); return; }
     if ((el.id === 'aSitio' || el.id === 'aLista') && esAdmin) { pref.sitio = $('#aSitio').value.trim() || pref.sitio; pref.lista = $('#aLista').value.trim() || pref.lista; guardarPref(); cargadoEn = null; cargar(); }
