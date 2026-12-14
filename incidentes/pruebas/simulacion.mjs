@@ -578,8 +578,11 @@ async function prueba(verbose, escenario) {
   console.log(tag, '| m2 antes de m1:', await p.$eval('#fParte [name=m2]', s => s.disabled));
   console.log(tag, '| primer nivel:', await p.$eval('#fParte [name=m1]', s => s.options[s.selectedIndex].textContent + (s.disabled ? ' (bloqueado)' : ' (editable)')), '| sección:', await p.textContent('#fParte .fsec:nth-of-type(2)').catch(() => ''));
   console.log(tag, '| m2 de IGE:', await p.$$eval('#fParte [name=m2] option', o => o.slice(1).map(x => x.textContent).join(', ')), '| m3:', await p.$eval('#fParte [name=m3]', s => s.disabled ? 'vacío' : 'activo'));
-  await p.selectOption('#fParte [name=m2]', '4'); await p.selectOption('#fParte [name=m3]', '4');
-  console.log(tag, '| cadena sin SUIGE:', await p.textContent('#fCadena'));
+  // 14/12/2026: primer nivel libre; segundo nivel solo la cadena de seguridad (SECOORCEN, SUIGE…, JIGE), sin «OFICINA X»
+  { const m1 = await p.$eval('#fParte [name=m1]', s => !s.disabled && s.options.length > 2), m2 = await p.$$eval('#fParte [name=m2] option', o => o.slice(1).map(x => x.textContent));
+    const bien = m1 && m2.includes('SUIGESUR') && m2.includes('SUIGECAN') && !m2.includes('OFICINA X');
+    console.log(tag, '| BAE: primer nivel libre y segundo nivel solo de seguridad:', bien ? 'bien' : 'MAL', m2.join(', ')); if (!bien) console.log('HAY FALLOS: BAE afectada');
+    await p.selectOption('#fParte [name=m1]', '2'); }
   await p.selectOption('#fParte [name=m2]', '1');
   console.log(tag, '| m3 al cambiar m2:', await p.$eval('#fParte [name=m3]', s => s.value || 'vacío'), await p.$$eval('#fParte [name=m3] option', o => o.slice(1).map(x => x.textContent).join(', ')));
   await p.selectOption('#fParte [name=m3]', '1');

@@ -110,6 +110,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   `cuadrante/colabora/cuadrante.html`. Cada año: Ajustes › Pasar a histórico › Ver › Exportar (guardar el ZIP) › Borrar.
 - **03/12/2026 · Las 6 de IGE 2026-12-03 · 1**: la tabla «Unidad de cada usuario» de cada aplicación solo muestra a quien tiene
   acceso a ella (casilla para ver a los de otras, marcados). Ya subidas.
+- **14/12/2026 · Incidentes 2026-12-14 · 1**: BAE afectada con el mando de primer nivel libre y el de segundo nivel solo de la cadena
+  de seguridad (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN, JIGE). **Pendiente del usuario:** subir la copia.
 - **11/12/2026 · META 2026-12-11 · 1**: sin casilla Estado, enlaces a expedientes y carpetas, calendario con el periodo de cada
   tarea (inicio → NLT) y botón «Reabrir la tarea». **Pendiente del usuario:** subir META.html y, en Ajustes, «Crear la columna»
   de Enlaces. (Tareas Colabora: subir también la copia nueva, sin cambios visibles.)

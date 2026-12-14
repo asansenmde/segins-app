@@ -59,7 +59,7 @@ mismos campos, textos de ayuda, botones, valores de `ESTADO` y reglas.
 | Sección | Campos (columna) |
 |---|---|
 | Datos del responsable de la información | Empleo (lista `empleos` del sitio CALIDAD-VIDA de SUIGESUR; si no se puede leer, los 16 empleos del formulario) · Responsable que va a tramitar la información (`ResponsableDeLaInformacion`; «Gestor identificado correctamente» si eres tú) · Personal que puede visualizar la información (`grupo`; la página mira si la columna admite varias personas o una sola y, si es una, guarda la primera; todas van en `correosPersonasInfo`, reciben los avisos y ven el parte por su correo) |
-| BAE afectada (orgánicas y no orgánicas que dependen de la cadena IGE en seguridad de las instalaciones) | Mando de primer nivel (**siempre IGE, bloqueado**) › segundo nivel › unidad, **en cascada** como el InfoPath: listas `M1N` › `M2N` (por `ID_M1N`) › `M3N` (por `M2N`). Se guarda el **número** del elemento en `MANDO1N–3N` y el **nombre** en `MN1–MN3`; al cambiar un nivel se vacían los inferiores |
+| BAE afectada (orgánicas y no orgánicas que dependen de la cadena IGE en seguridad de las instalaciones) | Mando de primer nivel (**se elige**; hasta el 14/12/2026 era siempre IGE) › segundo nivel › unidad, **en cascada** como el InfoPath: listas `M1N` › `M2N` (por `ID_M1N`) › `M3N` (por `M2N`). Se guarda el **número** del elemento en `MANDO1N–3N` y el **nombre** en `MN1–MN3`; al cambiar un nivel se vacían los inferiores |
 | Datos del incidente | Tipo · Lugar (provincia, lista `PROVINCIAS`) · Fecha y hora (`FechaNotificacion`) · ¿Zona señalizada? · ¿Reiterada? · Probabilidad · ¿Denuncia? y nº |
 | Responda a todas las preguntas | Observación, análisis, medidas, control de medidas, conclusión (con las ayudas del InfoPath) · Aceptación de los protocolos (`ACEPTACION`) · Adjuntos |
 
@@ -320,3 +320,8 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 - **Pantalla a todo el ancho del monitor**, como META.
 - **Primera pestaña agrupada en vez de una lista** (como en MESEINS): por mes (el más reciente, abierto), unidad (BAE), SUIGE,
   situación y, donde hay datos, provincia o tipo, con filtro por año. Cada grupo muestra total, abiertos, borradores y terminados.
+
+**BAE afectada (14/12/2026, versión 2026-12-14 · 1):** el mando de primer nivel ya no está fijo en IGE, se elige el de la BAE. El de
+segundo nivel solo ofrece la cadena de seguridad de las instalaciones: SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN o la
+Jefatura de IGE. La unidad es una de ese mando. Los partes antiguos (con IGE como primer nivel) se abren y modifican igual.
+

@@ -234,7 +234,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-04 · 2';
+  var VERSION = '2026-12-14 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1386,7 +1386,7 @@
         (grupoVarias ? '' : ' La columna «grupo» de la lista solo admite una persona: se guarda la primera y todas reciben los avisos y pueden ver el parte por su correo.') + '</p><div id="fGrupo"></div>') +
       caja('BAE afectada',
         '<p class="ayuda">Bases, acuartelamientos y establecimientos (BAE) <b>orgánicos y no orgánicos</b> que dependen de la cadena IGE en seguridad de las instalaciones.</p>' +
-        '<div class="grid"><div><label class="lbl req">Mando de primer nivel</label><select name="m1" title="Siempre IGE: no se puede cambiar"></select></div>' +
+        '<div class="grid"><div><label class="lbl req">Mando de primer nivel</label><select name="m1" title="Mando de primer nivel de la BAE"></select></div>' +
         '<div><label class="lbl req">Mando de segundo nivel</label><select name="m2"></select></div>' +
         '<div><label class="lbl req">Unidad</label><select name="m3"></select></div></div><div class="cadena" id="fCadena"></div>') +
       caja('Datos del incidente',
@@ -1424,11 +1424,14 @@
     // Cadena de mando en cascada: al cambiar un nivel se vacían los inferiores (reglas del InfoPath)
     var sM1 = campo('m1'), sM2 = campo('m2'), sM3 = campo('m3');
     var ini = t ? t.mandoIds.slice() : [null, null, null];
-    // El mando de primer nivel es siempre IGE y no se puede cambiar
+    // 14/12/2026: el mando de primer nivel se elige (el de la BAE); el de segundo nivel es solo la cadena de seguridad de las
+    // instalaciones (SECOORCEN, SUIGESUR, SUIGEPIR, SUIGENOR, SUIGECAN o la Jefatura de IGE), y la unidad, una de ese mando.
     var norm = function (x) { return sinTildes(x).trim().toUpperCase(); };
-    var ige = A.m1.find(function (x) { return norm(x.Title) === 'IGE'; }) || A.m1.find(function (x) { return /\bIGE\b/.test(norm(x.Title)); });
-    if (ige && String(ini[0]) !== String(ige.Id)) ini = [ige.Id, null, null];
-    var hijos2 = function (id) { return A.m2.filter(function (x) { return (x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(id)) && (!soloUnidad() || hijos3(x.Id).length); }); };
+    var SEG2 = ['SECOORCEN', 'SUIGESUR', 'SUIGEPIR', 'SUIGENOR', 'SUIGECAN', 'JEFATURA DE IGE'];
+    var esSeg2 = function (x) { var n = norm(x.Title); return SEG2.indexOf(normSuige(n)) >= 0 || /^(J\.?\s*)?G?IGE\b|\bJIGE\b|\bGIGE\b/.test(n); };
+    var m2Seg = A.m2.filter(esSeg2);
+    if (!m2Seg.length) { var ige = A.m1.find(function (x) { return norm(x.Title) === 'IGE'; }); m2Seg = ige ? A.m2.filter(function (x) { return x.ID_M1NId === undefined || Number(x.ID_M1NId) === Number(ige.Id); }) : A.m2.slice(); }
+    var hijos2 = function () { return m2Seg.filter(function (x) { return !soloUnidad() || hijos3(x.Id).length; }); };
     var hijos3 = function (id) { return A.m3.filter(function (x) { return (x.M2NId === undefined || Number(x.M2NId) === Number(id)) && uuPermite(x.Id); }); };
     var llenar = function (sel, l, v) { sel.innerHTML = ops(l.map(function (x) { return [String(x.Id), x.Title]; }), v == null ? '' : String(v)); sel.disabled = !l.length; };
     var nombre = function (l, id) { var x = l.find(function (y) { return String(y.Id) === String(id); }); return x ? x.Title : ''; };
@@ -1437,9 +1440,9 @@
       var s = normSuige(c[1]);
       $('#fCadena').innerHTML = esc(c.filter(Boolean).join(' - ') || 'Elige la cadena de mando') + (c[1] ? ' · <span class="badge ' + (s ? 'rol' : 'f6') + '">' + (s ? 'Se informará a ' + esc(s) : 'Este mando de 2.º nivel no tiene SUIGE asignada') + '</span>' : '');
     };
-    llenar(sM1, ige ? [ige] : A.m1, ini[0]); if (ige) { sM1.value = String(ige.Id); sM1.disabled = true; }
-    llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
-    sM1.onchange = function () { llenar(sM2, sM1.value ? hijos2(sM1.value) : [], ''); llenar(sM3, [], ''); pintarCadena(); };
+    llenar(sM1, A.m1.slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); }), ini[0]);
+    llenar(sM2, hijos2(), ini[1]); llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ini[2]);
+    sM1.onchange = pintarCadena;
     sM2.onchange = function () { llenar(sM3, sM2.value ? hijos3(sM2.value) : [], ''); pintarCadena(); };
     sM3.onchange = pintarCadena;
     pintarCadena();
@@ -1463,7 +1466,7 @@
         var faltan = [];
         if (!val('fecha')) faltan.push('fecha del incidente');
         if (!val('empleo')) faltan.push('empleo'); if (!resp) faltan.push('responsable de la información');
-        if (!sM1.value || !sM2.value || !sM3.value) faltan.push('BAE afectada (mando de segundo nivel y unidad)');
+        if (!sM1.value || !sM2.value || !sM3.value) faltan.push('BAE afectada (mando de primer nivel, de segundo nivel y unidad)');
         if (!val('tipo')) faltan.push('tipo de incidente'); if (!val('provincia')) faltan.push('lugar del incidente');
         if (!val('zona')) faltan.push('¿zona señalizada?'); if (!val('reiterada')) faltan.push('¿acción reiterada?'); if (!val('prob')) faltan.push('probabilidad');
         if (!val('denuncia')) faltan.push('¿dispone de denuncia?');
@@ -1541,7 +1544,7 @@
       });
     };
     if (soloUnidad() && !misUnidades.length) { if ($('#fBorrador')) $('#fBorrador').disabled = true; if ($('#fEnviar')) $('#fEnviar').disabled = true; $('#fError').innerHTML = '<div class="error">No tienes unidad asignada en la aplicación: no puedes dar de alta. Pide al administrador que te asigne tu unidad (Accesos › Unidad de cada usuario).</div>'; }
-    else if (soloUnidad() && misUnidades.length === 1 && !t) { var u3 = A.m3.find(function (x) { return Number(x.Id) === misUnidades[0].id; }); if (u3 && u3.M2NId !== undefined) { if (u3.M1NId !== undefined && !sM1.disabled) { sM1.value = String(u3.M1NId); if (sM1.onchange) sM1.onchange(); } sM2.value = String(u3.M2NId); sM2.onchange(); sM3.value = String(u3.Id); sM3.onchange(); } }
+    else if (soloUnidad() && misUnidades.length === 1 && !t) { var u3 = A.m3.find(function (x) { return Number(x.Id) === misUnidades[0].id; }); if (u3 && u3.M2NId !== undefined) { sM2.value = String(u3.M2NId); sM2.onchange(); sM3.value = String(u3.Id); sM3.onchange(); } }
     $('#fBorrador').onclick = function () { guardar(false, this); };
     $('#fRemitir').onclick = function () { guardar(true, this); };
   }
