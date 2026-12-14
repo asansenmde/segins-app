@@ -397,6 +397,9 @@ autoría.
       distribuciones); (3) «📦 Descargar todo» en la ficha: .zip con el oficio (HTML), «datos del mensaje.txt» y todos los anexos.
       SENDERO 2026-12-03 · 2 (pruebas): (1) «★ mi célula» en las pastillas de célula (elegida por el usuario, opción a): la estrella
       la marca, al abrir SENDERO sale ya filtrado por ella y se cambia como siempre; otra vez la estrella la quita.
+      14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
+      maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
+      maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
       11/12/2026: SENDERO 2026-12-11 · 2 (pruebas), pedido por el usuario: «➡ Pasar a la célula» solo en borrador sin pasar
       (ya pasado: solo «✏ Modificar»); ventana de redactar más grande y editor con deshacer, sangría, alineación, quitar formato,
       corrector en español y pegado desde Word limpio. 2026-12-11 · 3: «mejorarlo» era el editor: tamaño de letra (8–24 pt) y tablas

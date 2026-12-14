@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- [MENSADEF] Maqueta del diseño «Profesional» de SENDERO (14/12/2026), tercer diseño aparte (el clásico y el actual no se
+     tocan). DATOS FICTICIOS: solo para ver el aspecto y decidir con el usuario. No se conecta a nada.
+     © 2026 Cte. Alfredo Sánchez Sender. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SENDERO · Profesional</title>
+<style>
+  :root {
+    --cromo: #0e141b; --cromo2: #151d27; --cromo3: #1d2834; --linea-c: rgba(255,255,255,.07); --txt-c: #c3cdd8; --txt-c2: #7d8a99;
+    --oro: #c6a447; --oro2: #e4cc85;
+    --fondo: #eef1f4; --panel: #fff; --linea: #dde3ea; --linea2: #edf0f4; --txt: #17212c; --txt2: #5b6776; --txt3: #8a96a4;
+    --acento: #1f4e79; --acento2: #2b6aa6; --acento-s: #e8f0f8;
+    --alerta: #b42318; --alerta-s: #fdecea; --aviso: #b26b00; --aviso-s: #fff4e0; --ok: #1f7a4d; --ok-s: #e6f4ec; --morado: #5b3fa0; --morado-s: #efeafb;
+    --sombra: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08); --r: 10px;
+    --num: ui-monospace, "Cascadia Mono", "Consolas", "Roboto Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 "Segoe UI", "Inter", Roboto, system-ui, sans-serif; color: var(--txt); background: var(--fondo); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .maqueta { background: repeating-linear-gradient(45deg, #ffe08a, #ffe08a 10px, #ffd257 10px, #ffd257 20px); color: #4f3800; text-align: center; font: 700 11px/22px system-ui; letter-spacing: .04em; }
+
+  /* Franja institucional (fina) */
+  .franja { height: 28px; display: flex; align-items: center; justify-content: center; gap: 14px; background: #0a0f15; color: #d9c27a; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; border-bottom: 1px solid #3a3215; }
+  .franja b { color: #f0dea0; letter-spacing: .28em; }
+  .franja .pt { width: 4px; height: 4px; border-radius: 50%; background: var(--oro); opacity: .7; }
+
+  .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - 50px); }
+  .app.mini { grid-template-columns: 68px minmax(0, 1fr); }
+
+  /* Barra lateral */
+  aside { background: var(--cromo); color: var(--txt-c); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; border-right: 1px solid #000; }
+  .marca { display: flex; align-items: center; gap: 10px; padding: 16px 16px 14px; border-bottom: 1px solid var(--linea-c); }
+  .escudo { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 18px Georgia, serif; color: #1b1505; background: radial-gradient(circle at 35% 30%, #f3e3a6, var(--oro) 55%, #7d6218); box-shadow: 0 0 0 2px #2a2410, 0 0 0 3px rgba(198,164,71,.45); flex: none; }
+  .marca .nom b { display: block; font: 700 17px Georgia, serif; letter-spacing: .28em; color: #fff; }
+  .marca .nom small { color: var(--oro2); font-size: 11px; font-style: italic; letter-spacing: .02em; }
+  .mini .marca .nom, .mini nav .t, .mini nav .n, .mini .sec, .mini .redactar span, .mini .pie .t { display: none; }
+  nav { padding: 10px 8px; flex: 1; overflow: auto; }
+  .sec { margin: 14px 12px 6px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--txt-c2); }
+  nav a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; margin: 1px 0; border-radius: 8px; color: var(--txt-c); text-decoration: none; cursor: pointer; position: relative; }
+  nav a:hover { background: var(--cromo3); color: #fff; }
+  nav a.on { background: var(--cromo3); color: #fff; }
+  nav a.on::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--oro); }
+  nav a .n { margin-left: auto; font: 700 11px var(--num); background: #26323f; color: #dbe4ee; border-radius: 6px; padding: 1px 7px; }
+  nav a .n.alerta { background: var(--alerta); color: #fff; }
+  .redactar { margin: 10px 8px 4px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid #3c4a5a; background: linear-gradient(180deg, #24313f, #1a2430); color: #fff; font-weight: 600; cursor: pointer; width: calc(100% - 16px); }
+  .redactar:hover { border-color: var(--oro); }
+  .pie { border-top: 1px solid var(--linea-c); padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .pie .av { width: 32px; height: 32px; border-radius: 50%; background: #2a3746; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+  .pie .t { font-size: 12px; line-height: 1.3; min-width: 0; }
+  .pie .t b { color: #fff; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pie .t small { color: var(--txt-c2); }
+
+  /* Barra superior */
+  .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 22px; background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--linea); }
+  .plegar { border: 0; background: none; padding: 6px; border-radius: 6px; cursor: pointer; color: var(--txt2); }
+  .plegar:hover { background: var(--linea2); }
+  .miga { font-size: 13px; color: var(--txt2); white-space: nowrap; }
+  .miga b { color: var(--txt); font-size: 15px; }
+  .buscar { flex: 1; max-width: 560px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--linea); background: #f7f9fb; border-radius: 8px; padding: 0 10px; height: 36px; }
+  .buscar:focus-within { border-color: var(--acento2); background: #fff; box-shadow: 0 0 0 3px rgba(43,106,166,.14); }
+  .buscar input { border: 0; background: none; outline: 0; flex: 1; min-width: 0; }
+  .buscar kbd { font: 600 11px var(--num); color: var(--txt3); border: 1px solid var(--linea); border-radius: 4px; padding: 0 5px; background: #fff; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--linea); background: #fff; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--txt); white-space: nowrap; }
+  .btn:hover { border-color: #b9c4d0; background: #f8fafc; }
+  .btn.prim { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .btn.prim:hover { background: #193f62; }
+  .btn.fant { border-color: transparent; background: none; color: var(--txt2); }
+  .seg { display: inline-flex; border: 1px solid var(--linea); border-radius: 8px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: none; padding: 0 11px; height: 32px; cursor: pointer; font-size: 13px; color: var(--txt2); font-weight: 600; }
+  .seg button + button { border-left: 1px solid var(--linea); }
+  .seg button.on { background: var(--acento-s); color: var(--acento); }
+  .derecha { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .hora { font: 12px var(--num); color: var(--txt3); }
+
+  main { padding: 18px 22px 40px; }
+  .vista { display: none; } .vista.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--r); box-shadow: var(--sombra); }
+  .card > h3 { margin: 0; padding: 12px 16px; font-size: 13px; letter-spacing: .02em; color: var(--txt); border-bottom: 1px solid var(--linea2); display: flex; align-items: center; gap: 8px; }
+  .card > h3 .m { margin-left: auto; font-weight: 400; color: var(--txt3); font-size: 12px; }
+  .cuerpo { padding: 14px 16px; }
+
+  /* Atención */
+  .atencion { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .aviso { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--r); border: 1px solid; cursor: pointer; background: #fff; }
+  .aviso .i { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+  .aviso b { font: 700 20px var(--num); display: block; line-height: 1.1; }
+  .aviso span { font-size: 12.5px; color: var(--txt2); }
+  .aviso .ir { margin-left: auto; color: var(--txt3); }
+  .aviso.r { border-color: #f3c7c2; } .aviso.r .i { background: var(--alerta-s); color: var(--alerta); } .aviso.r b { color: var(--alerta); }
+  .aviso.a { border-color: #f1d9ad; } .aviso.a .i { background: var(--aviso-s); color: var(--aviso); } .aviso.a b { color: var(--aviso); }
+  .aviso.z { border-color: #c9d8ea; } .aviso.z .i { background: var(--acento-s); color: var(--acento); } .aviso.z b { color: var(--acento); }
+  .aviso:hover { box-shadow: var(--sombra); }
+
+  /* KPI */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { padding: 12px 14px 10px; cursor: pointer; position: relative; overflow: hidden; }
+  .kpi.on { outline: 2px solid var(--acento2); outline-offset: -1px; }
+  .kpi .e { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--txt2); font-weight: 600; }
+  .kpi .v { font: 700 26px var(--num); margin-top: 2px; letter-spacing: -.02em; }
+  .kpi .d { font-size: 12px; color: var(--txt3); }
+  .kpi svg.sp { position: absolute; right: 10px; bottom: 10px; width: 70px; height: 26px; }
+  .kpi .barra { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+
+  .graficas { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .graf svg { width: 100%; height: 170px; display: block; }
+  .graf .ley { display: flex; gap: 14px; font-size: 12px; color: var(--txt2); padding: 0 16px 12px; }
+  .graf .ley i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .hbar { display: grid; grid-template-columns: 120px 1fr 44px; align-items: center; gap: 8px; font-size: 12.5px; margin: 7px 0; }
+  .hbar .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--txt2); }
+  .hbar .b { height: 10px; background: var(--linea2); border-radius: 3px; overflow: hidden; }
+  .hbar .b i { display: block; height: 100%; background: var(--acento2); border-radius: 3px; }
+  .hbar .n { font: 600 12px var(--num); text-align: right; }
+
+  /* Bandejas */
+  .celulas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pil { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linea); background: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--txt2); }
+  .pil.on { background: var(--cromo2); border-color: var(--cromo2); color: #fff; }
+  .pil .st { color: var(--oro); }
+  .pil .c { font: 600 11px var(--num); opacity: .75; }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--linea2); }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; border: 1px dashed #c3ccd7; background: #fff; font-size: 12.5px; color: var(--txt2); cursor: pointer; }
+  .fchip.act { border-style: solid; border-color: var(--acento2); background: var(--acento-s); color: var(--acento); font-weight: 600; }
+  .fchip.act .x { margin-left: 2px; opacity: .7; }
+  .resumen { padding: 8px 12px; font-size: 12.5px; color: var(--txt2); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--linea2); background: #fafbfc; }
+  .resumen b { color: var(--txt); font-family: var(--num); }
+  .resumen .acc { margin-left: auto; display: flex; gap: 6px; }
+
+  .trabajo { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 14px; align-items: start; }
+  .trabajo.sinficha { grid-template-columns: minmax(0, 1fr); }
+  .tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  .tabla th { position: sticky; top: 56px; z-index: 2; background: #f6f8fa; text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--txt2); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+  .tabla td { padding: 9px 10px; border-bottom: 1px solid var(--linea2); vertical-align: top; }
+  .tabla tr.dia td { background: #f9fafb; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--txt2); font-weight: 700; padding: 6px 10px; }
+  .tabla tbody tr.m { cursor: pointer; }
+  .tabla tbody tr.m:hover td { background: #f6f9fc; }
+  .tabla tbody tr.sel td { background: var(--acento-s) !important; }
+  .tabla tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--acento2); }
+  .tabla tr.noleido .as { font-weight: 700; }
+  .tabla tr.noleido .as::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--acento2); margin-right: 7px; vertical-align: 1px; }
+  .hh { font: 12.5px var(--num); color: var(--txt2); white-space: nowrap; }
+  .as small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-weight: 400; color: var(--txt3); font-size: 12px; margin-top: 2px; }
+  .ref { font: 12px var(--num); color: var(--txt2); white-space: nowrap; }
+  .es { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+  .es.pend { background: var(--aviso-s); color: var(--aviso); } .es.ok { background: var(--ok-s); color: var(--ok); } .es.az { background: var(--acento-s); color: var(--acento); } .es.fir { background: var(--morado-s); color: var(--morado); } .es.gr { background: #eef0f3; color: var(--txt2); }
+  .pr { display: inline-grid; place-items: center; width: 22px; height: 20px; border-radius: 4px; font: 700 11px var(--num); background: #eef0f3; color: var(--txt2); }
+  .pr.u { background: var(--alerta); color: #fff; }
+  .band { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .es-e, .es-s { color: var(--txt3); }
+  .celtag { font-size: 11.5px; color: var(--txt2); white-space: nowrap; }
+
+  /* Ficha */
+  .ficha { position: sticky; top: 70px; max-height: calc(100vh - 90px); display: flex; flex-direction: column; overflow: hidden; }
+  .ficha .cab { padding: 14px 16px 10px; border-bottom: 1px solid var(--linea2); }
+  .ficha .cab .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .ficha .cab h2 { margin: 0; font-size: 16px; line-height: 1.35; }
+  .ficha .cab .meta { font-size: 12px; color: var(--txt2); margin-top: 4px; }
+  .acciones { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--linea2); }
+  .acciones .btn { height: 32px; }
+  .pest { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--linea); }
+  .pest button { border: 0; background: none; padding: 10px 10px; font-size: 13px; color: var(--txt2); cursor: pointer; border-bottom: 2px solid transparent; font-weight: 600; }
+  .pest button.on { color: var(--acento); border-bottom-color: var(--acento); }
+  .pest button .n { font: 600 11px var(--num); background: var(--linea2); border-radius: 4px; padding: 0 5px; margin-left: 3px; }
+  .fbody { overflow: auto; padding: 12px 16px 16px; }
+  .campos { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px 12px; font-size: 13px; margin: 0; }
+  .campos dt { color: var(--txt3); font-size: 12px; }
+  .campos dd { margin: 0; }
+  .anexo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 8px; margin: 6px 0; }
+  .anexo .ti { width: 32px; height: 38px; border-radius: 4px; background: var(--alerta-s); color: var(--alerta); display: grid; place-items: center; font: 700 9px var(--num); flex: none; }
+  .anexo .nm { flex: 1; min-width: 0; font-size: 13px; }
+  .anexo .nm small { display: block; color: var(--txt3); }
+  .texto { font: 14px/1.6 Georgia, "Times New Roman", serif; background: #fcfcfd; border: 1px solid var(--linea2); border-radius: 8px; padding: 12px 14px; }
+  .traza { position: relative; padding-left: 18px; }
+  .traza::before { content: ""; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: var(--linea); }
+  .paso { position: relative; margin: 0 0 12px; font-size: 13px; }
+  .paso::before { content: ""; position: absolute; left: -17px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--acento2); }
+  .paso .f { font: 11.5px var(--num); color: var(--txt3); }
+  .paso small { display: block; color: var(--txt2); }
+  .gest { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gest .btn { justify-content: flex-start; height: 40px; }
+
+  .tw { overflow-x: clip; }
+  .celtag { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .app > div { min-width: 0; }
+  @media (max-width: 1700px) { .trabajo:not(.sinficha) .col-ref { display: none; } }
+  @media (max-width: 1500px) { .trabajo:not(.sinficha) .col-firma { display: none; } }
+  @media (max-width: 1280px) { .graficas { grid-template-columns: 1fr 1fr; } .graficas .g3 { display: none; } .trabajo { grid-template-columns: minmax(0, 1fr) 400px; } }
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 68px minmax(0, 1fr); }
+    .app .marca .nom, .app nav .t, .app nav .n, .app .sec, .app .redactar span, .app .pie .t { display: none; }
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .trabajo { grid-template-columns: minmax(0, 1fr); }
+    .ficha { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); max-height: none; border-radius: 0; z-index: 40; box-shadow: -10px 0 30px rgba(0,0,0,.18); }
+    .trabajo.sinficha .ficha { display: none; }
+    .col-firma, .col-cel { display: none; }
+    .miga, .hora { display: none; } .btn .tx { display: none; }
+  }
+  @media (max-width: 760px) {
+    .franja { font-size: 9px; letter-spacing: .12em; } .franja .pt, .franja .m2 { display: none; }
+    .app, .app.mini { grid-template-columns: minmax(0, 1fr); }
+    aside { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: 60px; flex-direction: row; z-index: 30; border-top: 1px solid #000; }
+    aside .marca, aside .pie, aside .sec { display: none; }
+    nav { display: flex; padding: 4px; gap: 2px; overflow-x: auto; flex: 1; }
+    nav a { flex-direction: column; gap: 2px; padding: 6px 10px; font-size: 10px; min-width: 64px; }
+    nav a .t { display: block !important; } nav a.on::before { display: none; }
+    .redactar { width: auto; margin: 6px; padding: 8px 12px; }
+    main { padding: 12px 12px 80px; }
+    .top { padding: 8px 12px; flex-wrap: wrap; } .miga, .hora, .top .seg { display: none; } .buscar { order: 3; max-width: none; flex-basis: 100%; }
+    .atencion { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .graficas { grid-template-columns: 1fr; }
+    .tw { overflow-x: visible; } .tabla thead { display: none; } .tabla, .tabla tbody, .tabla tr, .tabla td { display: block; width: 100%; }
+    .tabla tr.m { border-bottom: 1px solid var(--linea); padding: 8px 4px; } .tabla tr.m td { border: 0; padding: 2px 8px; }
+    .tabla td.col-ref, .tabla td.col-ck { display: none; }
+    .ficha { width: 100vw; }
+  }
+</style>
+</head>
+<body>
+<div class="maqueta">MAQUETA · DATOS FICTICIOS · diseño «Profesional» de SENDERO (el clásico y el actual se mantienen)</div>
+<div class="franja"><span class="m2">Ministerio de Defensa</span><span class="pt"></span><span>Ejército de Tierra</span><span class="pt"></span><b>Mensajería oficial</b></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+  <symbol id="i-bandeja" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></symbol>
+  <symbol id="i-firma" viewBox="0 0 24 24"><path d="M4 20c3-1 5-4 6-7 1-3 3-6 5-6s2 3 0 5-6 5-6 8"/><path d="M14 20h6"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-graf" viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-pluma" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-sobre" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-tarea" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-dist" viewBox="0 0 24 24"><path d="M4 12h10"/><path d="m10 6 6 6-6 6"/><path d="M20 4v16"/></symbol>
+  <symbol id="i-resp" viewBox="0 0 24 24"><path d="M10 7 4 12l6 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/></symbol>
+  <symbol id="i-estrella" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-imp" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M21 8v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8"/><path d="M1 4h22v4H1z"/><path d="M10 12h4"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-filtro" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <aside>
+    <div class="marca"><div class="escudo">S</div><div class="nom"><b>SENDERO</b><small>El camino de cada mensaje</small></div></div>
+    <nav id="nav">
+      <div class="sec">Trabajo</div>
+      <a data-v="panel" class="on"><svg class="ico"><use href="#i-panel"/></svg><span class="t">Panel</span></a>
+      <a data-v="bandejas"><svg class="ico"><use href="#i-bandeja"/></svg><span class="t">Bandejas</span><span class="n" id="nNo">46</span></a>
+      <a data-v="firma"><svg class="ico"><use href="#i-firma"/></svg><span class="t">Firma</span><span class="n alerta">2</span></a>
+      <a data-v="consultas"><svg class="ico"><use href="#i-buscar"/></svg><span class="t">Consultas</span></a>
+      <a data-v="informes"><svg class="ico"><use href="#i-graf"/></svg><span class="t">Informes</span></a>
+      <button class="redactar" type="button"><svg class="ico"><use href="#i-pluma"/></svg><span>Redactar oficio</span></button>
+      <div class="sec">Gestión</div>
+      <a data-v="admin"><svg class="ico"><use href="#i-escudo"/></svg><span class="t">Administración</span><span class="n">1</span></a>
+    </nav>
+    <div class="pie"><div class="av">AS</div><div class="t"><b>Cte. A. Sánchez Sender</b><small>★ SETEC SEGURIDAD · v. 2026-12-14 · 1</small></div></div>
+  </aside>
+
+  <div>
+    <div class="top">
+      <button class="plegar" id="plegar" title="Plegar el menú"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <div class="miga" id="miga"><b>Panel</b> · Ámbito 2SUIGE</div>
+      <label class="buscar"><svg class="ico" style="color:var(--txt3)"><use href="#i-buscar"/></svg><input id="q" placeholder="Buscar asunto, referencia, autoridad, expediente…"><kbd>/</kbd></label>
+      <button class="btn" title="Buscar en todo MENSADEF (todas tus células, cualquier fecha)"><svg class="ico"><use href="#i-buscar"/></svg><span class="tx">En todo MENSADEF</span></button>
+      <div class="derecha">
+        <div class="seg" id="periodo"><button>Hoy</button><button class="on">3 d</button><button>7 d</button><button>30 d</button><button title="Elegir fechas"><svg class="ico" style="width:15px;height:15px;vertical-align:-3px"><use href="#i-cal"/></svg></button></div>
+        <span class="hora">07:40</span>
+        <button class="btn fant" title="Actualizar"><svg class="ico"><use href="#i-rec"/></svg></button>
+      </div>
+    </div>
+
+    <main>
+      <!-- PANEL -->
+      <section class="vista on" id="v-panel">
+        <div class="atencion">
+          <div class="aviso r" data-ir="firma"><div class="i"><svg class="ico"><use href="#i-firma"/></svg></div><div><b>2</b><span>pendientes de tu firma en Rúbrica</span></div><svg class="ico ir"><use href="#i-flecha"/></svg></div>
+          <div class="aviso a" data-ir="bandejas"><div class="i"><svg class="ico"><use href="#i-alerta"/></svg></div><div><b>7</b><span>urgentes sin revisar</span></div><svg class="ico ir"><use href="#i-flecha"/></svg></div>
+          <div class="aviso z" data-ir="bandejas"><div class="i"><svg class="ico"><use href="#i-sobre"/></svg></div><div><b>46</b><span>sin leer en MENSADEF</span></div><svg class="ico ir"><use href="#i-flecha"/></svg></div>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div class="graficas">
+          <div class="card graf"><h3>Mensajes por día <span class="m">últimos 14 días · entrada y salida</span></h3><svg id="gDias" viewBox="0 0 560 170" preserveAspectRatio="none"></svg><div class="ley"><span><i style="background:var(--acento2)"></i>Entrada</span><span><i style="background:var(--oro)"></i>Salida</span></div></div>
+          <div class="card graf"><h3>Por célula <span class="m">periodo cargado</span></h3><div class="cuerpo" id="gCel"></div></div>
+          <div class="card graf g3"><h3>Por estado</h3><div class="cuerpo" id="gEst"></div></div>
+        </div>
+        <div class="card"><h3>Urgentes y con bandera <span class="m">lo más reciente</span></h3><div class="tw"><table class="tabla" id="tUrg"></table></div></div>
+      </section>
+
+      <!-- BANDEJAS -->
+      <section class="vista" id="v-bandejas">
+        <div class="celulas" id="celulas"></div>
+        <div class="trabajo" id="trabajo">
+          <div class="card" style="overflow:clip">
+            <div class="filtros">
+              <span class="fchip"><svg class="ico" style="width:15px;height:15px"><use href="#i-filtro"/></svg>Estado</span>
+              <span class="fchip act">Bandera: Urgente <span class="x">✕</span></span>
+              <span class="fchip">Firma</span><span class="fchip">Leído</span><span class="fchip">Prioridad</span><span class="fchip">Tarea / PSIT</span><span class="fchip">Con adjuntos</span>
+              <span class="fchip">＋ Más filtros</span>
+              <span style="margin-left:auto" class="seg"><button class="on">Por días</button><button>Por meses</button><button>Sin agrupar</button></span>
+            </div>
+            <div class="resumen"><span>Ves <b>32</b> de <b>136</b> · <b>12</b> sin leer · se ocultan los borradores (<a href="#">verlos</a>)</span>
+              <span class="acc"><button class="btn" style="height:28px">✓ Marcar vistos</button><button class="btn" style="height:28px">Marcar leídos</button><button class="btn fant" style="height:28px">Quitar filtros</button></span></div>
+            <div class="tw"><table class="tabla" id="tBand"></table></div>
+          </div>
+          <div class="card ficha" id="ficha"></div>
+        </div>
+      </section>
+
+      <section class="vista" id="v-firma"><div class="card"><h3>Firma <span class="m">la misma lista, solo lo que espera firma, con la ficha al lado</span></h3><div class="cuerpo">En el diseño real: «✍ Firmar las marcadas» con un solo PIN, «📄 Leer» cada una, y la ficha completa al lado.</div></div></section>
+      <section class="vista" id="v-consultas"><div class="card"><h3>Consultas</h3><div class="cuerpo">Buscar en todo MENSADEF · por referencia · por registro. Los resultados se abren con «📍 Ver en SENDERO».</div></div></section>
+      <section class="vista" id="v-informes"><div class="card"><h3>Informes</h3><div class="cuerpo">Relación del periodo, distribuciones (De / A), por célula, por firma, CSV y PDF.</div></div></section>
+      <section class="vista" id="v-admin"><div class="card"><h3>Administración</h3><div class="cuerpo">Solicitudes de acceso pendientes, versión vigente y caducidad (en SENDERO-acceso).</div></div></section>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  // Datos ficticios
+  var ASUNTOS = ['Revista anual de seguridad de instalaciones · calendario', 'Solicitud de visita a acuartelamiento durante festivos', 'Actualización del plan de seguridad de la base', 'Informe de incidencias del mes', 'Instrucciones para el control de accesos de personal civil', 'Remisión de normativa de protección de la información', 'Convocatoria de reunión de coordinación de seguridad', 'Petición de datos para el informe trimestral', 'Ejercicio de evacuación · resultados', 'Mantenimiento de sistemas de videovigilancia'];
+  var FIRMAS = ['GENERAL JEFE DE LA SUIGE', '—', 'CORONEL JEFE DE LA SETEC', '—'];
+  var ESTADOS = [['Pendiente', 'pend'], ['Leído', 'az'], ['Pendiente de firma', 'fir'], ['Entradas', 'ok'], ['Pendiente de validar', 'pend'], ['Salidas', 'gr']];
+  var CELS = ['SETEC SEGURIDAD', 'SETEC SECRETARIA', 'SETEC JEFATURA'];
+  var BANDS = [null, ['Urgente', '#b42318'], ['Finalizado', '#1f7a4d'], null, ['Seguimiento', '#5b3fa0']];
+  var msgs = [];
+  for (var i = 0; i < 32; i++) {
+    var e = ESTADOS[i % ESTADOS.length];
+    msgs.push({ i: i, hora: ('0' + (7 - Math.floor(i / 4))).slice(-2) + ':' + ('0' + ((40 - i * 7) % 60 + 60) % 60).slice(-2), es: i % 7 === 1 ? 'S' : 'E', asunto: ASUNTOS[i % ASUNTOS.length],
+      com: i % 3 === 0 ? 'Comentario ficticio · revisar antes del viernes' : '', firma: FIRMAS[i % FIRMAS.length], estado: e[0], ec: e[1], prio: i % 5 === 0 ? 'U' : 'R',
+      cel: CELS[i % 3], ref: 'RE-001-E-26-0' + (4700000 + i * 371), band: BANDS[i % BANDS.length], noleido: i % 3 === 1, accion: i % 2 === 0 });
+  }
+  // KPI
+  var KP = [['Mensajes', 136, '', '#5b6776'], ['No leídos', 46, '−8 desde ayer', '#b42318'], ['Entrada', 133, '', '#2b6aa6'], ['Salida', 3, '', '#c6a447'], ['Sin revisar', 131, '', '#b26b00'], ['Pasados a tarea', 13, '+3 esta semana', '#5b3fa0']];
+  var spark = function (c, seed) { var p = [], x; for (x = 0; x < 10; x++) p.push(x * 7.5 + ',' + (22 - ((Math.sin(x * 1.3 + seed) + 1.2) * 8).toFixed(1))); return '<svg class="sp" viewBox="0 0 70 26"><polyline points="' + p.join(' ') + '" fill="none" stroke="' + c + '" stroke-width="1.6" opacity=".55"/></svg>'; };
+  $('#kpis').innerHTML = KP.map(function (k, n) { return '<div class="card kpi' + (n === 0 ? ' on' : '') + '"><span class="barra" style="background:' + k[3] + '"></span><div class="e">' + k[0] + '</div><div class="v" style="color:' + (n ? k[3] : 'var(--txt)') + '">' + k[1] + '</div><div class="d">' + (k[2] || '&nbsp;') + '</div>' + spark(k[3], n) + '</div>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.kpi'), function (k) { k.addEventListener('click', function () { document.querySelectorAll('.kpi').forEach(function (x) { x.classList.remove('on'); }); k.classList.add('on'); }); });
+  // Gráfica de días
+  (function () {
+    var g = $('#gDias'), w = 560, h = 150, n = 14, bw = w / n, out = '', ent, sal, max = 30, d;
+    for (d = 0; d < 4; d++) out += '<line x1="0" x2="' + w + '" y1="' + (h - d * h / 3).toFixed(0) + '" y2="' + (h - d * h / 3).toFixed(0) + '" stroke="#edf0f4"/>';
+    for (d = 0; d < n; d++) {
+      ent = Math.round(10 + 12 * Math.abs(Math.sin(d * .9)) + (d % 6 === 5 || d % 6 === 0 ? -8 : 0)); sal = Math.round(2 + 4 * Math.abs(Math.cos(d)));
+      out += '<rect x="' + (d * bw + 6).toFixed(1) + '" y="' + (h - ent / max * h).toFixed(1) + '" width="' + (bw / 2 - 5).toFixed(1) + '" height="' + (ent / max * h).toFixed(1) + '" rx="2" fill="#2b6aa6"><title>Entrada: ' + ent + '</title></rect>';
+      out += '<rect x="' + (d * bw + bw / 2 + 1).toFixed(1) + '" y="' + (h - sal / max * h).toFixed(1) + '" width="' + (bw / 2 - 5).toFixed(1) + '" height="' + (sal / max * h).toFixed(1) + '" rx="2" fill="#c6a447"><title>Salida: ' + sal + '</title></rect>';
+      out += '<text x="' + (d * bw + bw / 2).toFixed(1) + '" y="166" font-size="10" text-anchor="middle" fill="#8a96a4">' + (d + 1) + '</text>';
+    }
+    g.setAttribute('viewBox', '0 0 ' + w + ' 170'); g.innerHTML = out;
+  })();
+  var hbar = function (l) { var mx = Math.max.apply(null, l.map(function (x) { return x[1]; })); return l.map(function (x) { return '<div class="hbar"><span class="t">' + x[0] + '</span><span class="b"><i style="width:' + (x[1] / mx * 100).toFixed(0) + '%;' + (x[2] ? 'background:' + x[2] : '') + '"></i></span><span class="n">' + x[1] + '</span></div>'; }).join(''); };
+  $('#gCel').innerHTML = hbar([['SETEC SEGURIDAD', 130], ['SETEC SECRETARIA', 6], ['SETEC JEFATURA', 4], ['REGISTRO', 2]]);
+  $('#gEst').innerHTML = hbar([['Pendiente', 85, '#b26b00'], ['Leído', 44, '#2b6aa6'], ['Pendiente de firma', 2, '#5b3fa0'], ['Entradas', 2, '#1f7a4d'], ['Salidas', 1, '#8a96a4']]);
+  // Tablas
+  var fila = function (m, corto) {
+    return '<tr class="m' + (m.noleido ? ' noleido' : '') + '" data-i="' + m.i + '">' + (corto ? '' : '<td class="col-ck"><input type="checkbox" title="Visto"></td>') +
+      '<td class="hh">' + m.hora + '</td><td class="as">' + (m.band ? '<span class="band" style="background:' + m.band[1] + '1a;color:' + m.band[1] + '">⚑ ' + m.band[0] + '</span>' : '') + m.asunto + (m.com && !corto ? '<small>💬 ' + m.com + '</small>' : '') + '</td>' +
+      (corto ? '' : '<td class="col-firma" style="font-size:12px;color:var(--txt2)">' + m.firma + '</td>') + '<td><span class="es ' + m.ec + '">' + m.estado + '</span></td><td><span class="pr' + (m.prio === 'U' ? ' u' : '') + '">' + m.prio + '</span></td>' +
+      '<td class="col-cel"><span class="celtag">' + m.cel + '</span></td>' + (corto ? '' : '<td class="col-ref ref">' + m.ref + '</td>') + '</tr>';
+  };
+  $('#tUrg').innerHTML = '<thead><tr><th>Hora</th><th>Asunto</th><th>Estado</th><th>Prio.</th><th class="col-cel">Célula</th></tr></thead><tbody>' + msgs.filter(function (m) { return m.prio === 'U' || m.band; }).slice(0, 5).map(function (m) { return fila(m, true); }).join('') + '</tbody>';
+  $('#tBand').innerHTML = '<thead><tr><th class="col-ck">✓</th><th>Hora ▾</th><th>Asunto</th><th class="col-firma">Firma</th><th>Estado</th><th>Prio.</th><th class="col-cel">Célula</th><th class="col-ref">N.º referencia</th></tr></thead><tbody><tr class="dia"><td colspan="8">▾ Hoy · 32</td></tr>' + msgs.map(function (m) { return fila(m); }).join('') + '</tbody>';
+  $('#celulas').innerHTML = '<span class="pil">Todas <span class="c">136</span></span><span class="pil on"><span class="st">★</span>SETEC SEGURIDAD <span class="c">130</span></span><span class="pil"><span>☆</span>SETEC SECRETARIA <span class="c">6</span></span><span class="pil" style="border-style:dashed">📂 Cargar células…</span>';
+  // Ficha
+  var pestanas = ['Resumen', 'Texto', 'Anexos', 'Trazabilidad', 'Gestión'];
+  function ficha(m) {
+    $('#trabajo').classList.remove('sinficha');
+    $('#ficha').innerHTML = '<div class="cab"><div class="tags"><span class="es az">' + (m.es === 'E' ? 'Entrada' : 'Salida') + '</span><span class="es ' + m.ec + '">' + m.estado + '</span>' + (m.prio === 'U' ? '<span class="pr u">U</span>' : '') + (m.band ? '<span class="band" style="background:' + m.band[1] + '1a;color:' + m.band[1] + '">⚑ ' + m.band[0] + '</span>' : '') + '<button class="btn fant" id="cerrarF" style="margin-left:auto;height:26px;padding:0 6px" title="Cerrar"><svg class="ico"><use href="#i-cerrar"/></svg></button></div>' +
+      '<h2>' + m.asunto + '</h2><div class="meta">' + m.ref + ' · ' + m.cel + ' · hoy ' + m.hora + '</div></div>' +
+      '<div class="acciones"><button class="btn prim"><svg class="ico"><use href="#i-tarea"/></svg>Tarea en META</button><button class="btn"><svg class="ico"><use href="#i-dist"/></svg>Distribuir</button><button class="btn"><svg class="ico"><use href="#i-resp"/></svg>Responder</button><button class="btn"><svg class="ico"><use href="#i-estrella"/></svg>Al PSIT</button><button class="btn fant" title="Más: correo, imprimir, descargar todo, copiar, bandera, visto, no leído"><svg class="ico"><use href="#i-mas"/></svg></button></div>' +
+      '<div class="pest">' + pestanas.map(function (p, n) { return '<button data-p="' + n + '"' + (n ? '' : ' class="on"') + '>' + p + (p === 'Anexos' ? '<span class="n">2</span>' : p === 'Trazabilidad' ? '<span class="n">4</span>' : '') + '</button>'; }).join('') + '</div><div class="fbody" id="fbody"></div>';
+    var cuerpo = [
+      '<dl class="campos"><dt>Fecha</dt><dd class="hh">14/12/2026 ' + m.hora + '</dd><dt>Autoridad</dt><dd>GENERAL JEFE DE LA SUIGE</dd><dt>N.º referencia</dt><dd class="ref">' + m.ref + '</dd><dt>Su referencia</dt><dd class="ref">NG-SVsACTO\\01\\L20 🔎</dd><dt>Firma</dt><dd>' + m.firma + '</dd><dt>Célula</dt><dd>' + m.cel + '</dd><dt>Destinatarios</dt><dd>JEFE DE LA SETEC · JEFE DE SEGURIDAD · y 7 más</dd><dt>Último comentario</dt><dd>' + (m.com || '—') + '</dd></dl>',
+      '<div class="texto">Se remite el calendario de revistas anuales de seguridad de instalaciones para el próximo año, con las fechas propuestas para cada unidad.<br><br>Se ruega confirmación antes del día 20.</div>',
+      '<div class="anexo"><span class="ti">PDF</span><div class="nm">Calendario de revistas 2027<small>calendario.pdf · 0,2 MB · firmado</small></div><button class="btn" style="height:28px">Abrir</button><button class="btn fant" style="height:28px">⬇</button></div><div class="anexo"><span class="ti" style="background:#eef0f3;color:var(--txt2)">CIF</span><div class="nm">Relación de instalaciones<small>relacion.7z.cif · 0,1 MB · cifrado</small></div><button class="btn fant" style="height:28px">⬇</button></div>',
+      '<div class="traza"><div class="paso"><span class="f">12/12 09:14</span><br><b>REGISTRO → JEFATURA</b><small>Decretado por COMANDANTE A · Para conocimiento · Leído</small></div><div class="paso"><span class="f">12/12 10:02</span><br><b>JEFATURA → SETEC SEGURIDAD</b><small>Decretado por CORONEL B · Para informe · fecha tope 20/12</small></div><div class="paso"><span class="f">13/12 08:40</span><br><b>Registro 2SUIGE</b><small>RE-001-E-26-04700000</small></div><div class="paso"><span class="f">14/12 07:41</span><br><b>Visible para SETEC SEGURIDAD</b><small>asignado por CORONEL B</small></div></div>',
+      '<div class="gest"><button class="btn"><svg class="ico"><use href="#i-sobre"/></svg>Enviar por correo</button><button class="btn"><svg class="ico"><use href="#i-imp"/></svg>Imprimir / PDF</button><button class="btn"><svg class="ico"><use href="#i-zip"/></svg>Descargar todo</button><button class="btn"><svg class="ico"><use href="#i-ext"/></svg>Abrir en MENSADEF</button><button class="btn"><svg class="ico"><use href="#i-firma"/></svg>Pasar a rúbrica</button><button class="btn">⚑ Bandera…</button></div><p style="font-size:12px;color:var(--txt3)">Comentar en MENSADEF y crear la tarea en META van aquí, como ahora.</p>'];
+    var pinta = function (n) { $('#fbody').innerHTML = cuerpo[n]; document.querySelectorAll('.pest button').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-p')) === n); }); };
+    document.querySelectorAll('.pest button').forEach(function (b) { b.addEventListener('click', function () { pinta(Number(b.getAttribute('data-p'))); }); });
+    $('#cerrarF').addEventListener('click', function () { $('#trabajo').classList.add('sinficha'); document.querySelectorAll('tr.sel').forEach(function (t) { t.classList.remove('sel'); }); });
+    pinta(0);
+  }
+  document.querySelectorAll('#tBand tr.m, #tUrg tr.m').forEach(function (tr) { tr.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT') return; ir('bandejas'); document.querySelectorAll('tr.sel').forEach(function (t) { t.classList.remove('sel'); }); var t2 = $('#tBand tr[data-i="' + tr.getAttribute('data-i') + '"]'); if (t2) t2.classList.add('sel'); tr.classList.add('sel'); ficha(msgs[Number(tr.getAttribute('data-i'))]); }); });
+  // Navegación
+  var NOMBRES = { panel: 'Panel', bandejas: 'Bandejas', firma: 'Firma', consultas: 'Consultas', informes: 'Informes', admin: 'Administración' };
+  function ir(v) { document.querySelectorAll('.vista').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); }); document.querySelectorAll('#nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-v') === v); }); $('#miga').innerHTML = '<b>' + NOMBRES[v] + '</b> · Ámbito 2SUIGE'; }
+  document.querySelectorAll('#nav a').forEach(function (a) { a.addEventListener('click', function () { ir(a.getAttribute('data-v')); }); });
+  document.querySelectorAll('[data-ir]').forEach(function (a) { a.addEventListener('click', function () { ir(a.getAttribute('data-ir')); }); });
+  $('#plegar').addEventListener('click', function () { $('#app').classList.toggle('mini'); });
+  document.querySelectorAll('#periodo button').forEach(function (b) { b.addEventListener('click', function () { document.querySelectorAll('#periodo button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('#q').focus(); } });
+  ficha(msgs[0]); $('#tBand tr[data-i="0"]').classList.add('sel');
+  if (/#bandejas/.test(location.hash)) ir('bandejas');
+})();
+</script>
+</body>
+</html>
