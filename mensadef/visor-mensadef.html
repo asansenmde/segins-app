@@ -553,7 +553,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-14 · 6';
+  var VERSION = '2026-12-14 · 7';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2794,6 +2794,7 @@
       '<button type="button" id="porCorreo" title="Envía el mensaje por correo desde Colabora: eliges a quién, con el texto completo, los datos, el enlace a MENSADEF y el de cada documento">✉ Correo</button>' +
       '<button type="button" id="imprimirMsg" title="Imprime el mensaje con formato de oficio; en la ventana de imprimir elige «Guardar como PDF»">🖨 Imprimir / PDF</button>' +
       '<button type="button" id="descargarTodo" title="Descarga en un .zip el oficio, los datos, el texto y todos los anexos, para archivar el expediente">📦 Descargar todo</button>' +
+      (esBorradorSalida(m) ? '<button type="button" id="aBorrar" style="color:#b42318;border-color:#efc6c1" title="Elimina este borrador en MENSADEF (pide confirmación; no se puede deshacer)">🗑 Eliminar borrador</button>' : '') +
       '<button type="button" id="copiarTarea" title="Copia asunto, referencia, fecha y autoridad para pegarlos en un gestor">📋 Copiar</button>' + (selectorBandera(m) ? '<span class="sepu"></span>' + selectorBandera(m) : '') + '</div></div></div><div id="colabora"></div>' +
       (m._api ? '<div class="cab-msg">' + (m._x.__es ? '<span class="tag st-azul">' + (m._x.__es === 'Entrada' ? '📥 ' : m._x.__es === 'Salida' ? '📤 ' : '') + esc(m._x.__es) + '</span>' : '') +
         (m.MensajeTipo_es ? '<span class="tag t-tipo">' + esc(m.MensajeTipo_es) + '</span>' : '') + (m.MensajeEstado ? '<span class="tag ' + claseEstado(m.MensajeEstado) + '">' + esc(m.MensajeEstado) + '</span>' : '') +
@@ -2815,6 +2816,7 @@
     if ($('aDistribuir')) $('aDistribuir').addEventListener('click', function () { ventanaDistribuir(m); });
     if ($('aModificar')) $('aModificar').addEventListener('click', function () { ventanaRedactar(m); });
     if ($('aPasarCel')) $('aPasarCel').addEventListener('click', function () { ventanaPasarCelula(m); });
+    if ($('aBorrar')) $('aBorrar').addEventListener('click', function () { ventanaBorrar(m); });
     // 14/12/2026 (pedido por el usuario): «Responder» prepara la respuesta en SENDERO (borrador enlazado al original, como MENSADEF);
     // «Responder en MENSADEF» sigue en el propio formulario
     if ($('aResponder')) $('aResponder').addEventListener('click', function () { if (REDACTAR && apiCtx && m.MensajeId) ventanaRedactar(null, m); else responderEnMensadef(m); });
@@ -3548,6 +3550,32 @@
           function (e) { b.disabled = false; $('pcMsg').innerHTML = '<span class="mal">✕ ' + esc(e.message || e) + '</span>'; });
       });
     }, function (e) { caja.innerHTML = '<p class="mal">No se pudieron leer las células favoritas: ' + esc(e.message || e) + '</p>'; });
+  }
+  // 🗑 Eliminar un borrador (14/12/2026, pedido por el usuario; escucha v9 del borrado en MENSADEF): DELETE mensaje/Borrar?id=<IdMensaje>
+  // &emailUsuario&idCelula=<célula de la bandeja>&urlColeccionSitio → {Correcto, MensajeInformativo}. Solo borradores de salida, con
+  // confirmación; MENSADEF decide si se puede.
+  function ventanaBorrar(m) {
+    if (!esBorradorSalida(m)) return;
+    var viejo = $('borModal'); if (viejo) viejo.parentNode.removeChild(viejo);
+    var v = document.createElement('div'); v.id = 'borModal';
+    v.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:60px 12px';
+    v.innerHTML = '<div class="card" style="max-width:560px;width:100%;margin:0"><b style="color:#b42318">🗑 Eliminar el borrador</b>' +
+      '<p>Vas a <b>eliminar en MENSADEF</b> este borrador:</p><p style="background:#fdecea;border:1px solid #efc6c1;border-radius:8px;padding:8px 10px"><b>' + esc(m._asunto || '(sin asunto)') + '</b><br><span class="small muted">' + esc([sitioDe(m), verFecha(fechaDe(m)), m.MensajeEstado].filter(Boolean).join(' · ')) + '</span></p>' +
+      '<p class="small">No se puede deshacer desde SENDERO.</p><div class="acciones"><button type="button" id="borNo" class="prim">No, dejarlo</button><button type="button" id="borSi" style="background:#b42318;color:#fff;border-color:#b42318">Sí, eliminar el borrador</button><span id="borMsg" class="small"></span></div></div>';
+    document.body.appendChild(v);
+    var cerrar = function () { if (v.parentNode) v.parentNode.removeChild(v); };
+    $('borNo').addEventListener('click', cerrar); $('borNo').focus();
+    $('borSi').addEventListener('click', function () {
+      var b = this; b.disabled = true; $('borNo').disabled = true; $('borMsg').textContent = 'Eliminando en MENSADEF…';
+      var cel = (m._lista && m._lista.sitio && m._lista.sitio.id) || '';
+      escribirApi('mensaje/Borrar', 'id=' + encodeURIComponent(m.MensajeId) + '&' + qUsuario() + '&idCelula=' + encodeURIComponent(cel), null, 'eliminar este borrador', 'DELETE').then(function (r) {
+        if (r && typeof r === 'object' && (r.Correcto === false || r.correcto === false)) throw new Error(r.MensajeInformativo || 'MENSADEF no lo ha eliminado');
+        var i = mensajes.indexOf(m); if (i >= 0) mensajes.splice(i, 1);
+        if (abierto === m) { abierto = null; $('detalle').hidden = true; $('layout').classList.remove('detalle-abierto', 'max'); }
+        cerrar(); mostrar = 300; filtrar();
+        $('estado').textContent = '🗑 Borrador «' + (m._asunto || '') + '» eliminado en MENSADEF.';
+      }, function (e) { b.disabled = false; $('borNo').disabled = false; $('borMsg').innerHTML = '<span class="mal">✕ No se ha eliminado: ' + esc(e.message || e) + '</span>'; });
+    });
   }
   function ventanaPasarCelula(m) {
     var viejo = $('pcModal'); if (viejo) viejo.parentNode.removeChild(viejo);

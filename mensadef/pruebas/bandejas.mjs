@@ -5,7 +5,7 @@
 import { createRequire } from 'module';
 import { simularColabora, nuevoEstado, listasPreparadas } from './colabora-simulada.mjs';
 const trazasPedidas = [];
-const red = { crear: [], guardar: [], mover: [], salida: [], sp: [], responder: [] }; let simBorrador = false, simPasado = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
+const red = { crear: [], guardar: [], mover: [], salida: [], sp: [], responder: [], borrar: [] }; let simBorrador = false, simPasado = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
 const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const O = 'https://mensadef.mdef.es', API = 'https://mensadefapi.mdef.es', WEB = '/ambito/2SUIGE';
@@ -69,7 +69,7 @@ await ctx.route(API + '/**', r => {
   if (process.env.ACCEPT406 && !/application\/json/.test(r.request().headers().accept || '')) return r.fulfill({ status: 406, headers: H, body: '' });
   // Como el real: sin las cabeceras de la aplicación (passcode y user) contesta 406
   const hd = r.request().headers();
-  if (r.request().method() === 'OPTIONS') return r.fulfill({ headers: Object.assign({ 'Access-Control-Allow-Headers': 'content-type, passcode, user' }, H), body: '' });
+  if (r.request().method() === 'OPTIONS') return r.fulfill({ headers: Object.assign({ 'Access-Control-Allow-Headers': 'content-type, passcode, user', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS' }, H), body: '' });
   // Como el real: lo del ámbito con la colección raíz (la de la portada) contesta 500
   if (process.env.PORTAL && /^(etiqueta\/EtiquetasObtener|ambito\/UsuarioCelulas|buzon\/ObtenerBuzonCelula)$/.test(ruta) && !/\/ambito\//i.test(q.urlColeccionSitio || '')) return r.fulfill({ status: 500, headers: H, body: '' });
   if (ruta === 'usuariovista/UsuarioVistaObtener') return r.fulfill({ headers: H, json: {} });
@@ -113,6 +113,7 @@ await ctx.route(API + '/**', r => {
     if (ruta === 'mensaje/Responder' && met === 'POST') { red.responder.push({ q: Object.assign({}, q), c: cuerpo() }); if (q.idPlantilla === 'null') return r.fulfill({ status: 400, headers: H, json: { Message: 'idPlantilla no válido' } });
       return r.fulfill({ headers: H, json: { IdMensajeRegistroManual: null, ID: 'int-r', IdMensaje: 'cccccccc-0000-0000-0000-000000000002', CarpetaTemporalUrl: O + WEB + '/SMDMDDocumentosTemporales/int-r' } }); }
     if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === 'cccccccc-0000-0000-0000-000000000002') return r.fulfill({ headers: H, json: { ID: 'int-r', CodigoPrioridad: 1, ListaSP: 'SMDMDMensajes', IdElementoSP: 56, AnexosFisicos: [], Seguimiento: false } });
+    if (ruta === 'mensaje/Borrar' && met === 'DELETE') { red.borrar.push(Object.assign({}, q)); return r.fulfill({ headers: Object.assign({ 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE' }, H), json: { Correcto: true, MensajeInformativo: '', ListaRespuestas: [] } }); }
     if (ruta === 'mensaje/Guardar' && met === 'PUT') { red.guardar.push(cuerpo()); return r.fulfill({ headers: H, json: { Correcto: true, MensajeInformativo: '', ListaRespuestas: [] } }); }
     if (ruta === 'mensaje/MoverAnexos' && met === 'PUT') { red.mover.push(q.id); return r.fulfill({ headers: H, json: {} }); }
     if (ruta === 'ambito/DatosEstaticosDistribucionInternaSalida') return r.fulfill({ headers: H, json: { TiposMotivoDistribucion: [{ ID: 1, Nombre: 'Para validar' }, { ID: 2, Nombre: 'Para informe' }], TiposVisibilidadDistribucionInterna: [{ ID: 1, Nombre: 'Personal' }, { ID: 3, Nombre: 'Célula' }], FavoritosDelUsuario: [{ IdCelula: G2, ID: 'favsal-1', Nombre: 'SETEC SECRETARIA', ResponsableCelula: 'JEFE SECRETARIA' }] } });
@@ -836,6 +837,12 @@ console.log('anexos:', (await p.textContent('#adjuntos').catch(() => '-')).repla
   // 11/12/2026: ya pasado a una célula (Pendiente de Validar): «Modificar» sí, «Pasar a la célula» no
   simPasado = true; await p.click('#actualizar'); await p.waitForTimeout(1500); await p.fill('#buscar', 'Borrador simulado'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(600);
   { const mod = !!(await p.$('#aModificar')), pas = !!(await p.$('#aPasarCel')); console.log('✏ ya pasado a la célula: Modificar', mod, '| Pasar a la célula', pas); if (!mod || pas) console.log('Error: botones de un borrador ya pasado'); }
+  // 14/12/2026: 🗑 Eliminar borrador: solo en borradores de salida, con confirmación («No» no hace nada; «Sí» lo elimina en MENSADEF)
+  { const hay = !!(await p.$('#aBorrar')); if (hay) { await p.click('#aBorrar'); await p.click('#borNo'); }
+    const tras = red.borrar.length; if (hay) { await p.click('#aBorrar'); await p.click('#borSi'); await p.waitForTimeout(800); }
+    const q = red.borrar[0] || {}, sigue = await p.$$eval('#lista tbody tr[data-i]', l => l.filter(t => /Borrador simulado/.test(t.textContent)).length), est = await p.textContent('#estado');
+    console.log('🗑 eliminar borrador: botón', hay, '| «No» no borra', tras === 0, '| petición', JSON.stringify({ id: (q.id || '').slice(-4), cel: (q.idCelula || '').slice(0, 4), email: !!q.emailUsuario }), '| quitado de la lista', sigue === 0, '|', est.slice(0, 60));
+    if (!hay || tras !== 0 || red.borrar.length !== 1 || !/0{11}2$/.test(q.id || '') || q.idCelula !== G2 || !q.emailUsuario || sigue !== 0 || !/eliminado en MENSADEF/.test(est)) console.log('Error: eliminar borrador'); }
   simPasado = false;
   simBorrador = false; await p.click('#actualizar'); await p.waitForTimeout(1500);
   // En uno de entrada no salen «Modificar» ni «Pasar a la célula»
