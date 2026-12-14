@@ -5,7 +5,7 @@
 import { createRequire } from 'module';
 import { simularColabora, nuevoEstado, listasPreparadas } from './colabora-simulada.mjs';
 const trazasPedidas = [];
-const red = { crear: [], guardar: [], mover: [], salida: [], sp: [] }; let simBorrador = false, simPasado = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
+const red = { crear: [], guardar: [], mover: [], salida: [], sp: [], responder: [] }; let simBorrador = false, simPasado = false;   // simBorrador: la salida 2 de SECRETARIA pasa a ser un borrador (prueba de «Modificar»)   // 10/12/2026: lo que «Redactar oficio» escribe en el MENSADEF simulado   // 10/12/2026: consultas de trazabilidad pedidas al MENSADEF simulado
 const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const O = 'https://mensadef.mdef.es', API = 'https://mensadefapi.mdef.es', WEB = '/ambito/2SUIGE';
@@ -108,6 +108,11 @@ await ctx.route(API + '/**', r => {
     if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === 'cccccccc-0000-0000-0000-000000000001') return r.fulfill({ headers: H, json: { ID: 'int-1', CodigoPrioridad: 1, ListaSP: 'SMDMDMensajes', IdElementoSP: 55, AnexosFisicos: [], Seguimiento: false } });
     if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === BORR) return r.fulfill({ headers: H, json: { ID: 'int-b', Asunto: 'Borrador simulado', Cuerpo: '<p>Texto <b>viejo</b></p><script>window.malo=1</script><img src=x onerror="window.malo=2">', CodigoPrioridad: 1, CodigoTipoMensaje: 1, CodigoTipoUso: 1,
       Destinatarios: [{ IdTipoDestinatario: TA, IDValor: 'v9', Nombre: 'DEST VIEJO' }], DestinatariosCopia: [], IdAutoridad: 'aut-titular', IdCelulaOrigen: G1, SREF: '', NREF: 'N/1', ListaSP: 'L', IdElementoSP: 7, Seguimiento: false, AnexosFisicos: [], AnexosDigitales: [{ Id: 'an-1', Titulo: 'Anexo viejo', Nombre: 'viejo.pdf' }] } });
+    // 14/12/2026: «Responder», como el real (escucha v9): la respuesta rellena y el borrador enlazado al original
+    if (ruta === 'mensaje/MensajeCrearRespuestaObtener') return r.fulfill({ headers: H, json: { SREF: 'RE-001-E-26-0000005', NREF: '', Asunto: 'RE: Mensaje 5 de <b>prueba</b>', IdAutoridad: 'aut-remitente', Autoridad: 'JEFE QUE LO MANDÓ', IdTipoDestinatario: TA } });
+    if (ruta === 'mensaje/Responder' && met === 'POST') { red.responder.push({ q: Object.assign({}, q), c: cuerpo() }); if (q.idPlantilla === 'null') return r.fulfill({ status: 400, headers: H, json: { Message: 'idPlantilla no válido' } });
+      return r.fulfill({ headers: H, json: { IdMensajeRegistroManual: null, ID: 'int-r', IdMensaje: 'cccccccc-0000-0000-0000-000000000002', CarpetaTemporalUrl: O + WEB + '/SMDMDDocumentosTemporales/int-r' } }); }
+    if (ruta === 'mensaje/ObtenerCuerpo' && q.modoVer === 'false' && q.id === 'cccccccc-0000-0000-0000-000000000002') return r.fulfill({ headers: H, json: { ID: 'int-r', CodigoPrioridad: 1, ListaSP: 'SMDMDMensajes', IdElementoSP: 56, AnexosFisicos: [], Seguimiento: false } });
     if (ruta === 'mensaje/Guardar' && met === 'PUT') { red.guardar.push(cuerpo()); return r.fulfill({ headers: H, json: { Correcto: true, MensajeInformativo: '', ListaRespuestas: [] } }); }
     if (ruta === 'mensaje/MoverAnexos' && met === 'PUT') { red.mover.push(q.id); return r.fulfill({ headers: H, json: {} }); }
     if (ruta === 'ambito/DatosEstaticosDistribucionInternaSalida') return r.fulfill({ headers: H, json: { TiposMotivoDistribucion: [{ ID: 1, Nombre: 'Para validar' }, { ID: 2, Nombre: 'Para informe' }], TiposVisibilidadDistribucionInterna: [{ ID: 1, Nombre: 'Personal' }, { ID: 3, Nombre: 'Célula' }], FavoritosDelUsuario: [{ IdCelula: G2, ID: 'favsal-1', Nombre: 'SETEC SECRETARIA', ResponsableCelula: 'JEFE SECRETARIA' }] } });
@@ -126,7 +131,7 @@ await ctx.route(API + '/**', r => {
       return r.fulfill({ headers: H, json: { Visibilidades: pagina(l), TotalRegistros: l.length } }); }
     return r.fulfill({ headers: H, json: { Mensajes: [], TotalRegistros: 0 } });
   }
-  if (ruta === 'mensaje/ObtenerCuerpo') return q.modoVer !== 'true' ? r.fulfill({ status: 400, headers: H, body: '' }) : r.fulfill({ headers: H, json: { ID: q.id, ...(/0{11}5$/.test(q.id) ? { ValorTipoUso: 'Oficial', ValorTipoMensaje: 'Oficio', CreadoEn: '2026-07-24T10:00:00', Seguimiento: false, IdCelulaOrigen: '11111111-2222-3333-4444-555555555555', Autoridad: { NombreCompleto: 'JEFE <i>SIMULADO</i>', CabeceraNivel_1: 'EJÉRCITO DE TIERRA' } } : {}), UrlCarpeta: '/SMDMDMensajesDocumentos_20261105/' + q.id, Cuerpo: 'Texto completo', Destinatarios: Array.from({ length: 9 }, (_, k) => ({ ID: k, Nombre: (process.env.PRESENTA ? ['GENERAL JEFE DE LA SUIGESUR', 'JEFE DE LA SECCIÓN DE SEGURIDAD', 'JEFE DEL NEGOCIADO DE INSTALACIONES'][k % 3] + ' ' + (k + 1) : 'DESTINATARIO <b>' + k + '</b>'), TipoDestinatario: 'Autoridad' })), DestinatariosCopia: [{ Nombre: 'COPIA UNO' }], UrlCarpeta: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id, AnexosFisicos: [{}],
+  if (ruta === 'mensaje/ObtenerCuerpo') return q.modoVer !== 'true' ? r.fulfill({ status: 400, headers: H, body: '' }) : r.fulfill({ headers: H, json: { ID: q.id, ...(/0{11}5$/.test(q.id) ? { ListaSP: 'SMDMDMensajes_20261214', IdElementoSP: 905, ValorTipoUso: 'Oficial', ValorTipoMensaje: 'Oficio', CreadoEn: '2026-07-24T10:00:00', Seguimiento: false, IdCelulaOrigen: '11111111-2222-3333-4444-555555555555', Autoridad: { NombreCompleto: 'JEFE <i>SIMULADO</i>', CabeceraNivel_1: 'EJÉRCITO DE TIERRA' } } : {}), UrlCarpeta: '/SMDMDMensajesDocumentos_20261105/' + q.id, Cuerpo: 'Texto completo', Destinatarios: Array.from({ length: 9 }, (_, k) => ({ ID: k, Nombre: (process.env.PRESENTA ? ['GENERAL JEFE DE LA SUIGESUR', 'JEFE DE LA SECCIÓN DE SEGURIDAD', 'JEFE DEL NEGOCIADO DE INSTALACIONES'][k % 3] + ' ' + (k + 1) : 'DESTINATARIO <b>' + k + '</b>'), TipoDestinatario: 'Autoridad' })), DestinatariosCopia: [{ Nombre: 'COPIA UNO' }], UrlCarpeta: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id, AnexosFisicos: [{}],
     AnexosDigitales: [{ Titulo: process.env.PRESENTA ? 'Calendario de revistas 2027' : 'Informe <b>anexo</b>', Nombre: process.env.PRESENTA ? 'calendario revistas 2027.pdf' : 'informe anexo.pdf', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/informe anexo.pdf', TipoDocumento: 'Informe', TamanoMB: '0,2', Firma: 'Firmado' },
       { Titulo: process.env.PRESENTA ? 'Relación de instalaciones' : 'Datos', Nombre: process.env.PRESENTA ? 'relacion instalaciones.7z.cif' : 'datos.7z.cif', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/datos.7z.cif', TamanoMB: '0,1' }].concat(/0{11}5$/.test(q.id) ? [{ Titulo: 'Oficio', Nombre: 'oficio.docx', UrlFichero: WEB + '/SMDMDMensajesDocumentos_20261105/' + q.id + '/oficio.docx', TamanoMB: '0,1' }] : []) } });   // 04/12/2026: un Word en el mensaje 5
   if (ruta === 'mensaje/EnvioAPortafirmas' && process.env.RUB500) return r.fulfill({ status: 500, headers: H, json: { Message: 'No se ha informado la firma.' } });
@@ -1243,13 +1248,31 @@ for (const n of [0, 40]) {
   await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(200);
   if (await p.$('#aResponder')) {
     await p.evaluate(() => { window.__urlResp = ''; const o = window.open; window.open = function (u) { window.__urlResp = u; return o.apply(this, arguments); }; });
-    const [pest] = await Promise.all([ctx.waitForEvent('page'), p.click('#aResponder')]);
+    await p.click('#aResponder'); await p.waitForSelector('#redEnMensadef', { timeout: 10000 }).catch(() => 0);
+    const [pest] = await Promise.all([ctx.waitForEvent('page'), p.click('#redEnMensadef')]);
     const u = await p.evaluate(() => window.__urlResp);
     const ok = /\/SitePages\/ambito\.aspx(\?app=1)?#\/responder_mensaje\/[0-9a-f-]{36}\?idBuzonCelula=[^&]+$/i.test(u);
     console.log('responder en MENSADEF: pantalla de respuesta directa:', ok, '|', u.replace(/[0-9a-f-]{36}/gi, 'GUID').replace(/^https:\/\/[^/]+/, ''));
     if (!ok) console.log('Error: responder');
-    await pest.close(); await p.bringToFront();
+    await pest.close(); await p.bringToFront(); if (await p.$('#redCerrar')) { p.once('dialog', d => d.accept()); await p.click('#redCerrar'); await p.waitForTimeout(200); }
   } else console.log('Error: no hay botón Responder'); }
+// 14/12/2026: «↩ Responder» en SENDERO: el formulario relleno como MENSADEF (MensajeCrearRespuestaObtener) y mensaje/Responder con el original
+{ await p.fill('#buscar', 'RE-5'); await p.waitForTimeout(400); await p.click('#lista tbody tr[data-i] >> nth=0'); await p.waitForTimeout(500);
+  const comAntes = comentarios.length, nResp = red.responder.length;
+  await p.click('#aResponder'); await p.waitForSelector('#redForm', { timeout: 10000 }).catch(() => 0);
+  const titulo = await p.textContent('#redModal b'), asunto = await p.inputValue('#redAsunto').catch(() => ''), sref = await p.inputValue('#redSref').catch(() => ''), chips = await p.textContent('#redChips_dest').catch(() => '');
+  await p.fill('#redNref', 'N/RESP-1'); await p.evaluate(() => { document.getElementById('redTexto').innerHTML = '<p>Contestación de prueba</p>'; });
+  await p.click('#redRevisar'); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0); await p.click('#redGuardar');
+  await p.waitForFunction(() => /Respuesta guardada|✕/.test(((document.getElementById('redResumen') || {}).textContent || '') + ((document.getElementById('redEstado') || {}).textContent || '')), null, { timeout: 15000 }).catch(() => 0);
+  const fin = ((await p.textContent('#redResumen').catch(() => '')) || '').replace(/\s+/g, ' '), envios = red.responder.slice(nResp), ultimo = envios[envios.length - 1] || { q: {}, c: {} };
+  const com = comentarios.slice(comAntes).map(x => (x.cuerpo || {}).Comentario || '').join(' | ');
+  console.log('↩ responder: ventana', JSON.stringify(titulo), '| asunto', JSON.stringify(asunto), '| S/REF', sref, '| para', chips.replace(/\s+/g, ' ').trim(), '| envíos', envios.map(e => 'idPlantilla=' + JSON.stringify(e.q.idPlantilla)).join(', '), '| origen', ultimo.q.idMensajeOrigen && ultimo.q.idMensajeOrigen.slice(-4), 'buzón', !!ultimo.q.idBuzonCelula);
+  console.log('↩ responder: cuerpo', JSON.stringify({ dest: ultimo.c.Destinatarios, sref: ultimo.c.SREF, nref: ultimo.c.NREF, prio: ultimo.c.CodigoPrioridad, es: ultimo.c.CodigoTipoMensajeES, estado: ultimo.c.CodigoTipoEstadoMensaje, listaSP: ultimo.c.ListaSP, cuerpo: ultimo.c.Cuerpo }), '| constancia', com.slice(0, 80), '|', fin.slice(0, 70));
+  if (!/Responder/.test(titulo) || asunto !== 'RE: Mensaje 5 de <b>prueba</b>' || sref !== 'RE-001-E-26-0000005' || !/JEFE QUE LO MANDÓ/.test(chips) || envios.length !== 2 || envios[0].q.idPlantilla !== 'null' || envios[1].q.idPlantilla !== '' ||
+    !/0{11}5$/.test(ultimo.q.idMensajeOrigen || '') || !ultimo.q.idBuzonCelula || (ultimo.c.Destinatarios || [])[0]?.IDValor !== 'aut-remitente' || (ultimo.c.Destinatarios || [])[0]?.IDTipoDestinatario !== 'tipo-autoridad-guid' ||
+    ultimo.c.NREF !== 'N/RESP-1' || ultimo.c.ListaSP !== 'SMDMDMensajes_20261214' || ultimo.c.IdElementoSP !== 905 || ultimo.c.CodigoTipoMensajeES !== '2' || ultimo.c.CodigoTipoEstadoMensaje !== '1' || typeof ultimo.c.CodigoPrioridad !== 'string' || !/Contestación de prueba/.test(ultimo.c.Cuerpo || '') ||
+    !/↩ Respuesta preparada con SENDERO por PERSONA/.test(com) || !/Respuesta guardada como borrador/.test(fin)) console.log('Error: responder en SENDERO');
+  if (await p.$('#redFin')) await p.click('#redFin'); await p.waitForTimeout(300); }
 await p.fill('#buscar', ''); await p.waitForTimeout(300);
 // Informe con los filtros
 await p.selectOption('#fSitio', 'SETEC SEGURIDAD'); await p.click('#kpis [data-kpi="noleidos"]');
