@@ -324,6 +324,28 @@ if (process.env.DISENO === 'pro') {
   const ok = await cargadas(); await p.waitForTimeout(500);
   const cap = n => process.env.CAPTURA_PRO ? p.screenshot({ path: process.env.CAPTURA_PRO + '-' + n + '.png' }) : null;
   if (process.env.CAPTURA_PRO) await p.setViewportSize({ width: 1440, height: 900 });
+  // 14/12/2026 (fase 2): empieza en el Panel: avisos, indicadores, gráficas y urgentes; pulsar lleva a Bandejas ya filtrado
+  await p.waitForSelector('#dnVistas .pAten', { timeout: 10000 }).catch(() => 0); await p.waitForTimeout(300); await cap('panel');
+  const panel = await p.evaluate(() => { const v = document.getElementById('dnVistas'), t = s => [...v.querySelectorAll(s)];
+    return { en: (document.querySelector('#dnNav a.on') || {}).dataset ? document.querySelector('#dnNav a.on').dataset.dn : '', tit: document.getElementById('proTit').textContent, avisos: t('.pAviso').map(a => a.textContent.replace(/\s+/g, ' ').trim()),
+      kpis: t('.pKpi').map(a => a.textContent.replace(/\s+/g, ' ').trim()), barrasDia: t('.pDias i').length, cel: t('[data-procel]').length, est: t('[data-proest]').length, urg: t('.pTabla tr[data-dnm]').length, lista: !!document.getElementById('lista').offsetParent }; });
+  await p.click('#dnVistas [data-prokpi="noleidos"]'); await p.waitForTimeout(400);
+  const trasKpi = await p.evaluate(() => ({ en: document.querySelector('#dnNav a.on').dataset.dn, kpi: (document.querySelector('#kpis .kpi.on') || {}).dataset ? document.querySelector('#kpis .kpi.on').dataset.kpi : '', filas: document.querySelectorAll('#lista tbody tr[data-i]').length, noLeidos: document.querySelectorAll('#lista tbody tr.noleido').length }));
+  await p.click('#kpis [data-kpi="noleidos"]'); await p.waitForTimeout(300);
+  await p.click('#dnNav a[data-dn="panel"]'); await p.waitForTimeout(300); const cel1 = await p.getAttribute('#dnVistas [data-procel]', 'data-procel'); await p.click('#dnVistas [data-procel]'); await p.waitForTimeout(400);
+  const trasCel = await p.evaluate(() => ({ en: document.querySelector('#dnNav a.on').dataset.dn, sitio: document.getElementById('fSitio').value }));
+  await p.evaluate(() => { const f = document.getElementById('fSitio'); f.value = ''; f.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(300);
+  await p.click('#dnNav a[data-dn="panel"]'); await p.waitForTimeout(300); await p.click('#dnVistas .pAviso[data-dnir="firma"]'); await p.waitForTimeout(400);
+  const trasFirma = await p.evaluate(() => document.querySelector('#dnNav a.on').dataset.dn);
+  // «urgentes» = prioridad en rojo en la lista: al pulsar, la lista tiene justo esos
+  await p.click('#dnNav a[data-dn="panel"]'); await p.waitForTimeout(300); const nUrg = Number((await p.textContent('#dnVistas [data-prourg] b')).trim()); await p.click('#dnVistas [data-prourg]'); await p.waitForTimeout(400);
+  const trasUrg = await p.evaluate(() => ({ en: document.querySelector('#dnNav a.on').dataset.dn, filas: document.querySelectorAll('#lista tbody tr[data-i]').length }));
+  console.log('◆ panel: urgentes', nUrg, '→', JSON.stringify(trasUrg)); if (trasUrg.en !== 'bandejas' || !nUrg) console.log('Error: urgentes del panel');
+  await p.click('#dnNav a[data-dn="bandejas"]'); await p.waitForTimeout(400);
+  console.log('◆ panel: en', panel.en, '(' + panel.tit + ') | avisos', JSON.stringify(panel.avisos), '| indicadores', panel.kpis.length, '| barras por día', panel.barrasDia, '| células', panel.cel, '| estados', panel.est, '| urgentes', panel.urg, '| lista oculta', !panel.lista);
+  console.log('◆ panel: «No leídos» →', JSON.stringify(trasKpi), '| célula', cel1, '→', JSON.stringify(trasCel), '| aviso de firma →', trasFirma);
+  if (panel.en !== 'panel' || panel.tit !== 'Panel' || panel.avisos.length !== 3 || !/pendientes? de firma/.test(panel.avisos[0]) || !/urgentes?/.test(panel.avisos[1]) || !/sin leer/.test(panel.avisos[2]) || panel.kpis.length !== 6 || !/^Mensajes\s*\d+/.test(panel.kpis[0]) || !/^⚠[1-9]/.test(panel.avisos[1]) ||
+    panel.barrasDia < 2 || !panel.cel || !panel.est || panel.lista || trasKpi.en !== 'bandejas' || trasKpi.kpi !== 'noleidos' || trasKpi.filas !== trasKpi.noLeidos || !trasKpi.filas || trasCel.en !== 'bandejas' || trasCel.sitio !== cel1 || trasFirma !== 'firma') console.log('Error: panel del diseño profesional');
   const base = await p.evaluate(() => { const h = document.documentElement, vis = e => !!(e && e.offsetParent); return { pro: h.classList.contains('pro'), top: vis(document.getElementById('proTop')), autor: (document.querySelector('.proAutor') || {}).textContent || '',
     cabGrande: vis(document.querySelector('body > header .tit')), franja: vis(document.querySelector('body > header .franja')), filtros: vis(document.getElementById('filtros')), lat: Math.round(document.getElementById('dnLat').getBoundingClientRect().width), redactar: vis(document.getElementById('proRedactar')) }; });
   await cap('bandejas');

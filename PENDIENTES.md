@@ -400,7 +400,10 @@ autoría.
       14/12/2026: SENDERO 2026-12-14 · 1 (pruebas): diseño «◆ Profesional», FASE 1 (aprobada la maqueta): barra lateral grafito con
       «Desarrollado por el Cte. Alfredo Sánchez Sender», barra superior fija (búsqueda «/», En todo MENSADEF, periodo, filtros, ⟳),
       filtros plegables, tabla y ficha sobrias, ficha en pestañas (Resumen, Texto, Anexos, Trazabilidad, Gestión); cambio entre
-      Clásico · Actual · Profesional. Inventario: nada del clásico falta. PENDIENTE: fase 2 (Panel con gráficas) y fase 3 (resto y móvil).
+      Clásico · Actual · Profesional. Inventario: nada del clásico falta.
+      SENDERO 2026-12-14 · 2 (pruebas): FASE 2, «▦ Panel» de inicio del profesional: requiere atención (firma, urgentes = prioridad en
+      rojo de la lista, sin leer), 6 indicadores, mensajes por día/mes (entrada y salida), por célula y por estado, y urgentes y con
+      bandera; todo pulsable (lleva a Bandejas ya filtrado). PENDIENTE: fase 3 (Firma, Consultas, Informes, Administración y móvil).
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
