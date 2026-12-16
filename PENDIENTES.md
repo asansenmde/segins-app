@@ -422,6 +422,7 @@ autoría.
       carpeta temporal SIN MoverAnexos; PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}. En la
       escucha ListaGuid iba vacía con los anexos tal cual: se supone que lleva los que se QUITAN. PENDIENTE: el usuario comprueba en
       MENSADEF que el borrador de prueba conserva los anexos del original, y prueba real de una remisión desde SENDERO.
+      2026-12-16 · 2 (usuario): N/REF es la referencia propia: al remitir y al responder sale VACÍA (no se copia la de MENSADEF).
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).

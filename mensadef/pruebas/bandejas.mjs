@@ -1290,21 +1290,21 @@ for (const n of [0, 40]) {
   const comAntes = comentarios.length, nRem = red.remitir.length, nMov = red.mover.length, nSp = red.sp.length;
   const hay = !!(await p.$('#aRemitir'));
   if (hay) { await p.click('#aRemitir'); await p.waitForSelector('#redForm', { timeout: 10000 }).catch(() => 0); }
-  const titulo = hay ? await p.textContent('#redModal b') : '', asunto = await p.inputValue('#redAsunto').catch(() => ''), chips = await p.textContent('#redChips_dest').catch(() => '');
+  const titulo = hay ? await p.textContent('#redModal b') : '', nrefR = await p.inputValue('#redNref').catch(() => '?'), asunto = await p.inputValue('#redAsunto').catch(() => ''), chips = await p.textContent('#redChips_dest').catch(() => '');
   const anexosTxt = (await p.textContent('#redAnexos').catch(() => '')) || '', nIncl = await p.$$eval('#redAnexos [data-incl]:checked', l => l.length).catch(() => 0);
   await p.uncheck('#redAnexos [data-incl="1"]').catch(() => 0);
   await p.setInputFiles('#redArch', { name: 'nuevo remision.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 anexo de la remision') }).catch(() => 0);
-  await p.evaluate(() => { const s = document.querySelector('.redDest[data-k="dest"] .redFav'); if (s) { s.value = '0'; s.dispatchEvent(new Event('change')); } document.getElementById('redTexto').innerHTML = '<p>Se remite para su conocimiento</p>'; });
+  await p.evaluate(() => { const s = document.querySelector('.redDest[data-k="dest"] .redFav'); if (s) { s.value = '0'; s.dispatchEvent(new Event('change')); } document.getElementById('redTexto').innerHTML = '<p>Se remite para su conocimiento</p>'; }); await p.fill('#redNref', 'N/REM-1');
   await p.click('#redRevisar').catch(() => 0); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0);
   const resumen = ((await p.textContent('#redResumen').catch(() => '')) || '').replace(/\s+/g, ' ');
   await p.click('#redGuardar').catch(() => 0);
   await p.waitForFunction(() => /Remisión guardada/.test((document.getElementById('redResumen') || {}).textContent || '') || /✕/.test((document.getElementById('redEstado') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => 0);
   const fin = ((await p.textContent('#redResumen').catch(() => '')) || '').replace(/\s+/g, ' '), envios = red.remitir.slice(nRem), ultimo = envios[envios.length - 1] || { q: {}, c: {} }, cop = red.copiar[red.copiar.length - 1] || { q: {}, c: {} };
   const com = comentarios.slice(comAntes).map(x => (x.cuerpo || {}).Comentario || '').join(' | '), sp = red.sp.slice(nSp).join(' · ');
-  console.log('➦ remitir: botón', hay, '| ventana', JSON.stringify(titulo), '| asunto', JSON.stringify(asunto), '| para', chips.replace(/\s+/g, ' ').trim(), '| anexos del original incluidos', nIncl, JSON.stringify(anexosTxt.replace(/\s+/g, ' ').slice(0, 90)), '| resumen', /✕ sin Anexo dos/.test(resumen));
+  console.log('➦ remitir: botón', hay, '| ventana', JSON.stringify(titulo), '| asunto', JSON.stringify(asunto), '| para', chips.replace(/\s+/g, ' ').trim(), '| N/REF vacía', nrefR === '', '| anexos del original incluidos', nIncl, JSON.stringify(anexosTxt.replace(/\s+/g, ' ').slice(0, 90)), '| resumen', /✕ sin Anexo dos/.test(resumen));
   console.log('➦ remitir: envío', JSON.stringify({ q: Object.keys(ultimo.q).sort(), origen: (ultimo.q.idMensajeOrigen || '').slice(-4), dest: (ultimo.c.Destinatarios || []).length, ext: ultimo.c.DestinatarioExterno, listaSP: ultimo.c.ListaSP, es: ultimo.c.CodigoTipoMensajeES }),
     '| SharePoint', sp.slice(0, 160), '| MoverAnexos', red.mover.length - nMov, '| copiar', JSON.stringify({ orig: (cop.q.idMensajeOriginal || '').slice(-4), nuevo: (cop.q.idMensajeRespuesta || '').slice(-4), c: cop.c }), '| constancia', com.slice(0, 60), '|', fin.slice(0, 80), '| estado', await p.textContent('#redEstado').catch(() => ''), '| errs', errs.slice(-3).join(' ; '));
-  if (!hay || !/Remitir/.test(titulo) || asunto !== 'Mensaje 5 de <b>prueba</b>' || nIncl !== 2 || !/Anexo <i>uno<\/i>/.test(anexosTxt) || !/✕ sin Anexo dos/.test(resumen) || envios.length !== 1 || 'idPlantilla' in ultimo.q ||
+  if (!hay || !/Remitir/.test(titulo) || nrefR !== '' || asunto !== 'Mensaje 5 de <b>prueba</b>' || nIncl !== 2 || !/Anexo <i>uno<\/i>/.test(anexosTxt) || !/✕ sin Anexo dos/.test(resumen) || envios.length !== 1 || 'idPlantilla' in ultimo.q ||
     !/0{11}5$/.test(ultimo.q.idMensajeOrigen || '') || !ultimo.q.idBuzonCelula || !(ultimo.c.Destinatarios || []).length || ultimo.c.DestinatarioExterno !== null || ultimo.c.ListaSP !== 'SMDMDMensajes_20261214' || ultimo.c.CodigoTipoMensajeES !== '2' ||
     !/archivo nuevo remision\.pdf .*SMDMDDocumentosTemporales\/int-m/.test(sp) || red.mover.length !== nMov || !/0{11}5$/.test(cop.q.idMensajeOriginal || '') || !/0{11}3$/.test(cop.q.idMensajeRespuesta || '') ||
     JSON.stringify(cop.c) !== JSON.stringify({ ListaGuid: ['guid-an-2'] }) || !/➦ Remisión preparada con SENDERO por PERSONA/.test(com) || !/Remisión guardada como borrador/.test(fin)) console.log('Error: remitir en SENDERO');
