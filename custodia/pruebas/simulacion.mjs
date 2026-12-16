@@ -117,6 +117,12 @@ async function enrutar(page, S) {
       if ((m = /^roleassignments\/removeroleassignment\(principalid=(\d+),roledefid=(\d+)\)$/.exec(acc2))) {
         const a = l.asig[m[1]] || []; l.asig[m[1]] = a.filter(x => x !== +m[2]); if (!l.asig[m[1]].length) delete l.asig[m[1]]; return ok204();
       }
+      if ((m = /^RootFolder\/Files\/add\(url='(.+?)',overwrite=true\)$/.exec(acc2))) {
+        const ref = l.ruta + '/' + m[1], x = l.items.find(y => y.FileRef === ref);
+        if (x) x.Modified = '2026-12-17T10:00:00Z'; else l.items.push({ Id: Math.max(0, ...l.items.map(y => y.Id)) + 1, FileLeafRef: m[1], FileRef: ref, FSObjType: 0, Modified: '2026-12-17T10:00:00Z', unica: false, asig: null });
+        S.subidos[ref] = cuerpo; return r.fulfill({ status: 200, json: { d: { ServerRelativeUrl: ref } } });
+      }
+      if ((m = /^items\((\d+)\)\/recycle$/.exec(acc2))) { const x = l.items.find(y => y.Id === +m[1]); l.items = l.items.filter(y => y !== x); delete S.subidos[x.FileRef]; return r.fulfill({ json: { d: { Recycle: 'x' } } }); }
       if ((m = /^items\((\d+)\)\/(.*)$/.exec(acc2))) {
         const x = l.items.find(y => y.Id === +m[1]), a2 = m[2];
         if (/^breakroleinheritance/.test(a2)) { x.unica = true; x.asig = copia(asigDe(w, l)); return ok204(); }
@@ -171,8 +177,8 @@ for (const modo of MODOS) {
   ok(/SANCHEZ SENDER/.test(await page.locator('#quien').textContent()), 'Sabe quién eres');
   ok(await tarjeta('Documentos compartidos').locator('text=Abierta').count() === 1, 'Documentos compartidos empieza abierta');
   ok(await tarjeta('Documentos compartidos').locator('text=ADMINISTRADOR COLECCION').count() === 1, 'Avisa del administrador de la colección (no se le puede cerrar)');
-  ok(await page.locator('b:text("raro")').count() === 0 && await page.locator('text=<b>raro</b>.html').count() === 1, 'Los nombres de archivo se escapan');
-  ok(await tarjeta('Documentos compartidos').locator('tr', { hasText: 'informe.docx' }).count() === 0, 'Solo lista las páginas .html; los demás documentos se cuentan aparte');
+  ok(await page.locator('b:text("raro")').count() === 0 && await page.locator('text=<b>raro</b>.html').count() >= 1, 'Los nombres de archivo se escapan');
+  ok(await tarjeta('Documentos compartidos').locator('tr:has(button[data-soloyo])', { hasText: 'informe.docx' }).count() === 0, 'Solo lista las páginas .html; los demás documentos se cuentan aparte');
   const antes = efectivo(S, jige, dc, 11);
   ok((antes & FORMULARIOS) !== 0, 'Antes: el compañero con Control total ve la carpeta');
 
@@ -243,6 +249,22 @@ for (const modo of MODOS) {
   ok(!portal.items.length, '«Quitar» manda la puente a la papelera');
   await page.waitForSelector('#toast:has-text("enviada a la papelera")');
   if (process.env.CAPTURAS) await page.screenshot({ path: new URL('./custodia.png', import.meta.url).pathname, fullPage: true });
+
+  // Gestionar archivos desde aquí
+  const tdc = tarjeta('Documentos compartidos');
+  ok(await tdc.locator('text=📂 Abrir la carpeta (solo tú)').count() === 1, 'Enlace para que tú abras la carpeta cerrada');
+  await tdc.locator('input[data-subir]').setInputFiles([{ name: 'nueva.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><title>Aplicación nueva</title>NUEVA') },
+    { name: 'cesion.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><title>Cesión de imágenes · IGE</title>CESION V2') }]);
+  await page.waitForSelector('#toast:has-text("2 archivos subidos")');
+  ok(S.subidos[JIGE + '/Documentos compartidos/cesion.html'] === '<!doctype html><title>Cesión de imágenes · IGE</title>CESION V2', 'Sube y reemplaza una aplicación (avisando antes de reemplazar)');
+  ok(dc.items.filter(x => x.FileLeafRef === 'cesion.html').length === 1, 'El reemplazo no duplica el archivo');
+  ok(!!S.subidos[JIGE + '/Portal/nueva.html'] && /<title>Aplicación nueva<\/title>/.test(S.subidos[JIGE + '/Portal/nueva.html']), 'A la .html nueva se le crea su dirección camuflada');
+  ok((efectivo(S, jige, dc, 11) & FORMULARIOS) === 0, 'Lo subido sigue la regla de la carpeta cerrada');
+  ok(await tdc.locator('details[data-detarch][open]').count() === 1, 'La lista de archivos se queda abierta tras subir');
+  ok(await tdc.locator('a[download="informe.docx"]').count() === 1, 'Se puede descargar cualquier archivo');
+  await dosVeces(tdc.locator('tr', { hasText: 'nueva.html' }).locator('button[data-borrar]'));
+  await page.waitForSelector('#toast:has-text("papelera del sitio")');
+  ok(!dc.items.some(x => x.FileLeafRef === 'nueva.html') && !S.subidos[JIGE + '/Portal/nueva.html'], 'A la papelera, y su dirección camuflada también');
 
   // Añadir otra biblioteca pegando su dirección
   await page.fill('#nueva', 'https://colabora.mdef.es/et/jige/colaborativo/Otra%20biblioteca/Forms/AllItems.aspx');
