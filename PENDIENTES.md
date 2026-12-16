@@ -416,6 +416,12 @@ autoría.
       SENDERO 2026-12-14 · 7 (pruebas), pedido por el usuario (escucha v9 del borrado): «🗑 Eliminar borrador» en la ficha de los
       borradores de salida, con confirmación: DELETE mensaje/Borrar?id&emailUsuario&idCelula&urlColeccionSitio. En la misma escucha
       se vio «Remitir» (MensajeCrearRemisionObtener, mensaje/Remitir, CopiarAnexosATemporal): por si se pide más adelante.
+      SENDERO 2026-12-16 · 1 (pruebas), pedido por el usuario («y la opción de reenviar», escucha v9 completa): «➦ Remitir» en la
+      ficha de entrada: MensajeCrearRemisionObtener rellena asunto, S/REF, N/REF y los anexos del original (casilla «incluir» en cada
+      uno); destinatarios a elegir; POST mensaje/Remitir?idMensajeOrigen&idBuzonCelula (enlazada al original); anexos nuevos a la
+      carpeta temporal SIN MoverAnexos; PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}. En la
+      escucha ListaGuid iba vacía con los anexos tal cual: se supone que lleva los que se QUITAN. PENDIENTE: el usuario comprueba en
+      MENSADEF que el borrador de prueba conserva los anexos del original, y prueba real de una remisión desde SENDERO.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).

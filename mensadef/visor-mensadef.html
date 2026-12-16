@@ -425,6 +425,7 @@
   .barra-ficha .gr-psit { background: linear-gradient(180deg, #1d5fa8, #12315a) !important; border-bottom: 3px solid #c9a84c !important; }
   .barra-ficha .gr-rub { background: linear-gradient(180deg, #7a4fb5, #4a2a78) !important; }
   .barra-ficha .gr-resp { background: linear-gradient(180deg, #2f7f8f, #1b5561) !important; }
+  .barra-ficha .gr-remi { background: linear-gradient(180deg, #3f7a4f, #24502f) !important; }
   .barra-ficha .gr-dist { background: linear-gradient(180deg, #8a6a12, #5c460a) !important; }
   .barra-ficha .gr-rub.seguro { background: linear-gradient(180deg, #d9822b, #a85a12) !important; }
   .barra-ficha .utiles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -553,7 +554,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-14 · 7';
+  var VERSION = '2026-12-16 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -2786,6 +2787,8 @@
       // 13/11/2026 (propuesta A): las tres acciones de tramitar en grande y, debajo, las utilidades pequeñas
       '<div class="grandes"><button type="button" class="gr gr-meta" id="aColabora" disabled title="Abre el Gestor de Tareas (META) con el alta rellena"><span class="i">➜</span><span>Tarea en META<small>expediente y responsable</small></span></button>' +
       (m._api && m._x && m._x.__es !== 'Salida' ? '<button type="button" class="gr gr-resp" id="aResponder" title="Prepara la respuesta como borrador en MENSADEF, rellena como lo hace MENSADEF (también se puede responder en MENSADEF desde el formulario)"><span class="i">↩</span><span>Responder<small>prepara el borrador</small></span></button>' : '') +
+      // 16/12/2026 (usuario): «Remitir» desde SENDERO, como la respuesta (borrador enlazado con el original y sus anexos)
+      (m._api && m._x && m._x.__es !== 'Salida' ? '<button type="button" class="gr gr-remi" id="aRemitir" title="Prepara la remisión como borrador en MENSADEF, con los anexos del original (también se puede remitir en MENSADEF desde el formulario)"><span class="i">➦</span><span>Remitir<small>prepara el borrador</small></span></button>' : '') +
       (esBorradorSalida(m) ? '<button type="button" class="gr gr-dist" id="aModificar" title="Cambia el texto, los destinatarios o los anexos del borrador (queda constancia)"><span class="i">✏</span><span>Modificar<small>el borrador</small></span></button>' : '') +
       (puedePasarCelula(m) ? '<button type="button" class="gr gr-dist" id="aPasarCel" title="Pasa el borrador a una de tus células favoritas (queda constancia)"><span class="i">➡</span><span>Pasar a la célula<small>el borrador</small></span></button>' : '') +
       (puedeDistribuir(m) ? '<button type="button" class="gr gr-dist" id="aDistribuir" title="Distribuye el mensaje a una o varias células; queda constancia de quién lo decreta"><span class="i">↪</span><span>Distribuir<small>a otras células</small></span></button>' : '') +
@@ -2820,6 +2823,7 @@
     // 14/12/2026 (pedido por el usuario): «Responder» prepara la respuesta en SENDERO (borrador enlazado al original, como MENSADEF);
     // «Responder en MENSADEF» sigue en el propio formulario
     if ($('aResponder')) $('aResponder').addEventListener('click', function () { if (REDACTAR && apiCtx && m.MensajeId) ventanaRedactar(null, m); else responderEnMensadef(m); });
+    if ($('aRemitir')) $('aRemitir').addEventListener('click', function () { if (REDACTAR && apiCtx && m.MensajeId) ventanaRedactar(null, m, 'remitir'); else localizarEnMensadef(m); });
     pintarColabora(m); pintarComentario(m); if (m._api && apiCtx) pintarTraza(m, $('cajaTraza')); if (DISENO === 'pro') fichaPestanas(); setTimeout(fijarBarra, 0);
     try { reagruparFicha(); } catch (e) { /* diseño nuevo */ }
     if ($('leidoBtn')) $('leidoBtn').addEventListener('click', function () { cambiarLeido(m, m._leido === false); });
@@ -3235,7 +3239,8 @@
     });
   }
   // Sube los anexos a la carpeta temporal del mensaje y se los une (MoverAnexos)
-  function subirAnexos(idMensaje, carpeta, archivos, avance) {
+  // sinMover (remisión, 16/12/2026): MENSADEF no llama a MoverAnexos; los une CopiarAnexosATemporal
+  function subirAnexos(idMensaje, carpeta, archivos, avance, sinMover) {
     if (!archivos.length) return Promise.resolve([]);
     // 11/12/2026 (prueba real: «Server relative urls must start with SPWeb.ServerRelativeUrl»): la dirección de la carpeta que da
     // MENSADEF (CarpetaTemporalUrl) no se usa tal cual; se toma solo el nombre de la carpeta y se pone bajo el sitio del ámbito,
@@ -3263,6 +3268,7 @@
       }); }, Promise.resolve());
     }).then(function () {
       if (fallos.length === archivos.length) throw new Error('no se ha podido subir ningún anexo: ' + fallos.join('; '));
+      if (sinMover) return fallos;
       if (avance) avance('Uniendo los anexos al mensaje…');
       return escribirApi('mensaje/MoverAnexos', qUsuario() + '&id=' + encodeURIComponent(idMensaje), '{}', 'unir los anexos al mensaje', 'PUT').then(function () { return fallos; });
     });
@@ -3290,25 +3296,32 @@
   // m = borrador que se modifica; orig = mensaje al que se responde (14/12/2026, escucha v9 de «Responder»:
   // GET mensaje/MensajeCrearRespuestaObtener?idMensaje → {SREF, NREF, Asunto, IdAutoridad, Autoridad, IdTipoDestinatario} y
   // POST mensaje/Responder?idMensajeOrigen&idBuzonCelula&idPlantilla con el borrador → {ID, IdMensaje, CarpetaTemporalUrl})
-  function ventanaRedactar(m, orig) {
+  // modo 'remitir' (16/12/2026, escucha v9 de «Remitir»): GET mensaje/MensajeCrearRemisionObtener?idMensaje → {Asunto, SREF, NREF,
+  // MensajeAnexosDigitalesList}; POST mensaje/Remitir?idMensajeOrigen&idBuzonCelula (sin idPlantilla) → {ID, IdMensaje, CarpetaTemporalUrl};
+  // los anexos nuevos se suben a la carpeta temporal (sin MoverAnexos) y PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta
+  // {ListaGuid} pega los del original. En la escucha, con los anexos tal cual, ListaGuid iba vacía: se entiende que lleva los que se quitan.
+  function ventanaRedactar(m, orig, modo) {
+    var remi = !!(orig && modo === 'remitir');
     var viejo = $('redModal'); if (viejo) viejo.parentNode.removeChild(viejo);
     var v = document.createElement('div'); v.id = 'redModal';
     v.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 12px';
     v.innerHTML = '<div class="card" style="max-width:1400px;width:96vw;margin:0;box-shadow:0 12px 40px rgba(0,0,0,.35)"><div style="display:flex;gap:8px;align-items:center;border-bottom:2px solid #12315a;padding-bottom:8px;margin-bottom:10px">' +
-      '<b style="color:#12315a">' + (m ? '✏ Modificar el borrador' : orig ? '↩ Responder' : '✍ Redactar oficio') + '</b>' + (orig ? '<button type="button" id="redEnMensadef" class="small" title="Abre la pantalla de respuesta de MENSADEF, como antes">↗ Responder en MENSADEF</button>' : '') + '<span class="small muted">· queda como <b>borrador</b> en MENSADEF; SENDERO no envía ni registra</span><button type="button" id="redCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
+      '<b style="color:#12315a">' + (m ? '✏ Modificar el borrador' : remi ? '➦ Remitir' : orig ? '↩ Responder' : '✍ Redactar oficio') + '</b>' + (remi ? '<button type="button" id="redEnMensadef" class="small" title="Abre el mensaje en MENSADEF para remitirlo allí">↗ Remitir en MENSADEF</button>' : orig ? '<button type="button" id="redEnMensadef" class="small" title="Abre la pantalla de respuesta de MENSADEF, como antes">↗ Responder en MENSADEF</button>' : '') + '<span class="small muted">· queda como <b>borrador</b> en MENSADEF; SENDERO no envía ni registra</span><button type="button" id="redCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
       '<div id="redCuerpo" class="muted">Cargando las listas de MENSADEF…</div></div>';
     document.body.appendChild(v);
     var cerrar = function () { if (v.parentNode) v.parentNode.removeChild(v); document.removeEventListener('keydown', tecla, true); };
     var tecla = function (e) { if (e.key === 'Escape' && !($('redGuardar') && $('redGuardar').disabled)) { e.stopPropagation(); if (confirm('¿Cerrar sin guardar?')) cerrar(); } };
     document.addEventListener('keydown', tecla, true);
     $('redCerrar').addEventListener('click', function () { if (!$('redForm') || confirm('¿Cerrar sin guardar?')) cerrar(); });
-    if (orig && $('redEnMensadef')) $('redEnMensadef').addEventListener('click', function () { responderEnMensadef(orig); });
+    if (orig && $('redEnMensadef')) $('redEnMensadef').addEventListener('click', function () { if (remi) localizarEnMensadef(orig); else responderEnMensadef(orig); });
     var cuerpoP = m ? pedirApi('mensaje/ObtenerCuerpo', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, id: m.MensajeId, modoVer: 'false' }) : Promise.resolve(null);
-    var respP = orig ? Promise.all([pedirApi('mensaje/MensajeCrearRespuestaObtener', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, idMensaje: orig.MensajeId }), cuerpoCompleto(orig).catch(function () { return {}; })]) : Promise.resolve(null);
+    var respP = orig ? Promise.all([pedirApi(remi ? 'mensaje/MensajeCrearRemisionObtener' : 'mensaje/MensajeCrearRespuestaObtener', { emailUsuario: apiCtx.email, urlColeccionSitio: apiCtx.url, idMensaje: orig.MensajeId }), cuerpoCompleto(orig).catch(function () { return {}; })]) : Promise.resolve(null);
     Promise.all([cargarDatosRed(), cuerpoP, miNombre(), respP]).then(function (r) {
       var D = r[0][0], favs = r[0][1], listas = r[0][2], j = r[1], yo = r[2], rp = r[3] ? (r[3][0] || {}) : null, oc = r[3] ? (r[3][1] || {}) : {};
       // La respuesta, rellena como en MENSADEF: asunto, S/REF, N/REF y la autoridad que lo mandó
-      if (rp) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: rp.NREF, Destinatarios: rp.IdAutoridad ? [{ Nombre: rp.Autoridad, IdTipoDestinatario: rp.IdTipoDestinatario, IDValor: rp.IdAutoridad }] : [], DestinatariosCopia: [], esRespuesta: true };
+      var anexosOr = remi && rp ? (rp.MensajeAnexosDigitalesList || []).filter(Boolean) : [], quitarOr = {};
+      if (rp && remi) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: rp.NREF, Destinatarios: [], DestinatariosCopia: [], esRespuesta: true };
+      else if (rp) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: rp.NREF, Destinatarios: rp.IdAutoridad ? [{ Nombre: rp.Autoridad, IdTipoDestinatario: rp.IdTipoDestinatario, IDValor: rp.IdAutoridad }] : [], DestinatariosCopia: [], esRespuesta: true };
       var sel = function (id, l, actual, vacio) { return '<select id="' + id + '">' + (vacio ? '<option value="">' + vacio + '</option>' : '') + l.map(function (x) { return '<option value="' + esc(x.ID != null ? x.ID : x.IdCelula) + '"' + (String(x.ID != null ? x.ID : x.IdCelula) === String(actual) ? ' selected' : '') + '>' + esc(x.Nombre || x.NombreCompleto || '') + '</option>'; }).join('') + '</select>'; };
       var cels = (D.Celulas || []).filter(function (c) { return c && !c.Deshabilitada; }), auts = (D.AutoridadesFirma || []).filter(function (a) { return a && !a.Deshabilitada; });
       if (!cels.length || !auts.length) { $('redCuerpo').innerHTML = '<p class="mal">MENSADEF no te da células o autoridades con las que redactar.</p>'; return; }
@@ -3429,8 +3442,9 @@
       pintarChips();
       // Anexos: los que ya tiene (se pueden quitar) y los nuevos (con su título)
       var pintarAnexos = function () {
-        $('redAnexos').innerHTML = anexosYa.map(function (a, i) { return '<div><label class="check"><input type="checkbox" data-quitar="' + i + '"' + (quitar[i] ? ' checked' : '') + '> quitar</label> ' + esc(a.Titulo || a.Nombre || 'anexo') + ' <span class="muted">(ya en el mensaje)</span></div>'; }).join('') +
+        $('redAnexos').innerHTML = anexosOr.map(function (a, i) { return '<div><label class="check"><input type="checkbox" data-incl="' + i + '"' + (quitarOr[i] ? '' : ' checked') + '> incluir</label> ' + esc(a.Titulo || a.Nombre || 'anexo') + ' <span class="muted">(del mensaje original)</span></div>'; }).join('') + anexosYa.map(function (a, i) { return '<div><label class="check"><input type="checkbox" data-quitar="' + i + '"' + (quitar[i] ? ' checked' : '') + '> quitar</label> ' + esc(a.Titulo || a.Nombre || 'anexo') + ' <span class="muted">(ya en el mensaje)</span></div>'; }).join('') +
           nuevos.map(function (a, i) { return '<div>＋ <input data-tit="' + i + '" value="' + esc(a.titulo) + '" size="40" title="Título del anexo"> <span class="muted">' + esc(a.file.name) + ' · ' + (a.file.size > 1048576 ? (a.file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(a.file.size / 1024)) + ' KB') + '</span> <a href="#" data-qn="' + i + '">✕</a></div>'; }).join('');
+        Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-incl]'), function (c) { c.addEventListener('change', function () { quitarOr[+c.getAttribute('data-incl')] = !c.checked; }); });
         Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-quitar]'), function (c) { c.addEventListener('change', function () { quitar[+c.getAttribute('data-quitar')] = c.checked; }); });
         Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-tit]'), function (c) { c.addEventListener('input', function () { nuevos[+c.getAttribute('data-tit')].titulo = c.value; }); });
         Array.prototype.forEach.call($('redAnexos').querySelectorAll('[data-qn]'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); nuevos.splice(+a.getAttribute('data-qn'), 1); pintarAnexos(); }); });
@@ -3461,7 +3475,7 @@
         $('redResumen').innerHTML = '<p><b>Comprueba antes de guardar en MENSADEF</b> (queda como <b>borrador</b>; no se envía):</p><dl class="ficha-campos">' +
           [['Célula de origen', txt('redCel')], ['Firma', txt('redAut') + ' · ' + txt('redDel')], ['Tipo · uso · prioridad', txt('redTipo') + ' · ' + txt('redUso') + ' · ' + txt('redPrio')],
             ['Destinatarios', x.dest.map(function (d) { return d.nombre; }).join(' · ')], ['Con copia', x.copia.map(function (d) { return d.nombre; }).join(' · ')], ['S/REF', x.sref], ['N/REF', x.nref], ['Asunto', x.asunto],
-            ['Anexos', nuevos.map(function (a) { return '＋ ' + a.titulo; }).concat(anexosYa.filter(function (a, i) { return quitar[i]; }).map(function (a) { return '✕ quitar ' + (a.Titulo || a.Nombre); })).join(' · ')]]
+            ['Anexos', anexosOr.map(function (a, i) { return (quitarOr[i] ? '✕ sin ' : '➦ ') + (a.Titulo || a.Nombre || 'anexo'); }).concat(nuevos.map(function (a) { return '＋ ' + a.titulo; })).concat(anexosYa.filter(function (a, i) { return quitar[i]; }).map(function (a) { return '✕ quitar ' + (a.Titulo || a.Nombre); })).join(' · ')]]
             .filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
           '<div style="border:1px solid #d3dce8;border-radius:8px;padding:8px;max-height:220px;overflow:auto;background:#fff">' + x.texto + '</div>' +
           '<div class="acciones" style="margin-top:10px"><button type="button" id="redVolver">← Volver a editar</button><button type="button" class="prim" id="redGuardar">💾 ' + (m ? 'Guardar los cambios' : 'Guardar el borrador') + ' en MENSADEF</button><span id="redEstado" class="small"></span></div>';
@@ -3482,7 +3496,15 @@
           var probar = function (vs) { return escribirApi('mensaje/Responder', base + '&idPlantilla=' + encodeURIComponent(vs[0]), cuerpo, 'responder este mensaje').catch(function (e) { if (vs.length > 1 && /HTTP 400/.test(e.message || '')) return probar(vs.slice(1)); throw e; }); };
           return probar(['null', '', '0']);
         };
-        var paso = m ? Promise.resolve(j) : (estado(orig ? 'Preparando la respuesta en MENSADEF…' : 'Creando el borrador en MENSADEF…'), (orig ? responder() : escribirApi('mensaje/Crear', qUsuario(), JSON.stringify({
+        // Remisión: POST mensaje/Remitir con el mensaje de origen y su bandeja, como la respuesta pero sin plantilla
+        var remitir = function () {
+          return escribirApi('mensaje/Remitir', qUsuario() + '&idMensajeOrigen=' + encodeURIComponent(orig.MensajeId) + '&idBuzonCelula=' + encodeURIComponent(orig._idBuzon || ''), JSON.stringify({
+            Asunto: x.asunto, Comentario: '', CodigoPrioridad: String(x.prio), CodigoTipoEstadoMensaje: '1', CodigoTipoMensaje: String(x.tipo), CodigoTipoUso: String(x.uso),
+            IdAutoridad: x.aut, IdCelulaOrigen: x.cel, SREF: x.sref, NREF: x.nref, Cuerpo: x.texto, CodigoTipoMensajeES: '2', ListaSP: oc.ListaSP || '', IdElementoSP: oc.IdElementoSP || 0, CreadoPor: apiCtx.idUsuario,
+            DestinatarioExterno: null, Destinatarios: x.dest.map(paraGuardar), DestinatariosCopia: x.copia.map(paraGuardar), AnexosFisicos: [], Seguimiento: false, IdDelegado: x.idDelegado, IdMotivo: x.idMotivo, IdUsuarioAccidental: null, EsSuplencia: false }), 'remitir este mensaje');
+        };
+        var avisoOr = '';
+        var paso = m ? Promise.resolve(j) : (estado(remi ? 'Preparando la remisión en MENSADEF…' : orig ? 'Preparando la respuesta en MENSADEF…' : 'Creando el borrador en MENSADEF…'), (remi ? remitir() : orig ? responder() : escribirApi('mensaje/Crear', qUsuario(), JSON.stringify({
           Asunto: x.asunto, DestinatarioExterno: null, Destinatarios: x.dest.map(paraCrear), DestinatariosCopia: x.copia.map(paraCrear), CodigoTipoEstadoMensaje: 1,
           CodigoTipoMensaje: Number(x.tipo), CodigoTipoUso: Number(x.uso), IdAutoridad: x.aut, CodigoTipoMensajeES: 2, CreadoPor: apiCtx.idUsuario, AnexosFisicos: [],
           IdDelegado: x.idDelegado, IdMotivo: x.idMotivo, IdUsuarioAccidental: null, EsSuplencia: false, IdCelulaOrigen: x.cel, Cuerpo: x.texto, SREF: x.sref, NREF: x.nref }), 'crear el borrador')).then(function (rr) {
@@ -3504,13 +3526,22 @@
             if (rr && (rr.Correcto === false || rr.correcto === false)) throw new Error(rr.MensajeInformativo || 'MENSADEF no lo ha aceptado');
           });
         }).then(function () {
-          return subirAnexos(idMensaje, carpeta || ficha.ID || idInterno, nuevos, estado);
+          return subirAnexos(idMensaje, carpeta || ficha.ID || idInterno, nuevos, estado, remi);
+        }).then(function (fallosAnexos) {
+          if (!remi) return fallosAnexos;
+          estado('Pegando los anexos del mensaje original…');
+          var fuera = anexosOr.filter(function (a, i) { return quitarOr[i]; }).map(function (a) { return a.Id || a.ID || a.Nombre; });
+          return escribirApi('mensaje/CopiarAnexosATemporal', qUsuario() + '&idMensajeOriginal=' + encodeURIComponent(orig.MensajeId) + '&idMensajeRespuesta=' + encodeURIComponent(idMensaje),
+            JSON.stringify({ ListaGuid: fuera }), 'pegar los anexos del original', 'PUT').then(function (rr) {
+            if (rr && (rr.Correcto === false || rr.correcto === false)) throw new Error(rr.MensajeInformativo || 'MENSADEF no lo ha aceptado');
+          }).catch(function (e) { avisoOr = e.message || String(e); }).then(function () { return fallosAnexos; });
         }).then(function (fallosAnexos) {
           estado('Dejando constancia…');
-          return comentarEnMensadef({ MensajeId: idMensaje }, firmaConst(m ? '✏ Modificado' : orig ? '↩ Respuesta preparada' : '✍ Redactado')).catch(function () { return null; }).then(function () { return fallosAnexos; });
+          return comentarEnMensadef({ MensajeId: idMensaje }, firmaConst(m ? '✏ Modificado' : remi ? '➦ Remisión preparada' : orig ? '↩ Respuesta preparada' : '✍ Redactado')).catch(function () { return null; }).then(function () { return fallosAnexos; });
         }).then(function (fallosAnexos) {
           if (m) { m._asunto = x.asunto; m._traza = null; m._cuerpoCompleto = null; }
-          $('redResumen').innerHTML = '<p class="bien">✔ ' + (m ? 'Cambios guardados' : orig ? 'Respuesta guardada como borrador' : 'Borrador creado') + ' en MENSADEF' + (nuevos.length ? ' con ' + (nuevos.length - (fallosAnexos || []).length) + ' anexo(s)' : '') + '.</p>' +
+          $('redResumen').innerHTML = '<p class="bien">✔ ' + (m ? 'Cambios guardados' : remi ? 'Remisión guardada como borrador' : orig ? 'Respuesta guardada como borrador' : 'Borrador creado') + ' en MENSADEF' + (nuevos.length ? ' con ' + (nuevos.length - (fallosAnexos || []).length) + ' anexo(s)' : '') + '.</p>' +
+            (avisoOr ? '<p class="mal">No se pudieron pegar los anexos del mensaje original: ' + esc(avisoOr) + '. Revísalos en MENSADEF.</p>' : '') +
             ((fallosAnexos || []).length ? '<p class="mal">No se pudieron subir: ' + esc(fallosAnexos.join('; ')) + '. Añádelos en MENSADEF.</p>' : '') +
             '<p class="small muted">Queda constancia en sus comentarios. Ahora puedes pasarlo a la célula y, después, a firma.</p><div id="redSig"></div>' +
             '<div class="acciones"><button type="button" id="redPasar">➡ Pasar a la célula</button><button type="button" id="redFirma">✍ Pasar a firma</button><button type="button" class="prim" id="redFin">Cerrar</button></div>';
@@ -4191,6 +4222,7 @@
     'html.pro #detalle .grandes .gr:hover:not(:disabled){filter:brightness(1.12)}',
     'html.pro #detalle .grandes .gr:disabled{opacity:.55}',
     'html.pro #detalle .grandes .gr-resp{--c:#0f6b66;--cs:#e3f3f1}',
+    'html.pro #detalle .grandes .gr-remi{--c:#2f6b3f;--cs:#e6f2e8}',
     'html.pro #detalle .grandes .gr-dist{--c:#8a6a14;--cs:#f6efdc}',
     // 14/12/2026 (usuario: «las banderas vienen sin colores»): el selector con el color de la bandera puesta, y cada opción con el suyo
     'html.pro #selBandera{border-radius:8px!important;font-weight:700!important}',
@@ -4665,7 +4697,7 @@
     if (!esDn() || !$('dnLat')) return;
     var p2 = document.querySelector('#detalle .piso2'); if (!p2 || p2.querySelector('.dnGrupos')) return;
     var g = document.createElement('div'); g.className = 'dnGrupos';
-    var grupos = [['Tramitar', ['aModificar', 'aPasarCel', 'aDistribuir', 'aResponder', 'aRubrica', 'irRubrica']], ['Seguimiento', ['aColabora', 'aPunto', 'verDet', 'leidoBtn', 'selBandera']], ['Compartir', ['porCorreo', 'imprimirMsg', 'copiarTarea']]];
+    var grupos = [['Tramitar', ['aModificar', 'aPasarCel', 'aDistribuir', 'aResponder', 'aRemitir', 'aRubrica', 'irRubrica']], ['Seguimiento', ['aColabora', 'aPunto', 'verDet', 'leidoBtn', 'selBandera']], ['Compartir', ['porCorreo', 'imprimirMsg', 'copiarTarea']]];
     grupos.forEach(function (gr) {
       var d = document.createElement('div'); d.className = 'dnGr'; d.innerHTML = '<b>' + gr[0] + '</b><div class="dnAcc"></div>';
       gr[1].forEach(function (id) { var e = $(id); if (e) d.querySelector('.dnAcc').appendChild(e); });

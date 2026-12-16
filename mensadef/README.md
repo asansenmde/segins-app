@@ -584,3 +584,8 @@ con el formato *verbose* de SharePoint 2013.
   `POST mensajeDistribucionInternaSalida/Crear`; «✍ Pasar a firma» = `mensaje/EnvioAPortafirmas`. El texto se limpia en un
   documento inerte (solo p, br, b, i, u, listas). Constancia en comentarios: «✍ Redactado / ✏ Modificado / ➡ Pasado a … con
   SENDERO por NOMBRE el …». Escuchar MENSADEF v9: describe formularios con archivos (sin nombres ni contenido).
+- **2026-12-16 · 1: «➦ Remitir»** en la ficha de los mensajes de entrada (escucha v9): `mensaje/MensajeCrearRemisionObtener?idMensaje`
+  rellena asunto, S/REF, N/REF y los anexos del original (casilla «incluir»); `POST mensaje/Remitir?idMensajeOrigen&idBuzonCelula`
+  (sin plantilla) crea el borrador enlazado; los anexos nuevos se suben a la carpeta temporal sin `MoverAnexos` y
+  `PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}` pega los del original (`ListaGuid` = los que
+  se quitan; vacía = todos, pendiente de confirmar en real). Constancia: «➦ Remisión preparada con SENDERO por …».
