@@ -225,29 +225,17 @@ for (const modo of MODOS) {
   await esperar(async () => !inc.unica, 'heredar');
   ok(!inc.unica, '«Como la biblioteca» le devuelve los permisos de la biblioteca');
 
-  // Dirección camuflada
-  await fila('cesion.html').locator('button[data-camuflar]').click();
-  await esperar(async () => await fila('cesion.html').locator('button[data-copiar]').count() === 1, 'camuflar');
-  const portal = jige.listas.find(l => l.Title === 'Portal');
-  ok(portal && portal.Hidden && !portal.unica, 'Crea la biblioteca «Portal» (oculta y con los permisos del sitio)');
-  const puente = S.subidos[JIGE + '/Portal/cesion.html'] || '';
-  ok(/<title>Cesión de imágenes · IGE<\/title>/.test(puente), 'La puente lleva el título de la aplicación');
-  ok(!/Documentos compartidos|cesion\.html/i.test(puente), 'En el código de la puente no se lee la dirección real');
-  ok(await fila('cesion.html').locator('a', { hasText: 'colabora.mdef.es/et/jige/colaborativo/Portal/cesion.html' }).count() === 1, 'Muestra la dirección camuflada para darla a los usuarios');
-  const p2 = await ctx.newPage(); await enrutar(p2, S);
-  await p2.goto(ORIGEN + JIGE + '/Portal/cesion.html?id=7');
-  const marco = p2.frameLocator('#a');
-  await marco.locator('#app').waitFor();
-  ok(/APLICACION OK \/et\/jige\/colaborativo\/Documentos compartidos\/cesion\.html/.test(await marco.locator('#app').textContent()), 'La puente abre la aplicación real a pantalla completa');
-  ok((await marco.locator('#q').textContent()) === '?id=7', 'Pasa a la aplicación lo que va detrás de «?» (enlaces a un parte concreto)');
-  ok(p2.url().endsWith('/Portal/cesion.html?id=7'), 'En la barra del navegador queda la dirección camuflada');
-  ok(await p2.title() === 'Cesión de imágenes · IGE', 'La pestaña lleva el nombre de la aplicación');
-  await p2.close();
-  ok(await fila('incidentes.html').locator('button[data-camuflar]').count() === 1, 'Las demás aplicaciones ofrecen «Crear»');
-  await dosVeces(fila('cesion.html').locator('button[data-sinpuente]'));
-  await esperar(async () => !S.subidos[JIGE + '/Portal/cesion.html'], 'quitar puente');
-  ok(!portal.items.length, '«Quitar» manda la puente a la papelera');
-  await page.waitForSelector('#toast:has-text("enviada a la papelera")');
+  // Direcciones camufladas antiguas (la función se quitó): avisa y las manda a la papelera
+  ok(await page.locator('button[data-camuflar]').count() === 0 && await page.locator('text=Dirección camuflada').count() === 0, 'Ya no hay dirección camuflada');
+  const portal = { Id: 'pppp-9', Title: 'Portal', ruta: JIGE + '/Portal', Hidden: true, unica: false, asig: null,
+    items: [{ Id: 1, FileLeafRef: 'cesion.html', FileRef: JIGE + '/Portal/cesion.html', FSObjType: 0 }, { Id: 2, FileLeafRef: 'vsa.html', FileRef: JIGE + '/Portal/vsa.html', FSObjType: 0 }] };
+  jige.listas.push(portal);
+  await page.click('#recargar');
+  await page.waitForSelector('text=Quedan 2 direcciones camufladas antiguas');
+  ok(true, 'Avisa de las direcciones camufladas antiguas que quedan en «Portal»');
+  await dosVeces(page.locator('button[data-sinpuentes]'));
+  await page.waitForSelector('#toast:has-text("Direcciones camufladas enviadas")');
+  ok(!portal.items.length && await page.locator('text=direcciones camufladas antiguas').count() === 0, 'Las manda a la papelera y desaparece el aviso');
   if (process.env.CAPTURAS) await page.screenshot({ path: new URL('./custodia.png', import.meta.url).pathname, fullPage: true });
 
   // Gestionar archivos desde aquí
@@ -258,13 +246,13 @@ for (const modo of MODOS) {
   await page.waitForSelector('#toast:has-text("2 archivos subidos")');
   ok(S.subidos[JIGE + '/Documentos compartidos/cesion.html'] === '<!doctype html><title>Cesión de imágenes · IGE</title>CESION V2', 'Sube y reemplaza una aplicación (avisando antes de reemplazar)');
   ok(dc.items.filter(x => x.FileLeafRef === 'cesion.html').length === 1, 'El reemplazo no duplica el archivo');
-  ok(!!S.subidos[JIGE + '/Portal/nueva.html'] && /<title>Aplicación nueva<\/title>/.test(S.subidos[JIGE + '/Portal/nueva.html']), 'A la .html nueva se le crea su dirección camuflada');
+  ok(dc.items.some(x => x.FileLeafRef === 'nueva.html') && !jige.listas.find(l => l.Title === 'Portal').items.length, 'Sube la .html nueva sin crear nada en «Portal»');
   ok((efectivo(S, jige, dc, 11) & FORMULARIOS) === 0, 'Lo subido sigue la regla de la carpeta cerrada');
   ok(await tdc.locator('details[data-detarch][open]').count() === 1, 'La lista de archivos se queda abierta tras subir');
   ok(await tdc.locator('a[download="informe.docx"]').count() === 1, 'Se puede descargar cualquier archivo');
   await dosVeces(tdc.locator('tr', { hasText: 'nueva.html' }).locator('button[data-borrar]'));
   await page.waitForSelector('#toast:has-text("papelera del sitio")');
-  ok(!dc.items.some(x => x.FileLeafRef === 'nueva.html') && !S.subidos[JIGE + '/Portal/nueva.html'], 'A la papelera, y su dirección camuflada también');
+  ok(!dc.items.some(x => x.FileLeafRef === 'nueva.html') && !S.subidos[JIGE + '/Portal/nueva.html'], 'Manda un archivo a la papelera');
 
   // Añadir otra biblioteca pegando su dirección
   await page.fill('#nueva', 'https://colabora.mdef.es/et/jige/colaborativo/Otra%20biblioteca/Forms/AllItems.aspx');

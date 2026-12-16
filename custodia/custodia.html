@@ -80,7 +80,7 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fHora = function (v) { return v ? new Date(v).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
-  var VERSION = '2026-12-17 · 1';
+  var VERSION = '2026-12-17 · 2';
   $('#verPie').textContent = 'versión ' + VERSION;
   var toastT;
   function aviso(t) { var e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 6000); }
@@ -97,9 +97,8 @@
   var NOMBRE_ROL = 'Solo abrir aplicaciones';
   var RE_ROL = /^(solo abrir aplicaciones|meta solo abrir|lectura restringida|restricted read)$/i;
   var EXT = /\.(html?|aspx)$/i;
-  // Dirección camuflada: en cada sitio, una biblioteca «Portal» (con los permisos del sitio) guarda páginas puente con el
-  // mismo nombre que la aplicación. La puente muestra la aplicación a pantalla completa, así que en la barra del navegador
-  // se ve …/Portal/cesion.html y no …/Documentos compartidos/cesion.html. La dirección real va codificada dentro.
+  // La «dirección camuflada» (páginas puente en «Portal») se quitó el 17/12/2026 a petición del usuario: lo que protege es
+  // cerrar la carpeta. Solo queda leer «Portal» para avisar de las puentes antiguas y poder mandarlas a la papelera.
   var PORTAL = 'Portal';
 
   // ---------- SharePoint (cada biblioteca puede estar en otro sitio del mismo servidor) ----------
@@ -265,7 +264,7 @@
     }, function (e) { b.archivos = null; b.errArch = e.message; });
   }
 
-  // Páginas puente que ya hay en «Portal» del sitio de la biblioteca: { nombre en minúsculas: dirección }
+  // Páginas puente antiguas que quedan en «Portal» del sitio de la biblioteca: { nombre en minúsculas: dirección }
   function leerPortal(b) {
     b.urlPortal = location.origin + b.web.url + "/_api/web/lists/getbytitle('" + q(PORTAL) + "')";
     b.puentes = {};
@@ -276,41 +275,12 @@
       });
     }, function (e) { b.portal = e.status === 404 ? null : { error: e.message }; });
   }
-  // Codificado de la dirección real (no es cifrado: solo que no se lea a simple vista en el código de la puente)
-  var codificar = function (s) { return btoa(unescape(encodeURIComponent(s))).split('').reverse().join(''); };
-  function htmlPuente(titulo, ruta) {
-    var t = esc(titulo || 'Aplicación');
-    return '<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
-      '<meta name="copyright" content="© 2026 Cte. Alfredo Sánchez Sender">\n<title>' + t + '</title>\n' +
-      '<style>html,body{margin:0;height:100%;overflow:hidden;background:#f3f5f8}iframe{border:0;width:100%;height:100%;display:block}</style>\n</head>\n<body>\n' +
-      '<iframe id="a" title="' + t + '" allow="clipboard-write"></iframe>\n\x3cscript>\n(function(){var c=\'' + codificar(ruta) + '\';' +
-      'var r=decodeURIComponent(escape(atob(c.split(\'\').reverse().join(\'\'))));var f=document.getElementById(\'a\');' +
-      'f.src=encodeURI(r)+location.search+location.hash;' +
-      'f.addEventListener(\'load\',function(){try{var d=f.contentDocument;if(d&&d.title)document.title=d.title;}catch(e){}});})();\n' +
-      '\x3c/script>\n</body>\n</html>\n';
-  }
-  function crearPortal(b) {
-    if (b.portal) return Promise.resolve();
-    return enviarSP(b.web.url, location.origin + b.web.url + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 101, Title: PORTAL,
-      Description: 'Accesos a las aplicaciones (Custodia de aplicaciones)' })
-      .then(function () { return enviarSP(b.web.url, b.urlPortal, { __metadata: { type: 'SP.List' }, Hidden: true }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }).catch(function () { /* se queda visible */ }); });
-  }
-  function camuflar(b, id) {
-    var a = b.archivos.filter(function (x) { return String(x.id) === String(id); })[0];
-    if (!a) return Promise.reject(new Error('No encuentro el archivo'));
-    return fetch(location.origin + encodeURI(a.ref), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; })
-      .then(function (txt) {
-        var m = /<title>([^<]*)<\/title>/i.exec(txt || ''), titulo = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : a.nombre.replace(EXT, '');
-        return crearPortal(b).then(function () {
-          return subir(b.web.url, b.urlPortal + "/RootFolder/Files/add(url='" + q(a.nombre) + "',overwrite=true)", htmlPuente(titulo, a.ref));
-        });
-      });
-  }
   function quitarPuente(b, nombre) {
     var p = b.puentes[String(nombre).toLowerCase()];
     if (!p) return Promise.resolve();
     return enviarSP(b.web.url, b.urlPortal + '/items(' + Number(p.id) + ')/recycle');
   }
+  function quitarPuentes(b) { return cadena(Object.keys(b.puentes), function (n) { return quitarPuente(b, n); }); }
 
   // ---------- Pantalla ----------
   function render() {
@@ -320,8 +290,6 @@
       '(también los propietarios del sitio y quien tenga Control total) con «' + NOMBRE_ROL + '»: abren las aplicaciones con su dirección, ' +
       'pero al escribir la dirección de la carpeta reciben «acceso denegado» y no ven, descargan ni cambian los archivos. ' +
       '«Solo yo» en un archivo lo oculta del todo (nadie más puede abrirlo). «Volver a abrir» devuelve los permisos del sitio.<br>' +
-      '<b>Dirección camuflada:</b> crea en la biblioteca «' + PORTAL + '» del sitio una página puente con el mismo nombre; da esa dirección a los usuarios ' +
-      '(…/' + PORTAL + '/cesion.html) y en la barra del navegador no se verá la carpeta real. Los avisos por correo de cada aplicación siguen llevando su dirección real.<br>' +
       '<b>Archivos:</b> en «📂 Archivos de la carpeta» subes o reemplazas aplicaciones, las descargas o las mandas a la papelera sin entrar en la biblioteca; «📂 Abrir la carpeta» te lleva a ella (solo tú la ves).</div>';
     h += bibs.map(vistaBib).join('');
     h += '<div class="card"><h2>➕ Añadir otra biblioteca</h2><p class="small muted">Pega la dirección de la carpeta (por ejemplo la de «aplicaciones» de otro sitio del mismo servidor).</p>' +
@@ -365,17 +333,15 @@
     if (b.archivos) {
       var apps = b.archivos.filter(function (a) { return EXT.test(a.nombre); }), resto = b.archivos.length - apps.length;
       h += '<h3 class="small" style="margin:12px 0 4px">Aplicaciones (' + apps.length + ')' + (resto ? ' <span class="muted">· además hay ' + resto + ' documento' + (resto === 1 ? '' : 's') + ' de otro tipo, que siguen la misma regla de la biblioteca</span>' : '') + '</h3>' +
-        (apps.length ? '<div class="tabla"><table class="t"><tr><th>Archivo</th><th>Modificado</th><th>Quién lo abre</th><th></th><th>Dirección camuflada</th></tr>' + apps.map(function (a) {
+        (apps.length ? '<div class="tabla"><table class="t"><tr><th>Archivo</th><th>Modificado</th><th>Quién lo abre</th><th></th></tr>' + apps.map(function (a) {
           var est = a.soloYo ? '<span class="badge b-bad">🙈 solo tú (oculto)</span>' : a.propios ? '<span class="badge b-warn">permisos propios</span>' : '<span class="badge b-ok">como la biblioteca</span>';
           var acc = !b.gestiono ? '' : a.propios ? '<button class="small" data-heredar="' + i + '|' + a.id + '">Como la biblioteca</button>' : '<button class="small" data-soloyo="' + i + '|' + a.id + '">🙈 Solo yo</button>';
-          var pu = b.puentes && b.puentes[a.nombre.toLowerCase()], dir = pu ? location.origin + pu.ref : '';
-          var cam = pu ? '<a href="' + esc(dir) + '" target="_blank" rel="noopener">' + esc(dir.replace(/^https?:\/\//, '')) + '</a> <button class="small" data-copiar="' + esc(dir) + '">📋 Copiar</button>' +
-              (b.gestiono ? ' <button class="small" data-camuflar="' + i + '|' + a.id + '" title="Volver a crearla (si la aplicación ha cambiado de nombre o de sitio)">↻</button> <button class="small" data-sinpuente="' + i + '|' + esc(a.nombre) + '">Quitar</button>' : '')
-            : b.gestiono && !a.soloYo ? '<button class="small" data-camuflar="' + i + '|' + a.id + '">🎭 Crear</button>' : '<span class="muted">—</span>';
-          return '<tr><td><a href="' + esc(location.origin + a.ref) + '" target="_blank" rel="noopener">' + esc(a.nombre) + '</a></td><td>' + esc(fHora(a.mod)) + '</td><td>' + est + '</td><td>' + acc + '</td><td>' + cam + '</td></tr>';
+          return '<tr><td><a href="' + esc(location.origin + a.ref) + '" target="_blank" rel="noopener">' + esc(a.nombre) + '</a></td><td>' + esc(fHora(a.mod)) + '</td><td>' + est + '</td><td>' + acc + '</td></tr>';
         }).join('') + '</table></div>' : '<p class="small muted">No hay páginas .html en esta biblioteca.</p>');
       if (b.portal && b.portal.error) h += '<p class="small muted">No se pudo leer la biblioteca «' + esc(PORTAL) + '»: ' + esc(b.portal.error) + '</p>';
-      else if (b.portal && b.gestiono) h += '<p class="small muted">🎭 Páginas puente en «' + esc(PORTAL) + '» (' + Object.keys(b.puentes).length + '), ' + (b.portal.hidden ? 'biblioteca oculta en «Contenido del sitio»' : 'biblioteca visible en «Contenido del sitio»') + '.</p>';
+      else if (b.portal && b.gestiono && Object.keys(b.puentes).length) h += '<div class="aviso">Quedan ' + Object.keys(b.puentes).length + ' direcciones camufladas antiguas en la biblioteca «' + esc(PORTAL) + '» (' +
+        esc(Object.keys(b.puentes).join(', ')) + '). Ya no se usan: da a la gente la dirección normal de cada aplicación. <button class="peligro" data-sinpuentes="' + i + '">🗑 Mandarlas a la papelera</button>' +
+        (b.portal.ruta ? ' <span class="small">Después puedes borrar la biblioteca «' + esc(PORTAL) + '» desde «Contenido del sitio».</span>' : '') + '</div>';
       if (b.gestiono) h += vistaArchivos(b, i);
     } else if (b.errArch) h += '<p class="small muted">No se pudieron leer los archivos: ' + esc(b.errArch) + '</p>';
     return h + '</div>';
@@ -386,8 +352,8 @@
   function vistaArchivos(b, i) {
     return '<div class="card" style="background:#f7f9fc;margin:12px 0 0"><h3 class="small" style="margin:0 0 6px">📂 Archivos de la carpeta (' + b.archivos.length + ')</h3>' +
       '<div class="acciones"><label class="btn prim" style="cursor:pointer">⬆ Subir o reemplazar archivos<input type="file" multiple data-subir="' + i + '" hidden></label>' +
-      '<label class="small"><input type="checkbox" data-camufnuevas="' + i + '"' + (camufNuevas ? ' checked' : '') + '> crear la dirección camuflada de las .html nuevas</label></div>' +
-      '<p class="small muted" style="margin:0 0 6px">Si ya hay un archivo con el mismo nombre se reemplaza (se guarda la versión anterior en su historial) y conserva sus permisos y su dirección camuflada. ' +
+      '</div>' +
+      '<p class="small muted" style="margin:0 0 6px">Si ya hay un archivo con el mismo nombre se reemplaza (se guarda la versión anterior en su historial) y conserva sus permisos y su dirección. ' +
       'Lo nuevo sigue la regla de la carpeta' + (b.estado === 'cerrada' ? ': los demás solo pueden abrirlo.' : '.') + '</p>' +
       (b.archivos.length ? '<details' + (abiertosArch[b.ruta] ? ' open' : '') + ' data-detarch="' + esc(b.ruta) + '"><summary class="small">Ver todos los archivos</summary><div class="tabla"><table class="t"><tr><th>Archivo</th><th>Carpeta</th><th>Modificado</th><th></th></tr>' +
         b.archivos.map(function (a) {
@@ -396,21 +362,13 @@
             '<button class="small" data-borrar="' + i + '|' + a.id + '">🗑 Papelera</button></td></tr>';
         }).join('') + '</table></div></details>' : '<p class="small muted">La carpeta está vacía.</p>') + '</div>';
   }
-  var camufNuevas = true, abiertosArch = {};
+  var abiertosArch = {};
   function subirArchivos(b, files) {
-    var rutaCarpeta = b.ruta, nuevas = [];
     return cadena(files, function (f) {
-      var existe = b.archivos.some(function (a) { return a.nombre.toLowerCase() === f.name.toLowerCase() && a.ref.toLowerCase() === (rutaCarpeta + '/' + f.name).toLowerCase(); });
-      if (!existe && EXT.test(f.name)) nuevas.push(f.name.toLowerCase());
       return subir(b.web.url, b.urlLista + "/RootFolder/Files/add(url='" + q(f.name) + "',overwrite=true)", f, b.lista.Title);
-    }).then(function () {
-      if (!camufNuevas || !nuevas.length) return;
-      return leerArchivos(b).then(function () {
-        return cadena(b.archivos.filter(function (a) { return nuevas.indexOf(a.nombre.toLowerCase()) >= 0 && !b.puentes[a.nombre.toLowerCase()]; }), function (a) { return camuflar(b, a.id); });
-      });
     });
   }
-  // A la papelera; si era una aplicación con dirección camuflada, su puente también (dejaría de funcionar)
+  // A la papelera; si era una aplicación con una dirección camuflada antigua, su puente también
   function borrarArchivo(b, id) {
     var a = b.archivos.filter(function (x) { return String(x.id) === String(id); })[0];
     return enviarSP(b.web.url, b.urlLista + '/items(' + Number(id) + ')/recycle').then(function () {
@@ -501,24 +459,17 @@
     if (d.ocultar != null) return ejecutar(t, +d.ocultar, ocultar, 'Hecho');
     if (d.reparar != null) return ejecutar(t, +d.reparar, repararRol, 'El nivel vuelve a ser solo abrir');
     if (d.soloyo != null) { if (!confirmar(t, '¿Ocultar a todos? Pulsa otra vez')) return; var p = d.soloyo.split('|'); return ejecutar(t, +p[0], function (b) { return soloYo(b, p[1]); }, 'Archivo oculto: solo tú puedes abrirlo'); }
-    if (d.copiar != null) {
-      var dir = d.copiar;
-      (navigator.clipboard ? navigator.clipboard.writeText(dir) : Promise.reject()).then(function () { aviso('Dirección copiada'); }, function () { window.prompt('Copia la dirección:', dir); });
-      return;
-    }
     if (d.borrar != null) {
       var bo = d.borrar.split('|');
       if (!confirmar(t, '¿A la papelera? Pulsa otra vez')) return;
       abiertosArch[bibs[+bo[0]].ruta] = true;
       return ejecutar(t, +bo[0], function (b) { return borrarArchivo(b, bo[1]); }, 'Archivo enviado a la papelera del sitio (se puede restaurar desde allí)');
     }
-    if (d.camuflar != null) { var c = d.camuflar.split('|'); return ejecutar(t, +c[0], function (b) { return camuflar(b, c[1]); }, 'Dirección camuflada creada: da a los usuarios la de «' + PORTAL + '»'); }
-    if (d.sinpuente != null) { if (!confirmar(t, '¿Quitarla? Pulsa otra vez')) return; var s2 = d.sinpuente.split('|'); return ejecutar(t, +s2[0], function (b) { return quitarPuente(b, s2[1]); }, 'Página puente enviada a la papelera'); }
+    if (d.sinpuentes != null) { if (!confirmar(t, '¿Mandarlas a la papelera? Pulsa otra vez')) return; return ejecutar(t, +d.sinpuentes, quitarPuentes, 'Direcciones camufladas enviadas a la papelera'); }
     if (d.heredar != null) { var h = d.heredar.split('|'); return ejecutar(t, +h[0], function (b) { return heredar(b, h[1]); }, 'El archivo vuelve a seguir la regla de la biblioteca'); }
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target, d = t.dataset;
-    if (d.camufnuevas != null) { camufNuevas = t.checked; return; }
     if (d.subir != null && t.files && t.files.length) {
       var i = +d.subir, b = bibs[i], files = Array.prototype.slice.call(t.files);
       var repes = files.filter(function (f) { return b.archivos.some(function (a) { return a.ref.toLowerCase() === (b.ruta + '/' + f.name).toLowerCase(); }); }).map(function (f) { return f.name; });

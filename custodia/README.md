@@ -5,7 +5,7 @@ bibliotecas donde están las aplicaciones HTML de los dos sitios, sin tocar las 
 
 - **Original legible:** `custodia.html` (es el que se edita).
 - **Copia que se sube a Colabora:** `colabora/custodia.html`, cifrada entera (`cd proteger && npm install && node proteger.mjs`).
-- **Versión:** 2026-12-17 · 1.
+- **Versión:** 2026-12-17 · 2.
 
 ## Qué hace
 
@@ -27,20 +27,14 @@ añadir más pegando la dirección de su carpeta):
   - Si alguien vuelve a tener más que abrir, sale «Cerrada a medias» con su nombre.
 - **🙈 Solo yo** en un archivo: solo tu cuenta puede abrirlo. Sirve para aplicaciones que aún no se usan.
   **Como la biblioteca** lo deshace.
-- **🎭 Dirección camuflada:**
-  - Crea en el mismo sitio la biblioteca «Portal» (oculta y con los permisos del sitio) con una página puente del mismo
-    nombre (`…/Portal/cesion.html`).
-  - La puente muestra la aplicación a pantalla completa y le pasa lo que va detrás de «?».
-  - En la barra del navegador no aparece la carpeta real, y en el código de la puente la dirección va codificada.
-  - Es un disfraz, no una cerradura: lo que protege es «Cerrar». Los correos de cada aplicación siguen llevando su
-    dirección real.
+- **Dirección camuflada: quitada** (17/12/2026, a petición del usuario). Lo que protege es «Cerrar»; a los usuarios se les
+  da la dirección normal de cada aplicación. Si quedan páginas puente antiguas en la biblioteca «Portal», la página avisa y
+  las manda a la papelera con un botón. Después la biblioteca «Portal» se puede borrar desde «Contenido del sitio».
 - **📂 Archivos de la carpeta** (17/12/2026), para que el autor lo controle todo desde aquí aunque la carpeta esté cerrada:
   - **⬆ Subir o reemplazar archivos** (varios a la vez). Si el nombre ya existe, avisa y reemplaza: SharePoint guarda la
-    versión anterior en el historial, y el archivo conserva sus permisos y su dirección camuflada. Lo nuevo sigue la regla
-    de la carpeta.
-  - Casilla «crear la dirección camuflada de las .html nuevas» (marcada por defecto).
-  - Lista de todos los archivos (también los de subcarpetas) con **⬇ Descargar** y **🗑 Papelera**. Si se borra una
-    aplicación, también va a la papelera su página puente.
+    versión anterior en el historial, y el archivo conserva sus permisos y su dirección. Lo nuevo sigue la regla de la
+    carpeta.
+  - Lista de todos los archivos (también los de subcarpetas) con **⬇ Descargar** y **🗑 Papelera**.
   - **📂 Abrir la carpeta (solo tú)** lleva a la biblioteca.
 - **🙈 Ocultar en «Contenido del sitio»** y **🔓 Volver a abrir** (vuelve a heredar los permisos del sitio).
 

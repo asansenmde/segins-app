@@ -18,7 +18,7 @@ entre ellos (salvo la librería de Word de SEGINS, que Tareas NLT carga desde `.
 | `[CECONSEG]` | `ceconseg/` | Partes de operadores CECONSEG: HPS, certificados y compromisos (sitio de IGE, como Incidentes) | Se sube a Colabora y se abre allí |
 | `[CESION]` | `cesion/` | Cesión de imágenes a las FCS: Unidad → SUIGE → DIACU → IGE → SINTSEG y vuelta (sitio de IGE) | Se sube a Colabora y se abre allí |
 | `[MESEINS]` | `meseins/` | Partes de los medios electrónicos de seguridad y cumplimiento de los contratos de mantenimiento (sitio de IGE) | Se sube a Colabora y se abre allí |
-| `[CUSTODIA]` | `custodia/` | Custodia de aplicaciones: cerrar las bibliotecas de los HTML para que solo su autor vea la carpeta, y direcciones camufladas (sitio JSUIGE) | Se sube a Colabora y se abre allí |
+| `[CUSTODIA]` | `custodia/` | Custodia de aplicaciones: cerrar las bibliotecas de los HTML para que solo su autor vea y gestione la carpeta (sitio JSUIGE) | Se sube a Colabora y se abre allí |
 
 Las páginas nuevas de SharePoint van en **su propia carpeta** (por ejemplo `incidentes/`), con su README y su
 etiqueta añadida a esta tabla y a `PROYECTOS.md`.
