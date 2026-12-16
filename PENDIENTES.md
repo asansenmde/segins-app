@@ -38,8 +38,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
    «Puesta en marcha» de `cuadrante/README.md` (listas, grupos, gestores, permisos, componentes, festivos de 2027 y
    publicar enero). Revisar las reglas en Ajustes y registrar en «Cambios» los servicios que se deben de antes. Probar un cambio de servicio real con AutoFirma y TEMD (las tres firmas). Comprobar los correos con «Probar el aviso a los gestores», con «✉ Probar» de cada componente (en «Componentes»; si a alguien no le llega, cambiarle la cuenta en «Editar») y publicando un mes de prueba. Pendiente: traer los
    permisos autorizados de la aplicación de Permisos y el botón «Comunicar al cuadrante» en Permisos.
-12. **Custodia de aplicaciones 2026-12-17 · 2 (17/12/2026, sin dirección camuflada):** subir
-   `custodia/colabora/custodia.html` a la biblioteca de aplicaciones de JSUIGE. Pulsar «🗑 Mandarlas a la papelera» en el
+12. **Custodia de aplicaciones 2026-12-17 · 2 (17/12/2026, sin dirección camuflada):** ya subida
+   (17/12/2026). Falta: pulsar «🗑 Mandarlas a la papelera» en el
    aviso de las direcciones camufladas antiguas, borrar la biblioteca «Portal» desde «Contenido del sitio» y dar a la gente
    la dirección normal de cada aplicación (…/Documentos compartidos/cesion.html). «Documentos compartidos» sigue cerrada.
 
