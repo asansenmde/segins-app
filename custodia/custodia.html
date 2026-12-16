@@ -1,0 +1,480 @@
+<!doctype html>
+<!--
+  Custodia de aplicaciones · SUIGESUR
+  © 2026 Cte. Alfredo Sánchez Sender. Desarrollador y autor de esta aplicación. Todos los derechos reservados.
+  Prohibida su copia, modificación o redistribución sin autorización del autor.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Cte. Alfredo Sánchez Sender">
+<meta name="copyright" content="© 2026 Cte. Alfredo Sánchez Sender">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custodia de aplicaciones · SUIGESUR</title>
+<!--
+  [CUSTODIA] Cerrar las bibliotecas donde están las aplicaciones HTML (p. ej. «Documentos compartidos» de /et/jige/colaborativo)
+  para que solo su autor vea la carpeta y gestione los archivos. Los demás, también quien tiene Control total en el sitio,
+  pasan a «Solo abrir aplicaciones»: abren cesion.html, incidentes.html… con su dirección, pero no ven la carpeta ni sus vistas.
+  Se sube a la biblioteca de aplicaciones de SUIGESUR y desde allí trabaja con las bibliotecas de los sitios que se añadan
+  (mismo servidor). Una sola página, sin recursos de internet: trabaja con la sesión y los permisos de quien la abre.
+  Lo que SharePoint no permite: bloquear al administrador de la colección de sitios. Ver custodia/README.md.
+-->
+<style>
+  :root {
+    --bg: #f3f5f8; --surface: #fff; --text: #1b2430; --muted: #5a6575; --line: #d5dce6;
+    --brand: #1b3a5c; --oro: #b8962e; --ok: #2e7d32; --ok-bg: #dcefdc; --warn: #9a5b00; --warn-bg: #fdebc8; --bad: #b71c1c; --bad-bg: #fbdada;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .top { position: sticky; top: 0; z-index: 5; background: linear-gradient(90deg, #102840, var(--brand) 55%, #24507a); color: #fff; border-bottom: 4px solid var(--oro); }
+  .top > div { padding: 8px clamp(12px, 2.2vw, 36px); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .top .tit { flex: 1; min-width: 240px; }
+  .top h1 { margin: 0; font-size: 1.25rem; letter-spacing: .05em; font-weight: 800; }
+  .top .sub { display: block; font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; color: #e6d9a8; }
+  .top button { background: rgba(255,255,255,.12); color: inherit; border: 1px solid rgba(232,215,160,.5); }
+  .quien { font-size: .85rem; font-weight: 700; background: rgba(255,255,255,.14); border: 1px solid rgba(232,215,160,.5); border-radius: 9px; padding: 5px 10px; }
+  main { padding: 0 clamp(12px, 2.2vw, 36px) 60px; }
+  .autor { margin: -40px auto 0; padding: 12px 16px 24px; text-align: center; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+  .card.cerrada { border-left: 6px solid var(--ok); } .card.abierta { border-left: 6px solid var(--bad); } .card.medias { border-left: 6px solid #d99a00; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .muted { color: var(--muted); } .small { font-size: .85rem; }
+  button, .btn { font: inherit; font-size: .9rem; font-weight: 600; padding: 6px 11px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  .prim { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .peligro { background: var(--bad); color: #fff; border-color: var(--bad); }
+  input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+  .b-ok { background: var(--ok-bg); color: var(--ok); } .b-bad { background: var(--bad-bg); color: var(--bad); } .b-warn { background: var(--warn-bg); color: var(--warn); } .b-gris { background: #e7e7e7; color: #555; }
+  .aviso { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+  .error { background: var(--bad-bg); color: var(--bad); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-weight: 600; }
+  .okmsg { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-weight: 600; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
+  table.t { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  table.t th, table.t td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .tabla { overflow-x: auto; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1b2430; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: .9rem; z-index: 20; max-width: 92vw; }
+  details > summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <div class="tit"><h1>🛡️ CUSTODIA DE APLICACIONES</h1><span class="sub">Inspección General del Ejército · SUIGESUR</span></div>
+  <span class="quien" id="quien">…</span>
+  <button id="recargar" title="Volver a leer permisos y archivos">↻ Actualizar</button>
+</div></header>
+<main>
+  <noscript><div class="error">Esta página necesita JavaScript.</div></noscript>
+  <div id="vista"><p class="muted">Leyendo las bibliotecas…</p></div>
+</main>
+<footer class="autor">© 2026 · Aplicación desarrollada por el <b>Cte. Alfredo Sánchez Sender</b> · Todos los derechos reservados · <span id="verPie"></span></footer>
+<div id="toast" hidden></div>
+<script>
+(function () {
+  'use strict';
+  if (document.documentMode || !window.fetch || !window.Promise || !Element.prototype.closest) {
+    document.getElementById('vista').innerHTML = '<div class="error">Tu navegador abre esta página en modo Internet Explorer o es muy antiguo. Ábrela en Microsoft Edge o Chrome.</div>';
+    return;
+  }
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fHora = function (v) { return v ? new Date(v).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+  var VERSION = '2026-12-16 · 1';
+  $('#verPie').textContent = 'versión ' + VERSION;
+  var toastT;
+  function aviso(t) { var e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 6000); }
+
+  // Bibliotecas que se custodian: las de siempre más las que se añadan (se recuerdan en este navegador).
+  var FIJAS = ['/et/jige/colaborativo/Documentos compartidos'];
+  var CLAVE = 'custodia.bibliotecas';
+  var guardadas = function () { try { var v = JSON.parse(localStorage.getItem(CLAVE) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  var guardar = function (v) { try { localStorage.setItem(CLAVE, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
+
+  // Permisos (máscara baja de SP.BasePermissions): 1 << (PermissionKind - 1)
+  var P = { ver: 0x1, abrirEl: 0x20, abrir: 0x10000, verPag: 0x20000, formularios: 0x1000, gestionarPermisos: 0x1000000 };
+  var ROL_ABRIR = P.ver | P.abrirEl | P.abrir | P.verPag;        // abrir archivos con su dirección, sin ver la carpeta ni sus vistas
+  var NOMBRE_ROL = 'Solo abrir aplicaciones';
+  var RE_ROL = /^(solo abrir aplicaciones|meta solo abrir|lectura restringida|restricted read)$/i;
+  var EXT = /\.(html?|aspx)$/i;
+  // Dirección camuflada: en cada sitio, una biblioteca «Portal» (con los permisos del sitio) guarda páginas puente con el
+  // mismo nombre que la aplicación. La puente muestra la aplicación a pantalla completa, así que en la barra del navegador
+  // se ve …/Portal/cesion.html y no …/Documentos compartidos/cesion.html. La dirección real va codificada dentro.
+  var PORTAL = 'Portal';
+
+  // ---------- SharePoint (cada biblioteca puede estar en otro sitio del mismo servidor) ----------
+  function api(url) {
+    var pedir = function (accept) {
+      return fetch(url, { credentials: 'same-origin', headers: { Accept: accept } }).then(function (r) {
+        if (r.ok) return r.json();
+        return r.text().then(function (txt) {
+          var e = new Error('HTTP ' + r.status); e.status = r.status;
+          try { var j = JSON.parse(txt); e.spMsg = (j.error && j.error.message && (j.error.message.value || j.error.message)) || (j['odata.error'] && j['odata.error'].message && j['odata.error'].message.value) || ''; } catch (x) { e.spMsg = ''; }
+          if (e.spMsg) e.message += ' (' + e.spMsg + ')';
+          throw e;
+        });
+      });
+    };
+    return pedir('application/json;odata=nometadata').catch(function (e) {
+      if ([400, 406, 415].indexOf(e.status) < 0) throw e;
+      return pedir('application/json;odata=verbose').then(function (d) {
+        d = d.d || d;
+        if (d.results) return { value: d.results, 'odata.nextLink': d.__next };
+        return d;
+      });
+    });
+  }
+  var lista = function (v) { return v == null ? [] : Array.isArray(v) ? v : Array.isArray(v.results) ? v.results : []; };
+  function todas(url) {
+    var acc = [];
+    var pag = function (u) { return api(u).then(function (d) { acc = acc.concat(lista(d.value)); var s = d['odata.nextLink'] || d['@odata.nextLink']; return s ? pag(s) : acc; }); };
+    return pag(url);
+  }
+  var digests = {};
+  function obtenerDigest(web) {
+    var d = digests[web];
+    if (d && Date.now() < d.hasta) return Promise.resolve(d.valor);
+    return fetch(location.origin + web + '/_api/contextinfo', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+      .then(function (r) { if (!r.ok) throw new Error('Colabora no da permiso de escritura en ' + web + ' (HTTP ' + r.status + ')'); return r.json(); })
+      .then(function (j) { var i = j.d ? j.d.GetContextWebInformation : j; digests[web] = { valor: i.FormDigestValue, hasta: Date.now() + ((i.FormDigestTimeoutSeconds || 1800) - 60) * 1000 }; return i.FormDigestValue; });
+  }
+  var SIN_PERMISO = 'No tienes permiso para cambiar los permisos de esta biblioteca';
+  function enviarSP(web, url, cuerpo, extra) {
+    return obtenerDigest(web).then(function (dg) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin', body: cuerpo ? JSON.stringify(cuerpo) : '',
+        headers: Object.assign({ Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose', 'X-RequestDigest': dg }, extra || {}) });
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null; try { j = JSON.parse(txt); } catch (e) { /* sin JSON */ }
+        if (!r.ok) {
+          var m = j && ((j.error && j.error.message && (j.error.message.value || j.error.message)) || (j['odata.error'] && j['odata.error'].message && j['odata.error'].message.value));
+          var e = new Error(r.status === 403 || r.status === 401 || /acceso denegado|access denied|unauthorizedaccess/i.test(String(m || '')) ? SIN_PERMISO : (m || 'HTTP ' + r.status));
+          e.status = r.status; throw e;
+        }
+        return j && (j.d || j);
+      });
+    });
+  }
+  // Subir un archivo (el cuerpo va tal cual, no en JSON)
+  function subir(web, url, texto) {
+    return obtenerDigest(web).then(function (dg) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin', body: texto, headers: { Accept: 'application/json;odata=verbose', 'X-RequestDigest': dg } });
+    }).then(function (r) { if (!r.ok) throw new Error(r.status === 403 || r.status === 401 ? 'No tienes permiso para guardar archivos en «' + PORTAL + '»' : 'HTTP ' + r.status); });
+  }
+  var q = function (s) { return encodeURIComponent(String(s).replace(/'/g, "''")); };
+  var bajo = function (bp) { return bp ? Number(bp.Low) >>> 0 : 0; };
+  var alto = function (bp) { return bp ? Number(bp.High) >>> 0 : 0; };
+
+  // Ruta de servidor de una dirección pegada (https://colabora…/et/jige/colaborativo/Documentos%20compartidos/Forms/AllItems.aspx)
+  function aRuta(txt) {
+    var s = String(txt || '').trim();
+    try { s = decodeURIComponent(s); } catch (e) { /* tal cual */ }
+    s = s.replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, '').replace(/\/Forms\/[^/]*$/i, '').replace(/\/[^/]+\.(html?|aspx)$/i, '').replace(/\/+$/, '');
+    return s && s[0] === '/' ? s : '';
+  }
+  // Sitio al que pertenece una ruta: se prueba de la más larga a la más corta
+  var webs = {};
+  function buscarWeb(ruta) {
+    var partes = ruta.split('/').filter(Boolean), cands = [];
+    for (var i = partes.length; i >= 1; i--) cands.push('/' + partes.slice(0, i).join('/'));
+    cands.push('');
+    var probar = function (k) {
+      if (k >= cands.length) return Promise.reject(new Error('No encuentro el sitio de ' + ruta));
+      var c = cands[k];
+      if (webs[c]) return Promise.resolve(webs[c]);
+      return api(location.origin + c + '/_api/web?$select=Title,ServerRelativeUrl').then(function (w) {
+        var sr = String(w.ServerRelativeUrl || c).replace(/\/+$/, '');
+        webs[c] = webs[sr] = { url: sr, titulo: w.Title };
+        return webs[sr];
+      }, function () { return probar(k + 1); });
+    };
+    return probar(0);
+  }
+
+  // ---------- Estado ----------
+  var bibs = [];      // [{ ruta, web, lista, yo, permisos, asig, archivos, rolAbrir, rolTotal, admins, error }]
+  var propia = null;  // biblioteca donde está esta página
+
+  function leerTodo() {
+    $('#vista').innerHTML = '<p class="muted">Leyendo las bibliotecas…</p>';
+    var rutaPag = decodeURIComponent(location.pathname);
+    return buscarWeb(rutaPag.replace(/\/[^/]*$/, '')).then(function (w) {
+      return api(location.origin + w.url + "/_api/web/GetFileByServerRelativeUrl('" + q(rutaPag) + "')/ListItemAllFields/ParentList?$select=Title&$expand=RootFolder")
+        .then(function (l) { propia = l.RootFolder && l.RootFolder.ServerRelativeUrl; }, function () { propia = null; });
+    }, function () { propia = null; }).then(function () {
+      var rutas = FIJAS.concat(propia ? [propia] : [], guardadas()).filter(function (r, i, a) { return r && a.map(function (x) { return x.toLowerCase(); }).indexOf(r.toLowerCase()) === i; });
+      return Promise.all(rutas.map(leerBiblioteca));
+    }).then(function (r) { bibs = r; render(); });
+  }
+
+  function leerBiblioteca(ruta) {
+    var b = { ruta: ruta };
+    return buscarWeb(ruta).then(function (w) {
+      b.web = w;
+      var base = location.origin + w.url + '/_api/web';
+      return Promise.all([
+        api(base + "/GetList('" + q(ruta) + "')?$select=Id,Title,Hidden,HasUniqueRoleAssignments,EffectiveBasePermissions"),
+        api(base + '/currentuser?$select=Id,Title,LoginName,IsSiteAdmin'),
+        api(base + '/roledefinitions?$select=Id,Name,RoleTypeKind,BasePermissions'),
+        api(base + '/siteusers?$select=Id,Title,IsSiteAdmin&$filter=IsSiteAdmin eq true').then(function (d) { return lista(d.value); }, function () { return null; })
+      ]).then(function (r) {
+        b.lista = r[0]; b.yo = r[1]; b.admins = r[3];
+        b.urlLista = base + "/lists(guid'" + String(r[0].Id).replace(/[{}]/g, '') + "')";
+        var roles = lista(r[2].value);
+        b.rolTotal = roles.filter(function (x) { return Number(x.RoleTypeKind) === 5; })[0];
+        b.rolAbrir = roles.filter(function (x) { return x.Name === NOMBRE_ROL; })[0] || roles.filter(function (x) { return RE_ROL.test(x.Name || '') && rolLimpio(x); })[0] || null;
+        b.rolAbrirTocado = !!b.rolAbrir && !rolLimpio(b.rolAbrir);
+        b.gestiono = !!(bajo(r[0].EffectiveBasePermissions) & P.gestionarPermisos) || !!r[1].IsSiteAdmin;
+        return Promise.all([leerAsignaciones(b), leerArchivos(b), leerPortal(b)]);
+      });
+    }).then(function () { return b; }, function (e) { b.error = e.message || String(e); return b; });
+  }
+  // Un nivel «solo abrir» es fiable si no da nada más que abrir (nadie le ha añadido permisos)
+  function rolLimpio(x) { return alto(x.BasePermissions) === 0 && (bajo(x.BasePermissions) & ~ROL_ABRIR) === 0; }
+
+  function leerAsignaciones(b) {
+    return api(b.urlLista + '/roleassignments?$expand=Member,RoleDefinitionBindings&$select=PrincipalId,Member/Title,Member/PrincipalType,RoleDefinitionBindings/Id,RoleDefinitionBindings/Name,RoleDefinitionBindings/RoleTypeKind,RoleDefinitionBindings/BasePermissions')
+      .then(function (d) {
+        b.asig = lista(d.value).map(function (a) {
+          var roles = lista(a.RoleDefinitionBindings);
+          var esAbrir = function (x) { return b.rolAbrir && Number(x.Id) === Number(b.rolAbrir.Id); };
+          return { id: Number(a.PrincipalId), nombre: (a.Member && a.Member.Title) || ('#' + a.PrincipalId), grupo: a.Member && Number(a.Member.PrincipalType) === 8, roles: roles,
+            total: roles.some(function (x) { return Number(x.RoleTypeKind) === 5; }),
+            // «de más»: cualquier nivel que no sea el de solo abrir ni el acceso limitado del sistema
+            deMas: roles.filter(function (x) { return !esAbrir(x) && Number(x.RoleTypeKind) !== 1; }) };
+        });
+        var yo = b.yo.Id;
+        b.yoTotal = b.asig.some(function (a) { return a.id === yo && a.total; });
+        b.otrosConMas = b.asig.filter(function (a) { return a.id !== yo && a.deMas.length; });
+        b.estado = !b.lista.HasUniqueRoleAssignments ? 'abierta' : (b.yoTotal && !b.otrosConMas.length ? 'cerrada' : 'medias');
+      }, function (e) { b.asig = null; b.estado = 'desconocido'; b.errAsig = e.message; });
+  }
+
+  function leerArchivos(b) {
+    return todas(b.urlLista + '/items?$select=Id,FileLeafRef,FileRef,FSObjType,Modified,HasUniqueRoleAssignments&$top=2000').then(function (it) {
+      b.archivos = it.filter(function (x) { return Number(x.FSObjType) !== 1; }).map(function (x) {
+        return { id: x.Id, nombre: x.FileLeafRef || String(x.FileRef || '').split('/').pop(), ref: x.FileRef, mod: x.Modified, propios: !!x.HasUniqueRoleAssignments };
+      }).sort(function (a, c) { return a.nombre.localeCompare(c.nombre, 'es'); });
+      var conPropios = b.archivos.filter(function (a) { return a.propios; });
+      return Promise.all(conPropios.map(function (a) {
+        return api(b.urlLista + '/items(' + a.id + ')/roleassignments?$select=PrincipalId').then(function (d) {
+          var ids = lista(d.value).map(function (x) { return Number(x.PrincipalId); });
+          a.soloYo = ids.length > 0 && ids.every(function (i) { return i === b.yo.Id; });
+        }, function () { a.soloYo = false; });
+      }));
+    }, function (e) { b.archivos = null; b.errArch = e.message; });
+  }
+
+  // Páginas puente que ya hay en «Portal» del sitio de la biblioteca: { nombre en minúsculas: dirección }
+  function leerPortal(b) {
+    b.urlPortal = location.origin + b.web.url + "/_api/web/lists/getbytitle('" + q(PORTAL) + "')";
+    b.puentes = {};
+    return api(b.urlPortal + '?$select=Id,Hidden&$expand=RootFolder').then(function (l) {
+      b.portal = { hidden: !!l.Hidden, ruta: l.RootFolder && l.RootFolder.ServerRelativeUrl };
+      return todas(b.urlPortal + '/items?$select=Id,FileLeafRef,FileRef,FSObjType&$top=2000').then(function (it) {
+        it.forEach(function (x) { if (Number(x.FSObjType) !== 1) b.puentes[String(x.FileLeafRef).toLowerCase()] = { id: x.Id, ref: x.FileRef }; });
+      });
+    }, function (e) { b.portal = e.status === 404 ? null : { error: e.message }; });
+  }
+  // Codificado de la dirección real (no es cifrado: solo que no se lea a simple vista en el código de la puente)
+  var codificar = function (s) { return btoa(unescape(encodeURIComponent(s))).split('').reverse().join(''); };
+  function htmlPuente(titulo, ruta) {
+    var t = esc(titulo || 'Aplicación');
+    return '<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
+      '<meta name="copyright" content="© 2026 Cte. Alfredo Sánchez Sender">\n<title>' + t + '</title>\n' +
+      '<style>html,body{margin:0;height:100%;overflow:hidden;background:#f3f5f8}iframe{border:0;width:100%;height:100%;display:block}</style>\n</head>\n<body>\n' +
+      '<iframe id="a" title="' + t + '" allow="clipboard-write"></iframe>\n\x3cscript>\n(function(){var c=\'' + codificar(ruta) + '\';' +
+      'var r=decodeURIComponent(escape(atob(c.split(\'\').reverse().join(\'\'))));var f=document.getElementById(\'a\');' +
+      'f.src=encodeURI(r)+location.search+location.hash;' +
+      'f.addEventListener(\'load\',function(){try{var d=f.contentDocument;if(d&&d.title)document.title=d.title;}catch(e){}});})();\n' +
+      '\x3c/script>\n</body>\n</html>\n';
+  }
+  function crearPortal(b) {
+    if (b.portal) return Promise.resolve();
+    return enviarSP(b.web.url, location.origin + b.web.url + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 101, Title: PORTAL,
+      Description: 'Accesos a las aplicaciones (Custodia de aplicaciones)' })
+      .then(function () { return enviarSP(b.web.url, b.urlPortal, { __metadata: { type: 'SP.List' }, Hidden: true }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }).catch(function () { /* se queda visible */ }); });
+  }
+  function camuflar(b, id) {
+    var a = b.archivos.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!a) return Promise.reject(new Error('No encuentro el archivo'));
+    return fetch(location.origin + encodeURI(a.ref), { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; })
+      .then(function (txt) {
+        var m = /<title>([^<]*)<\/title>/i.exec(txt || ''), titulo = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : a.nombre.replace(EXT, '');
+        return crearPortal(b).then(function () {
+          return subir(b.web.url, b.urlPortal + "/RootFolder/Files/add(url='" + q(a.nombre) + "',overwrite=true)", htmlPuente(titulo, a.ref));
+        });
+      });
+  }
+  function quitarPuente(b, nombre) {
+    var p = b.puentes[String(nombre).toLowerCase()];
+    if (!p) return Promise.resolve();
+    return enviarSP(b.web.url, b.urlPortal + '/items(' + Number(p.id) + ')/recycle');
+  }
+
+  // ---------- Pantalla ----------
+  function render() {
+    var quien = bibs.filter(function (b) { return b.yo; })[0];
+    $('#quien').textContent = quien ? quien.yo.Title : '—';
+    var h = '<div class="card small"><b>Qué hace.</b> «Cerrar» deja la biblioteca con permisos propios: <b>tú</b> con Control total y <b>todos los demás</b> ' +
+      '(también los propietarios del sitio y quien tenga Control total) con «' + NOMBRE_ROL + '»: abren las aplicaciones con su dirección, ' +
+      'pero al escribir la dirección de la carpeta reciben «acceso denegado» y no ven, descargan ni cambian los archivos. ' +
+      '«Solo yo» en un archivo lo oculta del todo (nadie más puede abrirlo). «Volver a abrir» devuelve los permisos del sitio.<br>' +
+      '<b>Dirección camuflada:</b> crea en la biblioteca «' + PORTAL + '» del sitio una página puente con el mismo nombre; da esa dirección a los usuarios ' +
+      '(…/' + PORTAL + '/cesion.html) y en la barra del navegador no se verá la carpeta real. Los avisos por correo de cada aplicación siguen llevando su dirección real.</div>';
+    h += bibs.map(vistaBib).join('');
+    h += '<div class="card"><h2>➕ Añadir otra biblioteca</h2><p class="small muted">Pega la dirección de la carpeta (por ejemplo la de «aplicaciones» de otro sitio del mismo servidor).</p>' +
+      '<div class="acciones"><input id="nueva" style="flex:1;min-width:260px" placeholder="https://colabora.mdef.es/et/…/aplicaciones"><button class="prim" id="anadir">Añadir</button></div></div>';
+    $('#vista').innerHTML = h;
+  }
+
+  function vistaBib(b, i) {
+    var cab = '<h2>📁 ' + esc(b.lista ? b.lista.Title : b.ruta) + ' <span class="small muted">· ' + esc(b.web ? (b.web.titulo || b.web.url) : '') + ' · ' + esc(b.ruta) + '</span></h2>';
+    var quitar = FIJAS.indexOf(b.ruta) < 0 && b.ruta !== propia ? ' <button data-quitar="' + i + '" class="small">Quitar de la lista</button>' : '';
+    if (b.error) return '<div class="card medias">' + cab + '<div class="error">No se pudo leer: ' + esc(b.error) + '</div>' + quitar + '</div>';
+    var est = { cerrada: '<span class="badge b-ok">🔒 Cerrada: solo tú ves la carpeta</span>', abierta: '<span class="badge b-bad">🔓 Abierta: quien tenga permiso en el sitio ve la carpeta</span>',
+      medias: '<span class="badge b-warn">⚠ Cerrada a medias</span>', desconocido: '<span class="badge b-gris">Permisos sin leer</span>' }[b.estado];
+    var h = '<div class="card ' + (b.estado === 'cerrada' ? 'cerrada' : b.estado === 'abierta' ? 'abierta' : 'medias') + '" data-bib="' + i + '">' + cab +
+      '<div class="acciones">' + est + (b.lista.Hidden ? ' <span class="badge b-gris">oculta en «Contenido del sitio»</span>' : '') + '</div>';
+    if (b.errAsig) h += '<div class="aviso">No se pudieron leer los permisos de la biblioteca: ' + esc(b.errAsig) + '</div>';
+    if (!b.gestiono) h += '<div class="aviso">Tu cuenta no puede cambiar los permisos de esta biblioteca. Solo puedes verla.</div>';
+    if (b.rolAbrirTocado) h += '<div class="error">⚠ Alguien ha añadido permisos al nivel «' + esc(b.rolAbrir.Name) + '» (ya no es solo abrir). ' +
+      (b.gestiono ? '<button class="peligro" data-reparar="' + i + '">Dejarlo otra vez en solo abrir</button>' : '') + '</div>';
+    if (b.estado === 'medias' && b.otrosConMas.length) h += '<div class="aviso">Siguen viendo la carpeta: <b>' + esc(b.otrosConMas.map(function (a) { return a.nombre + ' (' + a.deMas.map(function (x) { return x.Name; }).join(', ') + ')'; }).join('; ')) + '</b>' +
+      (!b.yoTotal ? '. Tú no tienes Control total propio en la biblioteca.' : '') + '</div>';
+    if (b.gestiono) {
+      h += '<div class="acciones">' +
+        (b.estado !== 'cerrada' ? '<button class="prim" data-cerrar="' + i + '">🔒 Cerrar: solo yo veo la carpeta</button>' : '') +
+        (b.lista.HasUniqueRoleAssignments ? '<button data-abrir="' + i + '">🔓 Volver a abrir (permisos del sitio)</button>' : '') +
+        '<button data-ocultar="' + i + '">' + (b.lista.Hidden ? '👁 Mostrar en «Contenido del sitio»' : '🙈 Ocultar en «Contenido del sitio»') + '</button>' +
+        '<a class="btn small" href="' + esc(location.origin + b.ruta) + '" target="_blank" rel="noopener">abrir la carpeta</a>' + quitar + '</div>';
+    }
+    if (b.asig) {
+      h += '<details class="small"><summary>Quién tiene permisos en la biblioteca (' + b.asig.length + ')</summary><div class="tabla"><table class="t"><tr><th>Persona o grupo</th><th>Niveles</th><th></th></tr>' +
+        b.asig.map(function (a) {
+          var nota = a.id === b.yo.Id ? '<span class="badge b-ok">tú</span>' : a.deMas.length ? '<span class="badge b-bad">ve la carpeta</span>' : '<span class="badge b-ok">solo abrir</span>';
+          return '<tr><td>' + (a.grupo ? '👥 ' : '👤 ') + esc(a.nombre) + '</td><td>' + esc(a.roles.map(function (x) { return x.Name; }).join(', ')) + '</td><td>' + nota + '</td></tr>';
+        }).join('') + '</table></div></details>';
+    }
+    if (b.admins && b.admins.length) {
+      var otros = b.admins.filter(function (a) { return a.Id !== b.yo.Id; });
+      if (otros.length) h += '<p class="small"><span class="badge b-warn">Aviso</span> Administradores de la colección de sitios: <b>' + esc(otros.map(function (a) { return a.Title; }).join(', ')) +
+        '</b>. SharePoint no deja cerrarles nada: ven todo aunque la biblioteca esté cerrada.</p>';
+    }
+    if (b.archivos) {
+      var apps = b.archivos.filter(function (a) { return EXT.test(a.nombre); }), resto = b.archivos.length - apps.length;
+      h += '<h3 class="small" style="margin:12px 0 4px">Aplicaciones (' + apps.length + ')' + (resto ? ' <span class="muted">· además hay ' + resto + ' documento' + (resto === 1 ? '' : 's') + ' de otro tipo, que siguen la misma regla de la biblioteca</span>' : '') + '</h3>' +
+        (apps.length ? '<div class="tabla"><table class="t"><tr><th>Archivo</th><th>Modificado</th><th>Quién lo abre</th><th></th><th>Dirección camuflada</th></tr>' + apps.map(function (a) {
+          var est = a.soloYo ? '<span class="badge b-bad">🙈 solo tú (oculto)</span>' : a.propios ? '<span class="badge b-warn">permisos propios</span>' : '<span class="badge b-ok">como la biblioteca</span>';
+          var acc = !b.gestiono ? '' : a.propios ? '<button class="small" data-heredar="' + i + '|' + a.id + '">Como la biblioteca</button>' : '<button class="small" data-soloyo="' + i + '|' + a.id + '">🙈 Solo yo</button>';
+          var pu = b.puentes && b.puentes[a.nombre.toLowerCase()], dir = pu ? location.origin + pu.ref : '';
+          var cam = pu ? '<a href="' + esc(dir) + '" target="_blank" rel="noopener">' + esc(dir.replace(/^https?:\/\//, '')) + '</a> <button class="small" data-copiar="' + esc(dir) + '">📋 Copiar</button>' +
+              (b.gestiono ? ' <button class="small" data-camuflar="' + i + '|' + a.id + '" title="Volver a crearla (si la aplicación ha cambiado de nombre o de sitio)">↻</button> <button class="small" data-sinpuente="' + i + '|' + esc(a.nombre) + '">Quitar</button>' : '')
+            : b.gestiono && !a.soloYo ? '<button class="small" data-camuflar="' + i + '|' + a.id + '">🎭 Crear</button>' : '<span class="muted">—</span>';
+          return '<tr><td><a href="' + esc(location.origin + a.ref) + '" target="_blank" rel="noopener">' + esc(a.nombre) + '</a></td><td>' + esc(fHora(a.mod)) + '</td><td>' + est + '</td><td>' + acc + '</td><td>' + cam + '</td></tr>';
+        }).join('') + '</table></div>' : '<p class="small muted">No hay páginas .html en esta biblioteca.</p>');
+      if (b.portal && b.portal.error) h += '<p class="small muted">No se pudo leer la biblioteca «' + esc(PORTAL) + '»: ' + esc(b.portal.error) + '</p>';
+      else if (b.portal && b.gestiono) h += '<p class="small muted">🎭 Páginas puente en «' + esc(PORTAL) + '» (' + Object.keys(b.puentes).length + '), ' + (b.portal.hidden ? 'biblioteca oculta en «Contenido del sitio»' : 'biblioteca visible en «Contenido del sitio»') + '.</p>';
+    } else if (b.errArch) h += '<p class="small muted">No se pudieron leer los archivos: ' + esc(b.errArch) + '</p>';
+    return h + '</div>';
+  }
+
+  // ---------- Acciones ----------
+  function confirmar(boton, txt) { if (boton.dataset.seguro) return true; boton.dataset.seguro = '1'; boton.dataset.antes = boton.textContent; boton.textContent = txt; return false; }
+  var cadena = function (arr, fn) { return arr.reduce(function (p, x) { return p.then(function () { return fn(x); }); }, Promise.resolve()); };
+
+  // Nivel «Solo abrir aplicaciones» en el sitio de la biblioteca (se crea si no hay uno fiable)
+  function asegurarRolAbrir(b) {
+    if (b.rolAbrir && !b.rolAbrirTocado) return Promise.resolve(b.rolAbrir);
+    if (b.rolAbrir) return repararRol(b).then(function () { return b.rolAbrir; });
+    return enviarSP(b.web.url, location.origin + b.web.url + '/_api/web/roledefinitions', { __metadata: { type: 'SP.RoleDefinition' }, Name: NOMBRE_ROL,
+      Description: 'Abrir las aplicaciones con su dirección sin ver la carpeta (Custodia de aplicaciones)',
+      BasePermissions: { __metadata: { type: 'SP.BasePermissions' }, High: '0', Low: String(ROL_ABRIR) } })
+      .then(function (x) { b.rolAbrir = { Id: x.Id, Name: NOMBRE_ROL, BasePermissions: { High: '0', Low: String(ROL_ABRIR) } }; return b.rolAbrir; });
+  }
+  function repararRol(b) {
+    return enviarSP(b.web.url, location.origin + b.web.url + '/_api/web/roledefinitions(' + Number(b.rolAbrir.Id) + ')',
+      { __metadata: { type: 'SP.RoleDefinition' }, BasePermissions: { __metadata: { type: 'SP.BasePermissions' }, High: '0', Low: String(ROL_ABRIR) } }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      .then(function () { b.rolAbrirTocado = false; });
+  }
+  var asignar = function (b, url, pid, rid) { return enviarSP(b.web.url, url + '/roleassignments/addroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(rid) + ')'); };
+  var quitarRol = function (b, url, pid, rid) { return enviarSP(b.web.url, url + '/roleassignments/removeroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(rid) + ')'); };
+
+  // Cerrar: 1) permisos propios copiando los del sitio; 2) tú con Control total propio (antes de quitar nada, para no
+  // quedarte fuera); 3) cada uno de los demás pasa a «solo abrir» y se le quitan los otros niveles (Control total incluido).
+  function cerrar(b) {
+    if (!b.rolTotal) return Promise.reject(new Error('No encuentro el nivel Control total del sitio'));
+    var paso = b.lista.HasUniqueRoleAssignments ? Promise.resolve() : enviarSP(b.web.url, b.urlLista + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)');
+    var rid;
+    return paso.then(function () { return asegurarRolAbrir(b); }).then(function (r) { rid = r.Id; })
+      .then(function () { return asignar(b, b.urlLista, b.yo.Id, b.rolTotal.Id); })
+      .then(function () { return leerAsignaciones(b); })
+      .then(function () {
+        if (!b.yoTotal) throw new Error('No se pudo darte Control total propio en la biblioteca; no se quita nada a nadie');
+        return cadena(b.otrosConMas, function (a) {
+          var tiene = a.roles.some(function (x) { return Number(x.Id) === Number(rid); });
+          return (tiene ? Promise.resolve() : asignar(b, b.urlLista, a.id, rid))
+            .then(function () { return cadena(a.deMas, function (x) { return quitarRol(b, b.urlLista, a.id, x.Id); }); });
+        });
+      });
+  }
+  function abrir(b) { return enviarSP(b.web.url, b.urlLista + '/resetroleinheritance'); }
+  function ocultar(b) {
+    return enviarSP(b.web.url, b.urlLista, { __metadata: { type: 'SP.List' }, Hidden: !b.lista.Hidden }, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+  }
+  // «Solo yo» en un archivo: permisos propios con solo tu cuenta (Control total); los demás dejan de poder abrirlo
+  function soloYo(b, id) {
+    var url = b.urlLista + '/items(' + Number(id) + ')';
+    return enviarSP(b.web.url, url + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)')
+      .then(function () { return asignar(b, url, b.yo.Id, b.rolTotal.Id); })
+      .then(function () { return api(url + '/roleassignments?$select=PrincipalId'); })
+      .then(function (d) {
+        var ids = lista(d.value).map(function (x) { return Number(x.PrincipalId); });
+        if (ids.indexOf(b.yo.Id) < 0) throw new Error('No se pudo darte Control total en el archivo; no se quita nada a nadie');
+        return cadena(ids.filter(function (x) { return x !== b.yo.Id; }), function (pid) {
+          return enviarSP(b.web.url, url + '/roleassignments/getbyprincipalid(' + pid + ')', null, { 'X-HTTP-Method': 'DELETE' });
+        });
+      });
+  }
+  function heredar(b, id) { return enviarSP(b.web.url, b.urlLista + '/items(' + Number(id) + ')/resetroleinheritance'); }
+
+  function ejecutar(boton, i, accion, ok) {
+    var b = bibs[i];
+    boton.disabled = true; aviso('Un momento…');
+    return accion(b).then(function () { return leerBiblioteca(b.ruta); }).then(function (nb) { bibs[i] = nb; render(); aviso(ok); },
+      function (e) { aviso('No se pudo: ' + (e.message || e)); return leerBiblioteca(b.ruta).then(function (nb) { bibs[i] = nb; render(); $('#vista').insertAdjacentHTML('afterbegin', '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'); }); });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('button');
+    if (!t) return;
+    var d = t.dataset;
+    if (t.id === 'recargar') return leerTodo();
+    if (t.id === 'anadir') {
+      var r = aRuta($('#nueva').value);
+      if (!r) return aviso('Pega la dirección de la carpeta (empieza por https://… o por /)');
+      var g = guardadas(); if (g.indexOf(r) < 0) g.push(r); guardar(g);
+      return leerTodo();
+    }
+    if (d.quitar != null) { guardar(guardadas().filter(function (x) { return x !== bibs[+d.quitar].ruta; })); return leerTodo(); }
+    if (d.cerrar != null) { if (!confirmar(t, '¿Cerrar? Solo tú verás la carpeta. Pulsa otra vez')) return; return ejecutar(t, +d.cerrar, cerrar, 'Biblioteca cerrada: solo tú ves la carpeta; los demás solo abren las aplicaciones'); }
+    if (d.abrir != null) { if (!confirmar(t, '¿Volver a abrir? Pulsa otra vez')) return; return ejecutar(t, +d.abrir, abrir, 'La biblioteca vuelve a tener los permisos del sitio'); }
+    if (d.ocultar != null) return ejecutar(t, +d.ocultar, ocultar, 'Hecho');
+    if (d.reparar != null) return ejecutar(t, +d.reparar, repararRol, 'El nivel vuelve a ser solo abrir');
+    if (d.soloyo != null) { if (!confirmar(t, '¿Ocultar a todos? Pulsa otra vez')) return; var p = d.soloyo.split('|'); return ejecutar(t, +p[0], function (b) { return soloYo(b, p[1]); }, 'Archivo oculto: solo tú puedes abrirlo'); }
+    if (d.copiar != null) {
+      var dir = d.copiar;
+      (navigator.clipboard ? navigator.clipboard.writeText(dir) : Promise.reject()).then(function () { aviso('Dirección copiada'); }, function () { window.prompt('Copia la dirección:', dir); });
+      return;
+    }
+    if (d.camuflar != null) { var c = d.camuflar.split('|'); return ejecutar(t, +c[0], function (b) { return camuflar(b, c[1]); }, 'Dirección camuflada creada: da a los usuarios la de «' + PORTAL + '»'); }
+    if (d.sinpuente != null) { if (!confirmar(t, '¿Quitarla? Pulsa otra vez')) return; var s2 = d.sinpuente.split('|'); return ejecutar(t, +s2[0], function (b) { return quitarPuente(b, s2[1]); }, 'Página puente enviada a la papelera'); }
+    if (d.heredar != null) { var h = d.heredar.split('|'); return ejecutar(t, +h[0], function (b) { return heredar(b, h[1]); }, 'El archivo vuelve a seguir la regla de la biblioteca'); }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.id === 'nueva') $('#anadir').click(); });
+
+  leerTodo().catch(function (e) { $('#vista').innerHTML = '<div class="error">No se pudo leer: ' + esc(e.message || e) + '</div>'; });
+})();
+</script>
+</body>
+</html>
