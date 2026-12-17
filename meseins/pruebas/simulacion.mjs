@@ -24,7 +24,7 @@ const GENTE = {
   13: { Id: 13, Title: 'SIN UNIDAD', EMail: 'sinuni@et.mde.es', Name: 'i:0#.w|et\\sinuni' },
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
-const OCULTOS = new Set(), CLAVE = [];
+const OCULTOS = new Set(), CLAVE = [], NEGADO = [];
 const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], MESEINS_UNIDADES: [10, 11, 12, 13] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
@@ -82,6 +82,8 @@ async function abrir(b, yoId, opc) {
     const lg = resto.match(/^web\/lists\(guid'([^']+)'\)$/);
     if (lg && metodo === 'POST') { const Lg = Object.values(L).find(x => x.info.Id === lg[1]); if (!Lg) return NO(); Object.assign(Lg.info, { Hidden: JSON.parse(r.request().postData()).Hidden }); return r.fulfill({ status: 204, body: '' }); }
     const lm = resto.match(/^web\/lists\/getbytitle\('([^']+)'\)(.*)$/), Lx = lm && lista(lm[1]), sub = lm ? lm[2] : '';
+    const gNom = Object.keys(GRUPOS), puede = X => admin || !X || !X.propios || (X.roles || []).some(([pid]) => pid === yoId || (gNom[pid - 100] && GRUPOS[gNom[pid - 100]].includes(yoId)));
+    if (Lx && !puede(Lx)) { NEGADO.push(Lx.titulo + ' · ' + yoId); return ERR(403, 'Acceso denegado. No tiene permiso para obtener acceso a este recurso.'); }
     if (metodo === 'POST') {
       let c = {}; try { c = JSON.parse(req.postData() || '{}'); } catch (e) { c = {}; }
       if (resto === 'contextinfo') return J({ GetContextWebInformation: { FormDigestValue: 'D', FormDigestTimeoutSeconds: 1800 } });
@@ -94,6 +96,8 @@ async function abrir(b, yoId, opc) {
       if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); L[c.Title] = nuevaLista(c.Title, []); return J({ Title: c.Title }, 201); }
       if (lm) {
         if (!Lx) return NO();
+        const br = sub.match(/^\/breakroleinheritance\(copyRoleAssignments=(true|false)/); if (br) { Lx.unica = true; if (br[1] === 'false') { Lx.propios = true; Lx.roles = []; } return J({}); }
+        const ra = sub.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (ra) { (Lx.roles = Lx.roles || []).push([+ra[1], +ra[2]]); return J({}); }
         const av = sub.match(/^\/DefaultView\/ViewFields\/addviewfield\('([^']+)'\)$/); if (av) { (Lx.vista = Lx.vista || []).push(av[1]); return J({}); }
         if (/\/fields\/createfieldasxml$/.test(sub)) { if (!admin) return ERR(403, 'Acceso denegado.'); const x = c.parameters.SchemaXml, nm = x.match(/Name="([^"]+)"/)[1]; Lx.campos.push({ InternalName: /^[A-Za-z]{1,3}\d+$/.test(nm) ? '_x' + nm.charCodeAt(0).toString(16).padStart(4, '0') + '_' + nm.slice(1) : nm, TypeAsString: x.match(/Type="([^"]+)"/)[1] }); return J({}); }
         { const aa = sub.match(/^\/items\((\d+)\)\/AttachmentFiles\/add\(FileName='([^']+)'\)/); if (aa) { ((Lx.adj = Lx.adj || {})[aa[1]] = Lx.adj[aa[1]] || []).push(decodeURIComponent(aa[2])); const it = Lx.items.find(x => x.Id === +aa[1]); if (it) it.Attachments = true; return J({}); } }
@@ -137,7 +141,7 @@ async function abrir(b, yoId, opc) {
         if (malo) return ERR(400, "The field or property '" + malo + "' does not exist.");
         return J(Lx.items.filter(it => cumple(it, f)).map(expandir));
       }
-      return J({ ...Lx.info, EffectiveBasePermissions: perm, RootFolder: { ServerRelativeUrl: WEB + '/Lists/' + Lx.titulo } });
+      return J({ ...Lx.info, HasUniqueRoleAssignments: !!Lx.unica, EffectiveBasePermissions: perm, RootFolder: { ServerRelativeUrl: WEB + '/Lists/' + Lx.titulo } });
     }
     if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib', Title: 'Documentos compartidos', Hidden: false, BaseTemplate: 101 });
     if (resto.startsWith('web/roledefinitions')) return J({ Id: 1073741827 });
@@ -235,15 +239,16 @@ async function escenario(verbose) {
   ok(m3.includes('SUIGESUR') && !m3.includes('SUIGENOR'), tag + 'el formulario solo ofrece los mandos con unidades cubiertas por un contrato', m3.join(','));
   await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'ACUARTELAMIENTO X'); await p.waitForTimeout(300);
   ok(/Basado SUIGESUR/.test(await p.$eval('[name=CONTRATOID]', s => s.options[s.selectedIndex].textContent)) && await p.$eval('[name=EMPRESA]', s => s.value) === 'SECURITAS', tag + 'elige solo el contrato de la unidad y su empresa');
-  ok(/respuesta\s*<b>4 h/.test(await p.innerHTML('#fPlazos')) || /Plazos del contrato/.test(await p.textContent('#fPlazos')), tag + 'muestra los plazos del contrato al dar el parte');
-  await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'CRÍTICA'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
+  ok(/solución según la gravedad: muy grave 24 h, grave 72 h, leve 7 d/.test(await p.textContent('#fPlazos')), tag + 'muestra los plazos al dar el parte (solución según la gravedad: 24 h, 72 h y 7 días)', await p.textContent('#fPlazos'));
+  ok(JSON.stringify(await p.$$eval('[name=CRITICIDAD] option', o => o.map(x => x.value).filter(Boolean))) === '["MUY GRAVE","GRAVE","LEVE"]' && await p.$eval('[name=CRITICIDAD]', x => x.value) === 'LEVE', tag + 'gravedad: muy grave, grave o leve (leve por defecto)');
+  await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'MUY GRAVE'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
   await p.fill('[name=ELEMENTOS]', 'Cámaras del perímetro norte'); await p.fill('[name=DESCRIPCION]', 'No graba ninguna cámara del perímetro');
   await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 31 * 36e5)); await p.selectOption('[name=MEDIOAVISO]', 'TELÉFONO');
   await p.fill('[name=FECHAAVISO]', loc(Date.now() + 5 * 36e5)); await p.click('#fEnviar'); await p.waitForTimeout(600);
   ok(/futuro/.test(await p.textContent('#fError')), tag + 'no admite fechas en el futuro');
   await p.fill('[name=FECHAAVISO]', loc(Date.now() - 30 * 36e5)); correos.length = 0; await p.click('#fEnviar'); await p.waitForTimeout(3000);
   const p1 = () => partes()[0];
-  ok(p1() && p1().ESTADO === 'ABIERTO' && p1().CONTRATOID === cs[1].Id && p1().EMPRESA === 'SECURITAS' && p1().SUIGES === 'SUIGESUR' && p1().CRITICIDAD === 'CRÍTICA', tag + 'parte ABIERTO con su contrato, empresa y SUIGE', JSON.stringify(p1() && [p1().ESTADO, p1().CONTRATOID, p1().EMPRESA]));
+  ok(p1() && p1().ESTADO === 'ABIERTO' && p1().CONTRATOID === cs[1].Id && p1().EMPRESA === 'SECURITAS' && p1().SUIGES === 'SUIGESUR' && p1().CRITICIDAD === 'MUY GRAVE', tag + 'parte ABIERTO con su contrato, empresa y SUIGE', JSON.stringify(p1() && [p1().ESTADO, p1().CONTRATOID, p1().EMPRESA]));
   ok(correos.some(m => /PARTE ABIERTO/.test(m.asunto) && /sur1|rsur/.test(m.to.join(' '))), tag + 'aviso a la SUIGE (grupo y responsables de Incidentes)', JSON.stringify(correos.map(m => [m.asunto, m.to])));
   ok(/Fuera de plazo/.test(await texto(p)), tag + 'el parte sale ya fuera de plazo (30 h de 24 h en avería crítica)');
   // 2b. Otra avería sin aviso previo: se comunica a la empresa desde la plataforma y se registra su enterado
@@ -284,6 +289,7 @@ async function escenario(verbose) {
   ok(/1 parte abierto fuera del plazo/.test(await texto(p)), tag + 'el panel de la SUIGE avisa del parte fuera de plazo');
   await tab(p, 'pendientes'); ok(/fuera de plazo sin reclamar/.test(await texto(p)), tag + 'Pendientes: «fuera de plazo sin reclamar»');
   await abrirSol(p, 1); correos.length = 0;
+  ok(/MUY GRAVE/.test(await p.textContent('#dlg .ficha')) && /Tiempo de solución[^·]* de 24 h/.test(await p.textContent('#dlg')), tag + 'la avería muy grave se mide contra 24 h de solución', (await p.textContent('#dlg')).match(/Tiempo de solución.{0,40}/));
   ok(await p.$eval('#vRecl', x => /plazo fijado en el contrato/.test(x.value)), tag + 'propone el texto de la reclamación');
   await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
   ok(p1().NIVELRECL === 1 && /NIVEL 1 · RECLAMACIÓN · plazo 48 h · por NEGOCIADO SUR/.test(p1().RECLAMACIONES), tag + 'reclamación registrada (nivel 1) en el expediente', p1().RECLAMACIONES);
@@ -479,6 +485,57 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, ejecución)', errs.join(' | '));
   await c.close();
 
+  // 6c. Materiales del anexo y presupuestos de averías (solo SUIGE)
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'materiales'); await p.waitForTimeout(800);
+  await p.click('[data-matcrear=mat]'); await p.waitForTimeout(3000); await p.click('[data-matcrear=pres]'); await p.waitForTimeout(3000);
+  const LMat = lista('MESEINS MATERIALES'), LPres = lista('MESEINS PRESUPUESTOS');
+  ok(LMat && LPres && LMat.campos.some(f => f.InternalName === 'PRECIO') && LPres.campos.some(f => f.InternalName === 'LINEAS') && !LPres.campos.some(f => /^_x/.test(f.InternalName)), tag + 'crea las listas de materiales del anexo y de presupuestos');
+  ok(LMat.propios && LPres.propios && LMat.roles.some(([g]) => g === 100) && !LMat.roles.some(([g]) => g === 103) && LMat.roles.some(([u]) => u === 1), tag + 'las dos listas quedan solo para las SUIGE (SEGURIDAD_SUIGE…), sin el grupo de unidades', JSON.stringify(LMat.roles));
+  ok((await p.$$('text=🔒 solo SUIGE')).length === 2, tag + 'la pestaña muestra que están protegidas');
+  await p.evaluate(() => { const d = document.querySelector('#miTxt').closest('details'); d.open = true; });
+  await p.fill('#miTxt', 'Código\tMaterial\tUd\tPrecio\nA-001\tCámara domo IP\tud\t245,30\nA-002\tFuente de alimentación 12 V\tud\t80\nB-010\tCable UTP cat. 6\tm\t1,20');
+  await p.click('[data-matimportar]'); await p.waitForTimeout(3000);
+  ok(LMat.items.length === 3 && LMat.items.find(x => x.CODIGO === 'A-001').PRECIO === 245.3 && /Importados 3 materiales/.test(await texto(p)), tag + 'importa el anexo pegado desde Excel (código, material, unidad, precio)', JSON.stringify(LMat.items.map(x => [x.CODIGO, x.PRECIO])));
+  await p.evaluate(() => { const d = document.querySelector('#miTxt').closest('details'); d.open = true; }); await p.fill('#miTxt', 'A-002\tFuente de alimentación 12 V\tud\t82'); await p.click('[data-matimportar]'); await p.waitForTimeout(2500);
+  ok(LMat.items.length === 3 && LMat.items.find(x => x.CODIGO === 'A-002').PRECIO === 82, tag + 'al volver a importar un código, actualiza su precio');
+  await c.close();
+  // La unidad pone un precio orientativo; no ve precios ni presupuestos
+  Object.assign(partes().find(x => x.Id === 1), { MATERIALORIENT: 'Cámara nueva y fuente', PRECIOORIENT: 500 });
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('materiales'), tag + 'la unidad no tiene la pestaña de materiales y precios'); }
+  NEGADO.length = 0;
+  const leeUni = await p.evaluate(() => fetch(location.origin + '/et/jige/colaborativo/_api/web/lists/getbytitle(\'MESEINS%20MATERIALES\')/items', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } }).then(r => r.status));
+  ok(leeUni === 403, tag + 'y SharePoint no le deja leer la lista de precios (403)', String(leeUni));
+  await tab(p, 'consulta'); await abrirSol(p, 1);
+  ok(!(await p.$('#detPres')) && /Material y precio orientativo de la unidad/.test(await p.textContent('#dlg')), tag + 'en la ficha ve su precio orientativo, pero no el presupuesto');
+  await c.close();
+  // La SUIGE anota el presupuesto de la empresa y ve la diferencia con el anexo
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('materiales'), tag + 'la SUIGE tiene «Materiales y precios»'); }
+  await tab(p, 'consulta'); await abrirSol(p, 1); await p.waitForSelector('#prTabla', { timeout: 8000 });
+  ok(/orientativo/.test(await p.textContent('#detPres')) && /500,00/.test(await p.textContent('#detPres')), tag + 'la SUIGE ve lo que estima la unidad (500 €)');
+  const idM = cod => String(LMat.items.find(x => x.CODIGO === cod).Id);
+  await p.selectOption('#prTabla tr.prl >> nth=0 >> .prM', idM('A-001')); await p.fill('#prTabla tr.prl >> nth=0 >> .prQ', '2'); await p.fill('#prTabla tr.prl >> nth=0 >> .prPE', '260');
+  await p.click('[data-pranadir]'); await p.selectOption('#prTabla tr.prl >> nth=1 >> .prM', idM('A-002')); await p.fill('#prTabla tr.prl >> nth=1 >> .prPE', '75');
+  await p.click('[data-pranadir]'); await p.fill('#prTabla tr.prl >> nth=2 >> .prN', 'Desplazamiento urgente'); await p.fill('#prTabla tr.prl >> nth=2 >> .prPE', '40');
+  const tot = await p.textContent('#prTot');
+  ok(/635,00/.test(tot) && /572,60/.test(tot) && /\+22,40/.test(tot) && /fuera del anexo[^0-9]*40,00/.test(tot) && /\+135,00/.test(tot), tag + 'calcula el presupuesto (635 €), el anexo (572,60 €), la diferencia (+22,40 €), lo de fuera del anexo y la diferencia con el orientativo', tot);
+  ok(/\+29,40/.test(await p.textContent('#prTabla')) && /-7,00/.test(await p.textContent('#prTabla')), tag + 'y la diferencia de cada línea (+29,40 € y −7,00 €)');
+  await p.selectOption('#prDec', 'NO SE ASUME'); await p.click('[data-prguardar]'); await p.waitForTimeout(800);
+  ok(/motivo de la decisión/.test(await p.textContent('#detPres')) && LPres.items.length === 0, tag + 'no asumir exige el motivo');
+  await p.fill('#prRef', 'PRES-778/26'); await p.fill('#prMot', 'El precio de la cámara supera el del anexo'); await p.click('[data-prguardar]'); await p.waitForTimeout(2500);
+  const pr1 = LPres.items[0] || {};
+  ok(pr1.PARTEID === 1 && pr1.TOTALEMP === 635 && pr1.TOTALANEXO === 572.6 && pr1.DIFERENCIA === 22.4 && pr1.FUERAANEXO === 40 && pr1.DECISION === 'NO SE ASUME' && pr1.SUIGES === 'SUIGESUR' && JSON.parse(pr1.LINEAS).length === 3, tag + 'guarda el presupuesto con sus líneas, totales y decisión', JSON.stringify(pr1).slice(0, 300));
+  ok(!('DIFERENCIA' in partes().find(x => x.Id === 1)) && !/635/.test(JSON.stringify(partes().find(x => x.Id === 1))), tag + 'en el parte (que ve la unidad) no queda ningún precio');
+  await cerrarDlg(p); await abrirSol(p, 1); await p.waitForSelector('#prTabla', { timeout: 8000 });
+  ok((await p.$$('#prTabla tr.prl')).length === 3 && await p.$eval('#prRef', x => x.value) === 'PRES-778/26', tag + 'al volver a abrir el parte, el presupuesto sigue ahí');
+  await cerrarDlg(p); await tab(p, 'materiales'); await p.waitForTimeout(500);
+  const tm = await texto(p);
+  ok(/Presupuestos y variación de precios \(1\)/.test(tm) && /SECURITAS/.test(tm) && /No asumidos/.test(tm) && /260,00 € \+6 %/.test(tm), tag + 'análisis: desviación por empresa y precio presupuestado medio de cada material frente al anexo', tm.slice(tm.indexOf('Relación de materiales'), tm.indexOf('Relación de materiales') + 400));
+  ok(errs.length === 0, tag + 'sin errores de página (materiales y presupuestos)', errs.join(' | '));
+  await c.close();
+
   // 7. Estadísticas, informe detallado y CSV (IGE)
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   await tab(p, 'estadisticas'); const tst = await texto(p);
@@ -540,6 +597,6 @@ async function escenario(verbose) {
   await b.close();
 }
 await escenario(false);
-await escenario(true);
+if (!process.env.SOLO_LIGERO) await escenario(true);   // SOLO_LIGERO=1 para una prueba rápida
 console.log(fallos ? '\nHAY FALLOS (' + fallos + ')' : '\nTODO BIEN');
 process.exit(fallos ? 1 : 0);

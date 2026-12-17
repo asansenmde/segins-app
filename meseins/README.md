@@ -317,3 +317,35 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 - **Columnas nuevas** en «MESEINS NECESIDADES»: `FECHAINIPREV` (inicio previsto) y `FECHAPRIMRESP` (primera respuesta, para
   que una respuesta posterior, por ejemplo tras «pendiente de crédito», no cambie el plazo de la primera). Se añaden con
   «Crearlas» (solo las que faltan).
+
+## 2026-12-17 · 2: gravedad de las averías y presupuestos frente al anexo de materiales
+
+**Gravedad** (antes «criticidad»):
+- Cada avería es **MUY GRAVE, GRAVE o LEVE**. El plazo de solución es de 24 h, 72 h y 7 días (168 h); se cambia en
+  Ajustes › Configuración de MESEINS.
+- El semáforo, la reclamación, la penalización estimada, el informe y las estadísticas se miden contra ese plazo.
+- La respuesta sigue siendo la del contrato (y su «respuesta en avería muy grave»).
+- Los partes antiguos se leen sin tocarlos: CRÍTICA = MUY GRAVE, ALTA = GRAVE, NORMAL = LEVE.
+- Guardar la configuración ya no borra los plazos y catálogos de Necesidades (antes se perdían).
+
+**Materiales del anexo y presupuestos** (pestaña «💶 Materiales y precios», solo SUIGE y Control total):
+- **Lista «MESEINS MATERIALES»:** la relación de materiales del anexo con su precio (código, material, unidad, precio y
+  contrato; sin contrato = vale para todos).
+  - Se da de alta a mano o se **pega desde Excel** (código · material · unidad · precio). Si se vuelve a pegar un código, se
+    actualiza su precio.
+  - CSV y, para cada material, el precio medio que presupuestan las empresas y su desviación.
+- **Lista «MESEINS PRESUPUESTOS»:** en la ficha de cada parte de avería, la SUIGE anota el presupuesto de la empresa línea
+  a línea (material del anexo o fuera del anexo, cantidad y precio de la empresa).
+  - La aplicación calcula el importe según el anexo, la diferencia por línea y total (€ y %), lo que va fuera del anexo y la
+    diferencia con el precio orientativo de la unidad.
+  - La SUIGE decide: se asume, se asume parcialmente o no se asume. Las dos últimas exigen motivo.
+  - Comparativa en PDF.
+- **Análisis:** presupuestos por empresa (total, según el anexo, diferencia, no asumidos) y relación ordenada por desviación.
+- **La unidad**, en el parte y solo si quiere: «Material y precio orientativo» (columnas `MATERIALORIENT` y `PRECIOORIENT`
+  de la lista de partes). No ve precios ni presupuestos.
+- **Permisos:** las dos listas se crean con **permisos propios**:
+  - quien las crea y los propietarios del sitio, con Control total;
+  - los grupos `SEGURIDAD_SUIGE…`, con Colaborar.
+
+  El grupo de unidades y los demás no pueden leerlas (SharePoint responde «acceso denegado»). En el parte no se guarda ningún
+  precio. Si una lista ya existía sin proteger, la pestaña lo avisa y tiene el botón «🔒 Dejarla solo para las SUIGE».

@@ -128,6 +128,10 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   explica que es el del área de responsabilidad aunque el primer nivel no sea IGE. **Pendiente del usuario:** subir las seis copias.
 - **14/12/2026 · Incidentes 2026-12-14 · 2**: filtrar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas,
   informes). **Pendiente del usuario:** subir la copia.
+- **17/12/2026 · MESEINS 2026-12-17 · 2**: averías MUY GRAVE / GRAVE / LEVE (solución en 24 h / 72 h / 7 días, en Ajustes) y
+  presupuestos de la empresa frente al anexo de materiales (solo SUIGE). **Pendiente del usuario:** subir la copia (incluye la
+  · 1); en «💶 Materiales y precios» crear las dos listas (quedan solo para las SUIGE) y pegar el anexo de cada contrato desde
+  Excel; en el panel, «Crearlas» (2 columnas nuevas en la lista de partes: material y precio orientativo de la unidad).
 - **17/12/2026 · MESEINS 2026-12-17 · 1**: plazos de las necesidades por fase con días de incumplimiento, planificación al
   autorizar, «Rechazar: no corresponde» y alta de las necesidades ya pedidas en 2026 con su fecha real. **Pendiente del
   usuario:** subir la copia, pulsar «Crearlas» (2 columnas nuevas en «MESEINS NECESIDADES»), revisar los plazos en Ajustes y

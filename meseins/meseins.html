@@ -6433,7 +6433,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-17 · 1';
+  var VERSION = '2026-12-17 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6457,7 +6457,14 @@ var Cipher = {
   var TIPOS_PLAZO = ['AVERÍA', 'MANTENIMIENTO CORRECTIVO'];       // los que se miden con los plazos de respuesta y solución
   var TIPOS_REVISION = ['MANTENIMIENTO PREVENTIVO', 'REVISIÓN SEMESTRAL'];
   var SISTEMAS = ['CCTV / VIDEOVIGILANCIA', 'DETECCIÓN DE INTRUSIÓN', 'CONTROL DE ACCESOS', 'DETECCIÓN DE INCENDIOS', 'PROTECCIÓN PERIMETRAL', 'CENTRAL RECEPTORA / CECOM', 'COMUNICACIONES / RED', 'ALIMENTACIÓN / SAI', 'OTROS'];
-  var CRITICIDADES = ['CRÍTICA', 'ALTA', 'NORMAL'];
+  // Gravedad de la avería (17/12/2026): MUY GRAVE (24 h), GRAVE (72 h) y LEVE (7 días) para solucionarla; las horas se
+  // cambian en Ajustes. Los partes antiguos se leen así: CRÍTICA → MUY GRAVE, ALTA → GRAVE, NORMAL → LEVE.
+  var CRITICIDADES = ['MUY GRAVE', 'GRAVE', 'LEVE'];
+  var PLAZO_GRAV0 = { 'MUY GRAVE': 24, GRAVE: 72, LEVE: 168 }, CFG_GRAV = { 'MUY GRAVE': 'hMuyGrave', GRAVE: 'hGrave', LEVE: 'hLeve' };
+  var normGrav = function (v) { var x = String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(); return !x ? '' : /CRITIC|MUY GRAVE/.test(x) ? 'MUY GRAVE' : /ALTA|GRAVE/.test(x) ? 'GRAVE' : 'LEVE'; };
+  var horasGrav = function (g) { return CFG_GRAV[g] ? Number(cfg[CFG_GRAV[g]]) || PLAZO_GRAV0[g] : null; };
+  var COL_GRAV = { 'MUY GRAVE': 'f6', GRAVE: 'f2', LEVE: 'f0' };
+  var badgeGrav = function (t) { return t.criticidad && conPlazos(t) ? '<span class="badge ' + (COL_GRAV[t.criticidad] || 'f0') + '" title="Plazo para solucionarla: ' + fmtH(horasGrav(t.criticidad)) + '">' + esc(t.criticidad) + '</span>' : ''; };
   var SERVICIOS = ['SIN SERVICIO', 'SERVICIO DEGRADADO', 'OPERATIVO'];
   var ACCIONES = ['SOLUCIONADA', 'ARREGLO', 'SUSTITUCIÓN', 'TRASPASO', 'PERIÓDICA', 'SOLUCIÓN PROVISIONAL', 'OTRO'];
   var CONFORMIDADES = ['CONFORME', 'CONFORME CON RESERVAS', 'NO CONFORME'];
@@ -6545,7 +6552,7 @@ var Cipher = {
     ['ANIO', 'Number', 'Año'], ['MESCORRESPONDIENTE', 'Text', 'Mes'],
     ['ResponsableDeLaInformacion', 'User', 'Responsable de la información'], ['ResponsableDelParte', 'Text', 'Responsable del parte'],
     // El parte
-    ['TIPOPARTE', 'Text', 'Tipo de parte'], ['NOVEDADES', 'Text', 'Novedades'], ['SISTEMA', 'Text', 'Sistema afectado'], ['CRITICIDAD', 'Text', 'Criticidad'], ['SERVICIO', 'Text', 'Situación del sistema'],
+    ['TIPOPARTE', 'Text', 'Tipo de parte'], ['NOVEDADES', 'Text', 'Novedades'], ['SISTEMA', 'Text', 'Sistema afectado'], ['CRITICIDAD', 'Text', 'Gravedad'], ['SERVICIO', 'Text', 'Situación del sistema'],
     ['ELEMENTOS', 'Text', 'Equipo y ubicación'], ['DESCRIPCION', 'Note', 'Descripción de la avería o del trabajo'],
     // Empresa, contrato y tiempos
     ['EMPRESA', 'Text', 'Empresa'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['CONTRATO', 'Text', 'Contrato'], ['PARTEEMPRESA', 'Text', 'Nº de parte de la empresa'],
@@ -6559,13 +6566,15 @@ var Cipher = {
     ['FECHAELEVADO', 'DateTime', 'Elevado a IGE el'], ['MOTIVOELEVADO', 'Note', 'Motivo de la elevación'], ['INFORMEIGE', 'Text', 'Actuación IGE'], ['OBSIGE', 'Note', 'Observaciones IGE'],
     ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
     ['PENALIZACION', 'Text', 'Propuesta de penalización'], ['IMPORTEPENAL', 'Number', 'Importe propuesto (€)'], ['FECHACIERRE', 'DateTime', 'Cerrado el'],
+    // 17/12/2026: lo que estima la unidad (opcional); el presupuesto de la empresa y los precios del anexo van en listas solo de las SUIGE
+    ['MATERIALORIENT', 'Note', 'Material que estima la unidad'], ['PRECIOORIENT', 'Number', 'Precio orientativo de la unidad (€)'],
     ['ObservacionesDelExpediente', 'Note', 'Historial del parte'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
   // Contratos: el acuerdo marco (IGE) y los contratos basados (cada SUIGE), con sus plazos y la dirección de la empresa
   var CONT_LISTA = 'MESEINS CONTRATOS';
   var COLS_CONT = [['TIPOCONTRATO', 'Text', 'Tipo (ACUERDO MARCO / CONTRATO BASADO)'], ['MARCOID', 'Number', 'Acuerdo marco del que depende (nº)'], ['EMPRESA', 'Text', 'Empresa'],
     ['EXPEDIENTE', 'Text', 'Nº de expediente'], ['SUIGES', 'Text', 'SUIGE responsable'], ['UNIDADES', 'Note', 'Unidades cubiertas (vacío = todas las de la SUIGE)'], ['SISTEMAS', 'Note', 'Sistemas cubiertos'],
     ['INICIO', 'DateTime', 'Inicio'], ['FIN', 'DateTime', 'Fin'], ['HRESPUESTA', 'Number', 'Plazo de respuesta (horas)'], ['HSOLUCION', 'Number', 'Plazo de solución (horas)'],
-    ['HRESPCRITICA', 'Number', 'Respuesta en avería crítica (horas)'], ['HSOLCRITICA', 'Number', 'Solución en avería crítica (horas)'], ['MESESREVISION', 'Number', 'Revisión preventiva cada (meses)'],
+    ['HRESPCRITICA', 'Number', 'Respuesta en avería muy grave (horas)'], ['HSOLCRITICA', 'Number', 'Solución en avería muy grave (horas; la plataforma usa los plazos por gravedad de Ajustes)'], ['MESESREVISION', 'Number', 'Revisión preventiva cada (meses)'],
     ['CORREOEMPRESA', 'Text', 'Correo de la empresa (avisos y reclamaciones)'], ['CONTACTOEMPRESA', 'Text', 'Persona de contacto'], ['TELEFONOEMPRESA', 'Text', 'Teléfono 24 h'],
     ['PENALIZACIONES', 'Note', 'Cláusulas de penalización'], ['IMPORTEHORA', 'Number', 'Penalización por hora de retraso (€)'], ['RESPONSABLE', 'Text', 'Responsable del contrato'], ['HENTERADO', 'Number', 'Plazo de enterado de la empresa (horas)'], ['CORREOSCOPIA', 'Text', 'Copia de las comunicaciones (responsables del contrato)'], ['ACTIVO', 'Text', 'Activo (SI/NO)']];
   var xmlColumna = function (c) {
@@ -6654,11 +6663,11 @@ var Cipher = {
       mandoIds: [it.MANDO1N, it.MANDO2N, it.MANDO3N].map(function (v) { return esNum(v) ? Number(v) : null; }),
       cadena: [it.NOMBRE1N, it.NOMBRE2N, it.NOMBRE3N].map(function (v) { return String(v || '').trim(); }), suigesCampo: it.SUIGES || '',
       anio: numero(it.ANIO), mes: it.MESCORRESPONDIENTE || '', respParte: it.ResponsableDelParte || '',
-      tipo: it.TIPOPARTE || '', novedades: it.NOVEDADES || '', sistema: it.SISTEMA || '', criticidad: it.CRITICIDAD || '', servicio: it.SERVICIO || '',
+      tipo: it.TIPOPARTE || '', novedades: it.NOVEDADES || '', sistema: it.SISTEMA || '', criticidad: normGrav(it.CRITICIDAD), servicio: it.SERVICIO || '',
       elementos: it.ELEMENTOS || '', descripcion: it.DESCRIPCION || '',
       empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), contratoTxt: it.CONTRATO || '', parteEmp: it.PARTEEMPRESA || '',
       fAveria: it.FECHAAVERIA || '', fAviso: it.FECHAAVISO || '', medioAviso: it.MEDIOAVISO || '', fLlegada: it.FECHALLEGADA || '', fSolucion: it.FECHASOLUCION || '',
-      tecnico: it.TECNICO || '', fEnterado: it.FECHAENTERADO || '', enteradoPor: it.ENTERADOPOR || '', comunicaciones: it.COMUNICACIONES || '', accionHecha: it.ACCION || '', material: it.MATERIAL || '', fRevision: it.FECHAREVISION || '', conformidad: it.CONFORMIDAD || '', obsUnidad: it.OBSUNIDAD || '',
+      tecnico: it.TECNICO || '', fEnterado: it.FECHAENTERADO || '', enteradoPor: it.ENTERADOPOR || '', comunicaciones: it.COMUNICACIONES || '', accionHecha: it.ACCION || '', matOrient: it.MATERIALORIENT || '', precioOrient: numero(it.PRECIOORIENT), material: it.MATERIAL || '', fRevision: it.FECHAREVISION || '', conformidad: it.CONFORMIDAD || '', obsUnidad: it.OBSUNIDAD || '',
       valSuige: it.VALORACIONSUIGE || '', obsSuige: it.OBSSUIGE || '',
       nivel: Number(it.NIVELRECL) || 0, fRecl: it.FECHARECL || '', reclamaciones: it.RECLAMACIONES || '', respEmpresa: it.RESPUESTAEMPRESA || '', fRespEmp: it.FECHARESPEMPRESA || '',
       fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', infIge: it.INFORMEIGE || '', obsIge: it.OBSIGE || '', infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '',
@@ -6669,7 +6678,7 @@ var Cipher = {
     t.suige = normSuige(t.cadena[1]) || normSuige(t.suigesCampo);
     t.unidad = t.cadena[2] || '';
     t.lugar = t.unidad;
-    t.urgente = t.criticidad === 'CRÍTICA';
+    t.urgente = t.criticidad === 'MUY GRAVE';
     return t;
   }
 
@@ -6764,6 +6773,8 @@ var Cipher = {
       '<div class="grid"><div><label class="lbl">Cómputo de los plazos</label><select id="cComputo">' + o(COMPUTOS, cfg.computo) + '</select></div>' +
       num('cHIni', 'Horario laboral: desde (hora)', cfg.hIni) + num('cHFin', 'Horario laboral: hasta (hora)', cfg.hFin) +
       '<div><label class="lbl">Penalización estimada</label><select id="cPenal">' + o([['suma', 'Se suman el retraso en la respuesta y en la solución'], ['mayor', 'Solo el mayor de los dos retrasos']], cfg.penal) + '</select></div>' +
+      num('cHMuyGrave', 'Avería MUY GRAVE: solucionar en (horas)', horasGrav('MUY GRAVE')) + num('cHGrave', 'Avería GRAVE: solucionar en (horas)', horasGrav('GRAVE')) +
+      num('cHLeve', 'Avería LEVE: solucionar en (horas; 168 = 7 días)', horasGrav('LEVE')) +
       num('cAmbar', 'Aviso «a punto de vencer» al (% del plazo)', cfg.ambar) + num('cReclamar', 'Volver a reclamar si la empresa no contesta en (horas)', cfg.reclamarH) +
       num('cRepN', 'Avería que se repite: nº de averías', cfg.repN) + num('cRepDias', '… del mismo sistema en (días)', cfg.repDias) +
       '<div><label class="lbl">Estadillo mensual «sin novedad»</label><select id="cEstadillo">' + o([['1', 'Obligatorio para las unidades con contrato'], ['0', 'No se exige']], cfg.estadillo ? '1' : '0') + '</select></div>' +
@@ -6773,8 +6784,8 @@ var Cipher = {
   }
   function guardarConfig(boton, defecto) {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, n = function (id, d) { var x = Number(v(id)); return isNaN(x) || v(id) === '' ? d : x; };
-    var nuevo = defecto ? Object.assign({}, CFG0) : { computo: v('cComputo') || 'naturales', hIni: n('cHIni', 8), hFin: n('cHFin', 15), festivos: v('cFestivos'), penal: v('cPenal') || 'suma',
-      ambar: Math.min(99, Math.max(1, n('cAmbar', 75))), reclamarH: Math.max(1, n('cReclamar', 48)), repN: Math.max(2, n('cRepN', 3)), repDias: Math.max(1, n('cRepDias', 90)), estadillo: v('cEstadillo') !== '0', importar: v('cImportar') || 'no' };
+    var nuevo = defecto ? Object.assign({}, cfg, CFG0, { hMuyGrave: 24, hGrave: 72, hLeve: 168 }) : Object.assign({}, cfg, { hMuyGrave: Math.max(1, n('cHMuyGrave', 24)), hGrave: Math.max(1, n('cHGrave', 72)), hLeve: Math.max(1, n('cHLeve', 168)), computo: v('cComputo') || 'naturales', hIni: n('cHIni', 8), hFin: n('cHFin', 15), festivos: v('cFestivos'), penal: v('cPenal') || 'suma',
+      ambar: Math.min(99, Math.max(1, n('cAmbar', 75))), reclamarH: Math.max(1, n('cReclamar', 48)), repN: Math.max(2, n('cRepN', 3)), repDias: Math.max(1, n('cRepDias', 90)), estadillo: v('cEstadillo') !== '0', importar: v('cImportar') || 'no' });
     if (nuevo.computo === 'horario' && !(nuevo.hFin > nuevo.hIni)) { $('#cfgMsg').innerHTML = '<div class="error">La hora de fin debe ser posterior a la de inicio.</div>'; return; }
     var base = String(listaInfo.Description || '').replace(MARCA_CFG, '').trim();
     var desc = (base ? base + '\n' : '') + '[CONFIG MESEINS]' + JSON.stringify(nuevo) + '[/CONFIG]';
@@ -6785,9 +6796,9 @@ var Cipher = {
   }
   var conPlazos = function (t) { return TIPOS_PLAZO.indexOf(t.tipo) >= 0; };
   function sla(t) {
-    var c = contratoDe(t.contratoId), p = plazosDe(c), crit = t.criticidad === 'CRÍTICA';
-    var hR = crit && p.respC != null ? p.respC : p.resp, hS = crit && p.solC != null ? p.solC : p.sol, ini = t.fAviso || t.fAveria;
-    var r = { contrato: c, p: p, hR: hR, hS: hS, tR: horasPlazo(ini, t.fLlegada), tS: horasPlazo(ini, t.fSolucion), resp: !!t.fLlegada, sol: !!t.fSolucion,
+    var c = contratoDe(t.contratoId), p = plazosDe(c), crit = t.criticidad === 'MUY GRAVE';
+    var hG = horasGrav(t.criticidad), hR = crit && p.respC != null ? p.respC : p.resp, hS = hG != null ? hG : crit && p.solC != null ? p.solC : p.sol, ini = t.fAviso || t.fAveria;
+    var r = { contrato: c, p: p, hR: hR, hS: hS, porGravedad: hG != null, tR: horasPlazo(ini, t.fLlegada), tS: horasPlazo(ini, t.fSolucion), resp: !!t.fLlegada, sol: !!t.fSolucion,
       caido: t.servicio === 'SIN SERVICIO' ? horasEntre(t.fAveria || ini, t.fSolucion) : 0, aplica: conPlazos(t) && fase(t) > 0 && fase(t) !== 11 };
     r.hE = p.ent; r.tE = t.fAviso ? horasPlazo(t.fAviso, t.fEnterado) : null; r.fueraE = r.hE != null && r.tE != null && r.tE > r.hE;
     if (!r.aplica || !ini) { r.estado = 'gris'; r.excR = r.excS = 0; return r; }
@@ -7020,7 +7031,7 @@ var Cipher = {
     var s = sla(t);
     return '<div class="card inc' + (t.estado === ES.DV || s.estado === 'rojo' && abierto(t) ? ' alta' : '') + '" data-id="' + t.id + '"><div class="tit">Nº ' + t.id + ' · ' + esc(t.unidad || 'Unidad sin indicar') + ' · ' + esc(t.sistema || t.tipo || 'Parte') +
       (t.empresa ? ' · ' + esc(t.empresa) : '') + '</div><div class="meta">' +
-      badgeFase(t) + (t.suige ? '<span class="badge rol">' + esc(t.suige) + '</span>' : '') + (t.criticidad === 'CRÍTICA' ? '<span class="badge f6">CRÍTICA</span>' : '') +
+      badgeFase(t) + (t.suige ? '<span class="badge rol">' + esc(t.suige) + '</span>' : '') + badgeGrav(t) +
       (t.servicio === 'SIN SERVICIO' && abierto(t) ? '<span class="badge f6">⛔ Sin servicio</span>' : '') + badgeSla(t) + badgeNivel(t) + (reincidente(t) ? '<span class="badge f1" title="' + cfg.repN + ' o más averías del mismo sistema en ' + cfg.repDias + ' días">🔁 Se repite</span>' : '') +
       (t.tipo && t.tipo !== 'AVERÍA' ? '<span>🛠 ' + esc(t.tipo.toLowerCase()) + '</span>' : '') + (t.fAveria ? '<span>📅 ' + esc(fhTxt(t.fAveria)) + '</span>' : '') +
       (t.parteEmp ? '<span>🧾 ' + esc(t.parteEmp) + '</span>' : '') + (t.adjuntos ? '<span title="Tiene adjuntos">📎</span>' : '') + (extra || '') + '</div></div>';
@@ -7178,7 +7189,7 @@ var Cipher = {
     var rEval = S.filter(function (x) { return x[1].hR != null && x[1].tR != null && (x[0].fLlegada || x[0].fSolucion || x[1].fueraR); });
     var sEval = S.filter(function (x) { return x[1].hS != null && x[1].tS != null && (x[0].fSolucion || x[1].fueraS); });
     var cerradosAv = S.filter(function (x) { return x[0].fSolucion; });
-    return { n: ts.length, abiertos: c(abierto), cerrados: c(function (t) { return fase(t) === 10; }), averias: av.length, crit: c(function (t) { return t.criticidad === 'CRÍTICA'; }),
+    return { n: ts.length, abiertos: c(abierto), cerrados: c(function (t) { return fase(t) === 10; }), averias: av.length, crit: c(function (t) { return t.criticidad === 'MUY GRAVE'; }),
       respEval: rEval.length, respOk: rEval.filter(function (x) { return !x[1].fueraR; }).length, solEval: sEval.length, solOk: sEval.filter(function (x) { return !x[1].fueraS; }).length,
       tRmed: media(S.filter(function (x) { return x[0].fLlegada || x[0].fSolucion; }).map(function (x) { return x[1].tR; })), tSmed: media(cerradosAv.map(function (x) { return x[1].tS; })),
       caido: Math.round(S.reduce(function (s, x) { return s + (x[1].caido || 0); }, 0)), fuera: S.filter(function (x) { return x[1].estado === 'rojo'; }).length,
@@ -7263,7 +7274,7 @@ var Cipher = {
       var p = plazosDe(c), ts = items.filter(function (t) { return t.contratoId === c.id && conPlazos(t) && fase(t) > 0; }), s = statsM(ts);
       return '<div class="card"><div class="tit"><b>' + esc(c.nombre || c.exp) + '</b> <span class="badge ' + (esMarco(c) ? 'f4' : 'rol') + '">' + esc(esMarco(c) ? 'ACUERDO MARCO' : 'CONTRATO BASADO' + (c.suige ? ' · ' + c.suige : '')) + '</span>' + (vigente(c) ? '' : ' <span class="badge f6">NO VIGENTE</span>') + '</div>' +
         '<div class="small">' + esc([c.empresa, c.exp ? 'exp. ' + c.exp : '', c.inicio || c.fin ? fCorta(fechaSP(c.inicio)) + ' – ' + fCorta(fechaSP(c.fin)) : '', p.marco ? 'depende de ' + (p.marco.nombre || p.marco.exp) : ''].filter(Boolean).join(' · ')) + '</div>' +
-        '<div class="small">Plazos: enterado <b>' + fmtH(p.ent) + '</b> · respuesta <b>' + fmtH(p.resp) + '</b> · solución <b>' + fmtH(p.sol) + '</b> · crítica ' + fmtH(p.respC) + ' / ' + fmtH(p.solC) + ' · revisión cada ' + (p.meses || '—') + ' meses' + (p.eurHora ? ' · ' + eur(p.eurHora) + ' €/h de retraso' : '') + '</div>' +
+        '<div class="small">Plazos: enterado <b>' + fmtH(p.ent) + '</b> · respuesta <b>' + fmtH(p.resp) + '</b> · solución <b>' + fmtH(p.sol) + '</b> · respuesta muy grave ' + fmtH(p.respC) + ' · solución por gravedad (Ajustes): muy grave ' + fmtH(horasGrav('MUY GRAVE')) + ', grave ' + fmtH(horasGrav('GRAVE')) + ', leve ' + fmtH(horasGrav('LEVE')) + ' · revisión cada ' + (p.meses || '—') + ' meses' + (p.eurHora ? ' · ' + eur(p.eurHora) + ' €/h de retraso' : '') + '</div>' +
         '<div class="small muted">' + esc([p.correo ? '✉ ' + p.correo : '✉ sin correo de la empresa', p.contacto, p.tel ? '☎ ' + p.tel : '', c.unidades.length ? c.unidades.length + ' unidades' : c.suige ? 'todas las unidades de ' + c.suige : ''].filter(Boolean).join(' · ')) + '</div>' +
         (ts.length ? '<div class="small">Averías: ' + s.averias + ' · respuesta en plazo ' + pctF(s.respOk, s.respEval) + ' · solución en plazo ' + pctF(s.solOk, s.solEval) + ' · reclamadas ' + s.recl + ' · penalización estimada ' + eur(s.penalEst) + ' €</div>' : '') +
         '<div class="acciones"><button data-infcont="' + c.id + '">📑 Informe de valoración</button>' + (puedeCont(c) ? '<button data-conteditar="' + c.id + '">✎ Editar</button>' : '') + '</div></div>';
@@ -7282,7 +7293,7 @@ var Cipher = {
       '<div><label class="lbl">SUIGE responsable (contrato basado)</label><select name="SUIGES">' + opsHtml(esAdmin || esIge ? SUIGES : misSuiges, v('suige') || (misSuiges.length === 1 ? misSuiges[0] : ''), '(ninguna)') + '</select></div>' +
       inp('INICIO', 'Inicio', fechaSP(v('inicio')), 'date') + inp('FIN', 'Fin', fechaSP(v('fin')), 'date') +
       inp('HRESPUESTA', 'Plazo de respuesta (h)', v('hResp'), 'number') + inp('HSOLUCION', 'Plazo de solución (h)', v('hSol'), 'number') +
-      inp('HRESPCRITICA', 'Respuesta en avería crítica (h)', v('hRespC'), 'number') + inp('HSOLCRITICA', 'Solución en avería crítica (h)', v('hSolC'), 'number') +
+      inp('HRESPCRITICA', 'Respuesta en avería muy grave (h)', v('hRespC'), 'number') + inp('HSOLCRITICA', 'Solución en avería muy grave (h; manda el plazo por gravedad de Ajustes)', v('hSolC'), 'number') +
       inp('HENTERADO', 'Plazo de enterado de la empresa (h)', v('hEnt'), 'number') + inp('MESESREVISION', 'Revisión preventiva cada (meses)', c ? v('meses') : 6, 'number') + inp('IMPORTEHORA', 'Penalización por hora de retraso (€)', v('eurHora'), 'number') +
       inp('CORREOEMPRESA', 'Correo de la empresa (avisos y reclamaciones)', v('correo'), 'text', 'servicio.tecnico@empresa.es; jefe.contrato@empresa.es') + inp('CONTACTOEMPRESA', 'Persona de contacto', v('contacto')) +
       inp('TELEFONOEMPRESA', 'Teléfono 24 h', v('tel')) + inp('CORREOSCOPIA', 'Copia de las comunicaciones (correos de los responsables del contrato)', v('copia'), 'text', 'jefe.negociado@et.mde.es; …') + inp('RESPONSABLE', 'Responsable del contrato (nuestro)', v('responsable')) +
@@ -7328,21 +7339,22 @@ var Cipher = {
     return prep + vistaConfig() + '<div id="respCaja">' + vistaResponsables() + '</div>';
   }
   var resultadoTramite = null;
-  var ICO_VISTA = { panel: '🛡️', necesidades: '🧾', necprio: '📊', pendientes: '📥', consulta: '🔎', estadisticas: '📊', estadillo: '📅', contratos: '📜', informe: '📑', accesos: '👥', ajustes: '⚙️' };
-  var SUB_VISTA = { panel: 'Panel y situación', necesidades: 'Peticiones de medios', necprio: 'Orden y autorización', pendientes: 'Esperan mi acción', consulta: 'Buscar y filtrar', estadisticas: 'Cumplimiento de las empresas', estadillo: 'Entregas y revisiones',
+  var ICO_VISTA = { materiales: '💶', panel: '🛡️', necesidades: '🧾', necprio: '📊', pendientes: '📥', consulta: '🔎', estadisticas: '📊', estadillo: '📅', contratos: '📜', informe: '📑', accesos: '👥', ajustes: '⚙️' };
+  var SUB_VISTA = { materiales: 'Anexo y presupuestos', panel: 'Panel y situación', necesidades: 'Peticiones de medios', necprio: 'Orden y autorización', pendientes: 'Esperan mi acción', consulta: 'Buscar y filtrar', estadisticas: 'Cumplimiento de las empresas', estadillo: 'Entregas y revisiones',
     contratos: 'Plazos y empresas', informe: 'Gráficos · imprimir / PDF', accesos: 'Solicitudes de acceso', ajustes: 'Configuración' };
   var GRUPOS_VISTA = [
-    { k: 'inc', t: '🔧 INCIDENCIAS', s: 'averías de los medios: partes, plazos del contrato, reclamaciones', v: ['panel', 'consulta', 'estadisticas', 'estadillo', 'contratos', 'informe'] },
+    { k: 'inc', t: '🔧 INCIDENCIAS', s: 'averías de los medios: partes, plazos del contrato, reclamaciones', v: ['panel', 'consulta', 'estadisticas', 'estadillo', 'contratos', 'materiales', 'informe'] },
     { k: 'nec', t: '🧾 NECESIDADES', s: 'peticiones de medios: valorar, priorizar, autorizar y ejecutar', v: ['necesidades', 'necprio'] },
     { k: 'com', t: '📌 COMÚN', s: 'mi trabajo y administración', v: ['pendientes', 'accesos', 'ajustes'] }];
   var grupoDe = function (v) { var g = GRUPOS_VISTA.find(function (x) { return x.v.indexOf(v) >= 0; }); return g ? g.k : ''; };
   var BANDA = { inc: '<div class="banda inc">🔧 PROCEDIMIENTO DE INCIDENCIAS <small>averías de los medios electrónicos de seguridad · la empresa repara en el plazo del contrato</small></div>',
     nec: '<div class="banda nec">🧾 PROCEDIMIENTO DE NECESIDADES <small>peticiones de medios de las unidades · sin datos clasificados</small></div>' };
   function render() {
-    var vistas = [['panel', 'Partes'], ['necesidades', 'Necesidades'], ['necprio', 'Priorizar y empresa'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['informe', 'Informe detallado']]
+    var vistas = [['panel', 'Partes'], ['necesidades', 'Necesidades'], ['necprio', 'Priorizar y empresa'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['materiales', 'Materiales y precios'], ['informe', 'Informe detallado']]
       .concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : [])
       // 02/12/2026: quien es solo de unidad no gestiona: da de alta partes y necesidades, sigue los suyos y los de su unidad y ve su análisis
-      .filter(function (v) { return !(cargadoEn && esDeUnidad() && (v[0] === 'contratos' || v[0] === 'necprio')); });
+      .filter(function (v) { return !(cargadoEn && esDeUnidad() && (v[0] === 'contratos' || v[0] === 'necprio')) && !(v[0] === 'materiales' && (!cargadoEn || !veoPrecios())); });
+    if (pref.vista === 'materiales' && cargadoEn && !veoPrecios()) pref.vista = 'panel';
     if (cargadoEn && esDeUnidad() && (pref.vista === 'contratos' || pref.vista === 'necprio')) pref.vista = 'panel';
     if ((pref.vista === 'ajustes' || pref.vista === 'accesos') && (!cargadoEn || !esAdmin)) pref.vista = 'panel';
     var cuenta = { pendientes: cargadoEn ? nPend() + nPendNec() : 0, necesidades: cargadoEn ? necs.filter(function (n) { return pNSuige(n) || pNIge(n); }).length : 0, accesos: nPendAcc() };
@@ -7360,10 +7372,334 @@ var Cipher = {
     $('#nuevo').textContent = gv === 'nec' ? '＋ Nueva necesidad' : '＋ Nuevo parte';
     if (!cargadoEn) return;
     $('#vista').innerHTML = (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
-      (BANDA[gv] || '') + ({ panel: vistaPanel, necesidades: vistaNecesidades, necprio: vistaNecPrio, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
+      (BANDA[gv] || '') + ({ panel: vistaPanel, necesidades: vistaNecesidades, necprio: vistaNecPrio, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, materiales: vistaMateriales, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
     if ($('#respPersonas')) { var fr = filaResp(respEdit); respCampo = campoPersonas($('#respPersonas'), fr ? fr.personas : []); if (!usuariosSitio) cargarUsuarios(); }
   }
   var aviso = function (txt) { $('#estadoCarga').textContent = txt; setTimeout(function () { if (cargadoEn) $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }, 3500); };
+
+  // =====================================================================================================================
+  // ---------- MATERIALES DEL ANEXO Y PRESUPUESTOS DE AVERÍAS (17/12/2026) ----------
+  // Lista de materiales del anexo del contrato con su precio (relación de materiales), solo para las SUIGE. En cada parte de
+  // avería la SUIGE anota el presupuesto de la empresa línea a línea; la aplicación lo compara con el precio del anexo y da la
+  // diferencia (€ y %). La SUIGE decide si lo asume. La unidad solo puede poner, si quiere, el material que estima y un
+  // precio orientativo en el propio parte. Los precios y los presupuestos van en dos listas con permisos propios: solo las
+  // SUIGE (grupos SEGURIDAD_SUIGE…), los propietarios del sitio y quien las crea; las unidades no pueden leerlas.
+  var MAT_LISTA = 'MESEINS MATERIALES', PRES_LISTA = 'MESEINS PRESUPUESTOS';
+  var COLS_MAT = [['CODIGO', 'Text', 'Código'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS; vacío = todos)'], ['UNIDADMED', 'Text', 'Unidad de medida'],
+    ['PRECIO', 'Number', 'Precio del anexo (€, sin IVA)'], ['ACTIVO', 'Text', 'Activo (NO = dado de baja)'], ['OBSMAT', 'Note', 'Observaciones']];
+  var COLS_PRES = [['PARTEID', 'Number', 'Parte (nº)'], ['CONTRATOID', 'Number', 'Contrato (nº)'], ['SUIGES', 'Text', 'SUIGE'], ['EMPRESA', 'Text', 'Empresa'], ['UNIDADPARTE', 'Text', 'Unidad'],
+    ['LINEAS', 'Note', 'Líneas del presupuesto (no editar a mano)'], ['TOTALANEXO', 'Number', 'Total según el anexo (€)'], ['TOTALEMP', 'Number', 'Total presupuestado por la empresa (€)'],
+    ['DIFERENCIA', 'Number', 'Diferencia con el anexo (€)'], ['DIFPCT', 'Number', 'Diferencia con el anexo (%)'], ['FUERAANEXO', 'Number', 'Importe fuera del anexo (€)'], ['PRECIOORIENT', 'Number', 'Orientativo de la unidad (€)'],
+    ['DECISION', 'Text', 'Decisión de la SUIGE'], ['MOTIVODEC', 'Note', 'Motivo de la decisión'], ['REFPRESUP', 'Text', 'Referencia del presupuesto'], ['FECHAPRESUP', 'DateTime', 'Fecha del presupuesto'],
+    ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
+  var DECISIONES = ['PENDIENTE DE DECIDIR', 'SE ASUME', 'SE ASUME PARCIALMENTE', 'NO SE ASUME'];
+  var veoPrecios = function () { return esAdmin || misSuiges.length > 0; };
+  var LP_ = { mat: { nombre: MAT_LISTA, cols: COLS_MAT, info: null, faltan: [], items: [], leido: false, err: '' }, pres: { nombre: PRES_LISTA, cols: COLS_PRES, info: null, faltan: [], items: [], leido: false, err: '' } };
+  var urlDe = function (n) { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')"; };
+  var eur2 = function (v) { return v == null || isNaN(v) ? '—' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var pct1 = function (v) { return v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' %'; };
+  var dif2 = function (v) { return v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + eur2(v); };
+  var num = function (v) { if (v == null || v === '') return null; var x = Number(String(v).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isNaN(x) ? null : x; };
+  function aMat(it) { return { id: it.Id, nombre: it.Title || '', codigo: it.CODIGO || '', contratoId: numero(it.CONTRATOID), ud: it.UNIDADMED || '', precio: numero(it.PRECIO), activo: String(it.ACTIVO || '').toUpperCase() !== 'NO', obs: it.OBSMAT || '' }; }
+  function aPres(it) {
+    var l = []; try { l = JSON.parse(it.LINEAS || '[]'); } catch (e) { l = []; }
+    return { id: it.Id, parteId: numero(it.PARTEID), contratoId: numero(it.CONTRATOID), suige: it.SUIGES || '', empresa: it.EMPRESA || '', unidad: it.UNIDADPARTE || '', lineas: Array.isArray(l) ? l : [],
+      totalAnexo: numero(it.TOTALANEXO), totalEmp: numero(it.TOTALEMP), dif: numero(it.DIFERENCIA), difPct: numero(it.DIFPCT), fuera: numero(it.FUERAANEXO), orient: numero(it.PRECIOORIENT),
+      decision: it.DECISION || '', motivo: it.MOTIVODEC || '', ref: it.REFPRESUP || '', fecha: it.FECHAPRESUP || '', modificado: it.Modified };
+  }
+  function cargarListaP(k) {
+    var L = LP_[k], u = urlDe(L.nombre);
+    return api(u + '?$select=Id,Title,ListItemEntityTypeFullName,HasUniqueRoleAssignments').then(function (l) {
+      L.info = l;
+      return todas(u + '/fields?$select=InternalName&$top=500').then(function (fs) {
+        var nm = fs.map(function (f) { return f.InternalName; });
+        L.faltan = L.cols.filter(function (c) { return nm.indexOf(c[0]) < 0; });
+        var sel = ['Id', 'Title', 'Created', 'Modified'].concat(L.cols.filter(function (c) { return c[0] !== 'ObservacionesDelExpediente' && nm.indexOf(c[0]) >= 0; }).map(function (c) { return c[0]; }));
+        return todas(u + '/items?$top=500&$select=' + sel.join(','));
+      });
+    }).then(function (l) { L.items = (l || []).map(k === 'mat' ? aMat : aPres); L.leido = true; L.err = ''; },
+      function (e) { L.info = null; L.items = []; L.faltan = L.cols.slice(); L.leido = true; L.err = e && e.status === 404 ? '' : (e && (e.status === 401 || e.status === 403) ? 'Tu cuenta no puede leer la lista «' + L.nombre + '» (solo las SUIGE).' : String(e && e.message || e)); });
+  }
+  var cargarPrecios = function () { return Promise.all([cargarListaP('mat'), cargarListaP('pres')]); };
+  // Crear la lista (o las columnas que falten) y dejarla solo para las SUIGE
+  function crearListaP(k, boton) {
+    var L = LP_[k], u = urlDe(L.nombre); boton.disabled = true;
+    (L.info ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, BaseTemplate: 100, Title: L.nombre,
+      Description: k === 'mat' ? 'Relación de materiales del anexo con su precio (solo SUIGE)' : 'Presupuestos de la empresa en los partes de avería comparados con el anexo (solo SUIGE)' }, 'No tienes permiso para crear listas en el sitio'))
+      .then(function () { return todas(u + '/fields?$select=InternalName&$top=500'); })
+      .then(function (fs) { var nm = fs.map(function (f) { return f.InternalName; }); return crearColumnasEn(u, L.cols.filter(function (c) { return nm.indexOf(c[0]) < 0; })); })
+      .then(function () { return ponerEnVista(u, L.cols.filter(function (c) { return c[1] !== 'Note' && c[0] !== 'ModificadoPorTEXTO'; }).map(function (c) { return c[0]; })); })
+      .then(function () { return L.info ? null : protegerListaP(k); })
+      .then(cargarPrecios).then(function () { toast('Lista «' + L.nombre + '» preparada (solo SUIGE)'); render(); })
+      .catch(function (e) { boton.disabled = false; var m = $('#matMsg'); if (m) m.innerHTML = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; });
+  }
+  function protegerListaP(k) {
+    var u = urlDe(LP_[k].nombre), msgP = 'No tienes permiso para cambiar los permisos de la lista';
+    return Promise.all([api(web + '/_api/web/sitegroups?$select=Id,Title&$top=500'), api(web + '/_api/web/AssociatedOwnerGroup?$select=Id,Title').catch(function () { return null; }),
+      api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id'), api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id')]).then(function (r) {
+      var suiges = lista(r[0].value).filter(function (g) { return ROLES.suige.test(g.Title); }), own = r[1] && r[1].Id ? r[1] : null, fc = r[2].Id, col = r[3].Id;
+      var dar = function (pid, rid) { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(rid) + ')', {}, msgP); };
+      return enviarSP(u + '/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)', {}, msgP)
+        .then(function () { return dar(yo.Id, fc).catch(function () { /* ya la tiene quien rompe la herencia */ }); })
+        .then(function () { return own ? dar(own.Id, fc) : null; })
+        .then(function () { return suiges.reduce(function (p, g) { return p.then(function () { return dar(g.Id, col); }); }, Promise.resolve()); })
+        .then(function () { return suiges.map(function (g) { return g.Title; }); });
+    });
+  }
+  // Materiales del anexo que valen para un parte: los de su contrato, los de su acuerdo marco y los generales (sin contrato)
+  function matsDe(t) {
+    var c = t && t.contratoId ? contratoDe(t.contratoId) : null, ids = [c && c.id, c && c.marcoId].filter(Boolean).map(Number);
+    return LP_.mat.items.filter(function (m) { return m.activo && (!m.contratoId || ids.indexOf(m.contratoId) >= 0); }).sort(function (a, b) { return (a.codigo + a.nombre).localeCompare(b.codigo + b.nombre, 'es'); });
+  }
+  var presDe = function (t) { return LP_.pres.items.find(function (p) { return p.parteId === t.id; }) || null; };
+  // Cálculo de un presupuesto: solo se compara lo que está en el anexo; lo de fuera del anexo se suma aparte
+  function calcPres(lineas, orient) {
+    var r = { anexo: 0, empComp: 0, emp: 0, fuera: 0, n: 0 };
+    lineas.forEach(function (l) {
+      var q = Number(l.q) || 0, pe = l.pe == null ? null : Number(l.pe);
+      if (pe != null) r.emp += q * pe;
+      if (l.pa != null && pe != null) { r.anexo += q * Number(l.pa); r.empComp += q * pe; r.n++; }
+      else if (pe != null) r.fuera += q * pe;
+    });
+    r.dif = r.n ? r.empComp - r.anexo : null; r.pct = r.n && r.anexo ? r.dif * 100 / r.anexo : null;
+    r.difOrient = orient != null && r.emp ? r.emp - orient : null;
+    return r;
+  }
+  // --- Panel en la ficha del parte ---
+  var presMsg = {};
+  function htmlPres(t) {
+    if (!LP_.mat.leido || !LP_.pres.leido) return '<p class="small muted">Leyendo el anexo de materiales…</p>';
+    if (LP_.mat.err || LP_.pres.err) return '<div class="aviso small">' + esc(LP_.mat.err || LP_.pres.err) + '</div>';
+    if (!LP_.mat.info || !LP_.pres.info) return '<p class="small">Faltan las listas de materiales y presupuestos. ' + (esAdmin ? 'Se crean en la pestaña «💶 Materiales y precios».' : 'Avisa al administrador.') + '</p>';
+    var pr = presDe(t), mats = matsDe(t), lin = pr ? pr.lineas : [], o = t.precioOrient;
+    var opMat = function (sel) { return '<option value="">(fuera del anexo)</option>' + mats.map(function (m) { return '<option value="' + m.id + '"' + (String(sel) === String(m.id) ? ' selected' : '') + '>' + esc((m.codigo ? m.codigo + ' · ' : '') + m.nombre + ' (' + eur2(m.precio) + ' €' + (m.ud ? '/' + m.ud : '') + ')') + '</option>'; }).join(''); };
+    var fila = function (l) {
+      return '<tr class="prl"><td><select class="prM">' + opMat(l.m) + '</select><input class="prN" placeholder="Descripción (si no está en el anexo)" value="' + esc(l.m ? '' : l.n || '') + '"' + (l.m ? ' hidden' : '') + '></td>' +
+        '<td><input class="prQ" type="number" min="0" step="any" style="width:80px" value="' + esc(l.q == null ? 1 : l.q) + '"></td><td class="prPA n">' + (l.pa == null ? '—' : eur2(l.pa)) + '</td>' +
+        '<td><input class="prPE" type="number" min="0" step="0.01" style="width:110px" value="' + esc(l.pe == null ? '' : l.pe) + '"></td><td class="prIA n"></td><td class="prIE n"></td><td class="prD n"></td><td><button type="button" class="small" data-prquitar="1">✕</button></td></tr>';
+    };
+    return '<div class="panel"><h3>💶 Presupuesto de la empresa frente al anexo <span class="small muted">· solo SUIGE</span></h3>' +
+      (t.matOrient || o != null ? '<div class="campo"><b>Lo que estima la unidad</b><div>' + esc(texto(t.matOrient || '')) + (o != null ? ' · orientativo <b>' + eur2(o) + ' €</b>' : '') + '</div></div>' : '') +
+      (mats.length ? '' : '<div class="aviso small">No hay materiales del anexo para el contrato de este parte. Se añaden en «💶 Materiales y precios».</div>') +
+      '<div class="tabla"><table class="t small" id="prTabla" data-parte="' + t.id + '"><tr><th>Material (anexo)</th><th>Cant.</th><th>Precio anexo €</th><th>Precio empresa €</th><th>Importe anexo</th><th>Importe empresa</th><th>Diferencia</th><th></th></tr>' +
+      (lin.length ? lin : [{ q: 1 }]).map(fila).join('') + '</table></div>' +
+      '<div class="acciones"><button type="button" class="small" data-pranadir="1">＋ Añadir línea</button></div><div id="prTot"></div>' +
+      '<div class="grid"><div><label class="lbl">Referencia del presupuesto de la empresa</label><input id="prRef" value="' + esc(pr ? pr.ref : '') + '"></div>' +
+      '<div><label class="lbl">Fecha del presupuesto</label><input type="date" id="prFecha" value="' + esc(pr ? fechaSP(pr.fecha) : '') + '"></div>' +
+      '<div><label class="lbl">Decisión</label><select id="prDec">' + opsHtml(DECISIONES, pr ? pr.decision : '') + '</select></div></div>' +
+      '<label class="lbl">Motivo (obligatorio si no se asume o se asume en parte)</label><textarea id="prMot">' + esc(pr ? texto(pr.motivo) : '') + '</textarea>' +
+      '<div class="acciones"><button class="prim" data-prguardar="' + t.id + '">💾 Guardar el presupuesto</button>' + (pr ? '<button data-primp="' + t.id + '">🖨 Comparativa (PDF)</button>' : '') + '</div>' +
+      '<div id="prMsg">' + (presMsg[t.id] || '') + '</div></div>';
+  }
+  function pintarPres(t) {
+    var caja = $('#detPres'); if (!caja) return;
+    var pintar = function () { var c = $('#detPres'); if (!c || dlgId !== t.id) return; c.innerHTML = htmlPres(t); recalcPres(); };
+    if (LP_.mat.leido && LP_.pres.leido) return pintar();
+    caja.innerHTML = htmlPres(t); cargarPrecios().then(pintar);
+  }
+  // Lee las líneas tal como están en la pantalla
+  function lineasPres() {
+    return Array.prototype.slice.call(document.querySelectorAll('#prTabla tr.prl')).map(function (tr) {
+      var id = tr.querySelector('.prM').value, m = id ? LP_.mat.items.find(function (x) { return String(x.id) === id; }) : null;
+      return { m: m ? m.id : null, c: m ? m.codigo : '', n: m ? m.nombre : tr.querySelector('.prN').value.trim(), ud: m ? m.ud : '', q: num(tr.querySelector('.prQ').value), pa: m ? m.precio : null, pe: num(tr.querySelector('.prPE').value) };
+    });
+  }
+  function recalcPres() {
+    var tb = $('#prTabla'); if (!tb) return;
+    var t = items.find(function (x) { return x.id === Number(tb.dataset.parte); }), ls = lineasPres();
+    Array.prototype.slice.call(tb.querySelectorAll('tr.prl')).forEach(function (tr, i) {
+      var l = ls[i], q = Number(l.q) || 0, ia = l.pa == null ? null : q * l.pa, ie = l.pe == null ? null : q * l.pe, d = ia != null && ie != null ? ie - ia : null;
+      tr.querySelector('.prPA').textContent = l.pa == null ? '—' : eur2(l.pa);
+      tr.querySelector('.prN').hidden = !!l.m;
+      tr.querySelector('.prIA').textContent = ia == null ? '—' : eur2(ia);
+      tr.querySelector('.prIE').textContent = ie == null ? '—' : eur2(ie);
+      tr.querySelector('.prD').innerHTML = d == null ? (l.pa == null && ie != null ? '<span class="muted">fuera del anexo</span>' : '—') : '<b class="' + (d > 0.005 ? 'txt-bad' : '') + '">' + dif2(d) + (ia ? ' (' + pct1(d * 100 / ia) + ')' : '') + '</b>';
+    });
+    var r = calcPres(ls, t ? t.precioOrient : null), caja = $('#prTot');
+    if (caja) caja.innerHTML = '<div class="' + (r.dif > 0.005 ? 'error' : 'okmsg') + '" style="font-weight:600">Presupuesto de la empresa: <b>' + eur2(r.emp) + ' €</b>' +
+      (r.n ? ' · según el anexo: ' + eur2(r.anexo) + ' € · diferencia en lo que está en el anexo: <b>' + dif2(r.dif) + ' € (' + pct1(r.pct) + ')</b>' : ' · ninguna línea del anexo con precio de la empresa') +
+      (r.fuera ? ' · fuera del anexo (sin precio de referencia): ' + eur2(r.fuera) + ' €' : '') + (r.difOrient != null ? ' · frente al orientativo de la unidad: ' + dif2(r.difOrient) + ' €' : '') + '</div>';
+  }
+  function leerPresItem(id) {
+    return fetch(urlDe(PRES_LISTA) + '/items(' + id + ')?$select=Id,Modified,ObservacionesDelExpediente', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) { d = d.d || d; return { datos: d, etag: (d.__metadata && d.__metadata.etag) || '*' }; });
+  }
+  function guardarPres(t, boton) {
+    var L = LP_.pres, pr = presDe(t), ls = lineasPres().filter(function (l) { return l.m || l.n || l.pe != null; }), dec = $('#prDec').value, mot = $('#prMot').value.trim();
+    // El error se muestra sin repintar el panel, para no perder lo escrito
+    var err = function (m) { var c0 = $('#prMsg'); if (c0) { c0.innerHTML = '<div class="error">' + esc(m) + '</div>'; c0.scrollIntoView({ block: 'nearest' }); } };
+    if (!ls.length) return err('Añade al menos una línea con el material y el precio de la empresa.');
+    if (ls.some(function (l) { return l.pe == null; })) return err('Falta el precio de la empresa en alguna línea.');
+    if (ls.some(function (l) { return !l.m && !l.n; })) return err('Escribe la descripción de las líneas que no están en el anexo.');
+    if (/NO SE ASUME|PARCIALMENTE/.test(dec) && !mot) return err('Escribe el motivo de la decisión.');
+    var r = calcPres(ls, t.precioOrient), redo = function (v) { return v == null ? null : Math.round(v * 100) / 100; };
+    var c = { __metadata: { type: L.info.ListItemEntityTypeFullName }, Title: 'Parte ' + t.id + ' · ' + (t.unidad || ''), PARTEID: t.id, CONTRATOID: t.contratoId || null, SUIGES: t.suige || '', EMPRESA: t.empresa || '', UNIDADPARTE: t.unidad || '',
+      LINEAS: JSON.stringify(ls), TOTALANEXO: redo(r.anexo), TOTALEMP: redo(r.emp), DIFERENCIA: redo(r.dif), DIFPCT: r.pct == null ? null : Math.round(r.pct * 10) / 10, FUERAANEXO: redo(r.fuera), PRECIOORIENT: t.precioOrient,
+      DECISION: dec || DECISIONES[0], MOTIVODEC: mot, REFPRESUP: $('#prRef').value.trim(), FECHAPRESUP: aISO($('#prFecha').value), ModificadoPorTEXTO: yo.Title };
+    L.faltan.forEach(function (x) { delete c[x[0]]; });
+    var nota = 'PRESUPUESTO ' + eur2(r.emp) + ' € · anexo ' + eur2(r.anexo) + ' € · diferencia ' + dif2(r.dif) + ' € (' + pct1(r.pct) + ') · ' + (dec || DECISIONES[0]) + (mot ? ': ' + mot : '');
+    boton.disabled = true;
+    (pr ? leerPresItem(pr.id).then(function (x) {
+      if (pr.modificado && x.datos.Modified && !mismaFecha(pr.modificado, x.datos.Modified)) throw new Error(CONFLICTO);
+      c.ObservacionesDelExpediente = (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota);
+      return enviarSP(urlDe(PRES_LISTA) + '/items(' + pr.id + ')', c, 'No tienes permiso para guardar presupuestos (solo SUIGE)', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag });
+    }) : enviarSP(urlDe(PRES_LISTA) + '/items', Object.assign({ ObservacionesDelExpediente: anotacion(nota) }, c), 'No tienes permiso para guardar presupuestos (solo SUIGE)'))
+      .then(function () { return cargarListaP('pres'); })
+      .then(function () { presMsg[t.id] = '<div class="okmsg">✓ Presupuesto guardado: ' + esc(dec || DECISIONES[0]).toLowerCase() + '.</div>'; pintarPres(t); })
+      .catch(function (e) { boton.disabled = false; err('No se pudo guardar: ' + (e.message || e)); });
+  }
+  function imprimirPres(t) {
+    var pr = presDe(t); if (!pr) return;
+    var r = calcPres(pr.lineas, pr.orient), c = t.contratoId ? contratoDe(t.contratoId) : null;
+    var cuerpo = ESTILO_INF + '<div class="inf"><p class="nota">Parte nº ' + t.id + ' · ' + esc(t.cadena.filter(Boolean).join(' - ')) + ' · ' + esc(t.sistema || '') + ' · empresa ' + esc(pr.empresa || t.empresa || '') + (c ? ' · ' + esc(nombreCont(c)) : '') +
+      (pr.ref ? ' · presupuesto ' + esc(pr.ref) : '') + (pr.fecha ? ' de ' + esc(fCorta(fechaSP(pr.fecha))) : '') + '</p>' +
+      '<table><tr><th>Código</th><th>Material</th><th>Cant.</th><th>Ud.</th><th>Precio anexo €</th><th>Precio empresa €</th><th>Importe anexo €</th><th>Importe empresa €</th><th>Diferencia €</th><th>%</th></tr>' +
+      pr.lineas.map(function (l) {
+        var q = Number(l.q) || 0, ia = l.pa == null ? null : q * l.pa, ie = q * (l.pe || 0), d = ia == null ? null : ie - ia;
+        return '<tr><td>' + esc(l.c || '') + '</td><td>' + esc(l.n || '') + (l.pa == null ? ' <i>(fuera del anexo)</i>' : '') + '</td><td class="n">' + esc(l.q) + '</td><td>' + esc(l.ud || '') + '</td><td class="n">' + (l.pa == null ? '—' : eur2(l.pa)) + '</td><td class="n">' + eur2(l.pe) +
+          '</td><td class="n">' + (ia == null ? '—' : eur2(ia)) + '</td><td class="n">' + eur2(ie) + '</td><td class="n">' + dif2(d) + '</td><td class="n">' + (ia ? pct1(d * 100 / ia) : '—') + '</td></tr>';
+      }).join('') +
+      '<tr class="tot"><td colspan="6">TOTAL</td><td class="n">' + eur2(r.anexo) + '</td><td class="n">' + eur2(r.emp) + '</td><td class="n">' + dif2(r.dif) + '</td><td class="n">' + pct1(r.pct) + '</td></tr></table>' +
+      (r.fuera ? '<p class="nota">Fuera del anexo (sin precio de referencia): ' + eur2(r.fuera) + ' €.</p>' : '') + (pr.orient != null ? '<p class="nota">Precio orientativo de la unidad: ' + eur2(pr.orient) + ' € (diferencia ' + dif2(r.difOrient) + ' €).</p>' : '') +
+      '<h3>Decisión de la ' + esc(pr.suige || 'SUIGE') + '</h3><p><b>' + esc(pr.decision) + '</b>' + (pr.motivo ? ': ' + esc(texto(pr.motivo)) : '') + '</p></div>';
+    ventanaImprimir({ titulo: 'PRESUPUESTO FRENTE AL ANEXO DE MATERIALES', subtitulo: 'Parte nº ' + t.id + ' · ' + (t.unidad || ''), cuerpo: cuerpo, nombre: 'presupuesto-parte-' + t.id, apaisado: true });
+  }
+  // --- Pestaña «Materiales y precios» (catálogo del anexo y análisis de los presupuestos) ---
+  var mf = { q: '', cont: '', edit: null, msg: '' };
+  function vistaMateriales() {
+    if (!veoPrecios()) return '<div class="card">Esta pestaña es solo para las SUIGE.</div>';
+    if (!LP_.mat.leido || !LP_.pres.leido) { cargarPrecios().then(render); return '<div class="card"><p class="muted">Leyendo el anexo de materiales y los presupuestos…</p></div>'; }
+    var estado = function (k) {
+      var L = LP_[k];
+      if (L.err) return '<li>' + esc(L.err) + '</li>';
+      if (!L.info) return '<li>✕ Falta la lista «' + esc(L.nombre) + '». ' + (esAdmin ? '<button class="prim" data-matcrear="' + k + '">Crearla (solo SUIGE)</button>' : 'Avisa al administrador.') + '</li>';
+      return '<li>' + (L.faltan.length ? '✕ Faltan ' + L.faltan.length + ' columnas. ' + (esAdmin ? '<button class="prim" data-matcrear="' + k + '">Crearlas</button> ' : '') : '✔ ') + '«' + esc(L.nombre) + '» ' +
+        (L.info.HasUniqueRoleAssignments ? '<span class="badge f5">🔒 solo SUIGE</span>' : '<span class="badge f6">⚠ la puede leer todo el sitio</span>' + (esAdmin ? ' <button data-matproteger="' + k + '">🔒 Dejarla solo para las SUIGE</button>' : '')) + '</li>';
+    };
+    var h = '<div class="card"><h3 style="margin-top:0">💶 Materiales del anexo y presupuestos <span class="small muted">· solo SUIGE</span></h3>' +
+      '<p class="small muted">Relación de materiales del anexo del contrato con su precio. En cada parte de avería, la SUIGE anota lo que presupuesta la empresa y la aplicación calcula la diferencia con el anexo; la SUIGE decide si la asume. Las unidades no ven precios: solo pueden poner en el parte un precio orientativo.</p>' +
+      '<ul class="small">' + estado('mat') + estado('pres') + '</ul><div id="matMsg">' + (mf.msg || '') + '</div></div>';
+    if (!LP_.mat.info) return h;
+    var conts = contratos.map(function (c) { return [String(c.id), nombreCont(c)]; });
+    var q = sinTildes(mf.q), ls = LP_.mat.items.filter(function (m) { return (!mf.cont || String(m.contratoId || '') === mf.cont) && (!q || sinTildes([m.codigo, m.nombre, m.ud, m.obs].join(' ')).indexOf(q) >= 0); })
+      .sort(function (a, b) { return (a.codigo + a.nombre).localeCompare(b.codigo + b.nombre, 'es'); });
+    var ed = mf.edit === 'nuevo' ? {} : mf.edit ? LP_.mat.items.find(function (m) { return m.id === mf.edit; }) || {} : null;
+    h += '<div class="card"><h3 style="margin-top:0">📋 Relación de materiales del anexo (' + LP_.mat.items.filter(function (m) { return m.activo; }).length + ' activos)</h3>' +
+      '<div class="grid"><div><label class="lbl">Buscar</label><input id="mq" type="search" value="' + esc(mf.q) + '" placeholder="Código, material…"></div><div><label class="lbl">Contrato</label>' + sel('mCont', conts, mf.cont, 'Todos') + '</div></div>' +
+      '<div class="acciones"><button class="prim" data-matnuevo="1">＋ Material</button><button data-matcsv="1">⬇ CSV (Excel)</button></div>' +
+      (ed ? '<div class="panel turno"><h3>' + (ed.id ? 'Modificar material' : 'Nuevo material') + '</h3><div class="grid"><div><label class="lbl">Código</label><input id="meCod" value="' + esc(ed.codigo || '') + '"></div>' +
+        '<div><label class="lbl req">Material</label><input id="meNom" value="' + esc(ed.nombre || '') + '"></div><div><label class="lbl">Unidad de medida</label><input id="meUd" value="' + esc(ed.ud || '') + '" placeholder="ud, m, h…"></div>' +
+        '<div><label class="lbl req">Precio del anexo (€, sin IVA)</label><input id="mePre" type="number" step="0.01" min="0" value="' + esc(ed.precio == null ? '' : ed.precio) + '"></div>' +
+        '<div><label class="lbl">Contrato</label><select id="meCont">' + opsHtml(conts, ed.contratoId ? String(ed.contratoId) : '', 'Todos los contratos') + '</select></div>' +
+        '<div><label class="lbl">Situación</label><select id="meAct"><option value="SI"' + (ed.activo !== false ? ' selected' : '') + '>Activo</option><option value="NO"' + (ed.activo === false ? ' selected' : '') + '>Dado de baja</option></select></div></div>' +
+        '<div class="acciones"><button data-matcancelar="1">Cancelar</button><button class="prim" data-matguardar="1">💾 Guardar</button></div></div>' : '') +
+      '<details class="small"><summary><b>📥 Importar el anexo desde Excel</b> (copiar y pegar)</summary><p>Copia en Excel las columnas <b>código · material · unidad · precio</b> (en ese orden) y pégalas aquí. Si ya existe un material con el mismo código en el mismo contrato, se actualiza su precio.</p>' +
+        '<div class="grid"><div><label class="lbl">Contrato del anexo</label><select id="miCont">' + opsHtml(conts, mf.cont, 'Todos los contratos') + '</select></div></div><textarea id="miTxt" style="min-height:8em" placeholder="A-001	Cámara domo IP	ud	245,30"></textarea>' +
+        '<div class="acciones"><button class="prim" data-matimportar="1">Importar</button></div></details>' +
+      '<div class="tabla"><table class="t small"><tr><th>Código</th><th>Material</th><th>Ud.</th><th class="n">Precio €</th><th>Contrato</th><th>Presupuestado (media)</th><th></th></tr>' +
+      ls.slice(0, 400).map(function (m) {
+        var usos = [], c = m.contratoId ? contratoDe(m.contratoId) : null;
+        LP_.pres.items.forEach(function (p) { p.lineas.forEach(function (l) { if (String(l.m) === String(m.id) && l.pe != null) usos.push(Number(l.pe)); }); });
+        var media = usos.length ? usos.reduce(function (s, x) { return s + x; }, 0) / usos.length : null;
+        return '<tr' + (m.activo ? '' : ' style="opacity:.55"') + '><td>' + esc(m.codigo) + '</td><td>' + esc(m.nombre) + (m.activo ? '' : ' <span class="badge f0">baja</span>') + '</td><td>' + esc(m.ud) + '</td><td class="n">' + eur2(m.precio) + '</td><td>' + esc(c ? nombreCont(c) : 'Todos') + '</td>' +
+          '<td>' + (media == null ? '<span class="muted">—</span>' : eur2(media) + ' € <b class="' + (media > m.precio ? 'txt-bad' : '') + '">' + pct1(m.precio ? (media - m.precio) * 100 / m.precio : null) + '</b> <span class="muted">(' + usos.length + ')</span>') + '</td>' +
+          '<td><button class="small" data-matedit="' + m.id + '">✎</button></td></tr>';
+      }).join('') + '</table></div>' + (ls.length ? '' : '<p class="small muted">Sin materiales con estos filtros.</p>') + '</div>';
+    return h + vistaAnalisisPres();
+  }
+  // Análisis de los presupuestos: cuánto se desvían las empresas del anexo y qué se ha asumido
+  function vistaAnalisisPres() {
+    var ps = LP_.pres.items.filter(function (p) { return esAdmin || verTodo() || misSuiges.indexOf(p.suige) >= 0; });
+    if (!LP_.pres.info) return '';
+    var tot = function (l, k) { return l.reduce(function (s, p) { return s + (Number(p[k]) || 0); }, 0); };
+    var dif = tot(ps, 'dif'), an = tot(ps.filter(function (p) { return p.dif != null; }), 'totalAnexo');
+    var porEmp = agrupaPor(ps, function (p) { return p.empresa || '(sin empresa)'; });
+    var h = '<div class="card"><h3 style="margin-top:0">📈 Presupuestos y variación de precios (' + ps.length + ')</h3>' +
+      '<div class="mini"><div><span class="ic az">🧾</span><div><b>' + ps.length + '</b><span>Presupuestos · ' + eur2(tot(ps, 'totalEmp')) + ' €</span></div></div>' +
+      '<div><span class="ic ' + (dif > 0 ? 'r' : 'v') + '">±</span><div><b>' + dif2(dif) + ' €</b><span>Diferencia con el anexo (' + pct1(an ? dif * 100 / an : null) + ')</span></div></div>' +
+      '<div><span class="ic v">✅</span><div><b>' + ps.filter(function (p) { return p.decision === 'SE ASUME'; }).length + '</b><span>Asumidos · ' + ps.filter(function (p) { return /PARCIAL/.test(p.decision); }).length + ' en parte</span></div></div>' +
+      '<div><span class="ic r">✖</span><div><b>' + ps.filter(function (p) { return p.decision === 'NO SE ASUME'; }).length + '</b><span>No asumidos</span></div></div>' +
+      '<div><span class="ic a">⏳</span><div><b>' + ps.filter(function (p) { return !p.decision || /PENDIENTE/.test(p.decision); }).length + '</b><span>Pendientes de decidir</span></div></div></div>';
+    if (!ps.length) return h + '<p class="small muted">Aún no hay presupuestos: se anotan en la ficha de cada parte de avería.</p></div>';
+    h += '<div class="tabla"><table class="t small"><tr><th>Empresa</th><th class="n">Presupuestos</th><th class="n">Total empresa €</th><th class="n">Según anexo €</th><th class="n">Diferencia €</th><th class="n">%</th><th class="n">No asumidos</th></tr>' +
+      porEmp.map(function (g) { var l = g[1], d = tot(l, 'dif'), a = tot(l.filter(function (p) { return p.dif != null; }), 'totalAnexo');
+        return '<tr><td>' + esc(g[0]) + '</td><td class="n">' + l.length + '</td><td class="n">' + eur2(tot(l, 'totalEmp')) + '</td><td class="n">' + eur2(a) + '</td><td class="n"><b class="' + (d > 0 ? 'txt-bad' : '') + '">' + dif2(d) + '</b></td><td class="n">' + pct1(a ? d * 100 / a : null) + '</td><td class="n">' + l.filter(function (p) { return p.decision === 'NO SE ASUME'; }).length + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="sec"><span>Relación</span><span>' + ps.length + '</span></div><div class="tabla"><table class="t small"><tr><th>Parte</th><th>Unidad</th><th>SUIGE</th><th>Empresa</th><th>Presupuesto</th><th class="n">Empresa €</th><th class="n">Anexo €</th><th class="n">Diferencia</th><th>Decisión</th></tr>' +
+      ps.slice().sort(function (a, b) { return (b.dif || 0) - (a.dif || 0); }).map(function (p) {
+        return '<tr><td><a href="#" data-abrirparte="' + p.parteId + '">Nº ' + p.parteId + '</a></td><td>' + esc(p.unidad) + '</td><td>' + esc(p.suige) + '</td><td>' + esc(p.empresa) + '</td><td>' + esc([p.ref, p.fecha ? fCorta(fechaSP(p.fecha)) : ''].filter(Boolean).join(' · ')) + '</td>' +
+          '<td class="n">' + eur2(p.totalEmp) + '</td><td class="n">' + eur2(p.totalAnexo) + '</td><td class="n"><b class="' + (p.dif > 0 ? 'txt-bad' : '') + '">' + dif2(p.dif) + ' (' + pct1(p.difPct) + ')</b></td><td>' + esc(p.decision) + '</td></tr>';
+      }).join('') + '</table></div></div>';
+    return h;
+  }
+  function guardarMat(boton) {
+    var L = LP_.mat, ed = mf.edit === 'nuevo' ? null : LP_.mat.items.find(function (m) { return m.id === mf.edit; });
+    var nom = $('#meNom').value.trim(), pre = num($('#mePre').value);
+    if (!nom || pre == null) { mf.msg = '<div class="error">Escribe el material y su precio.</div>'; return render(); }
+    var c = { __metadata: { type: L.info.ListItemEntityTypeFullName }, Title: nom, CODIGO: $('#meCod').value.trim(), UNIDADMED: $('#meUd').value.trim(), PRECIO: pre, CONTRATOID: Number($('#meCont').value) || null, ACTIVO: $('#meAct').value };
+    L.faltan.forEach(function (x) { delete c[x[0]]; });
+    boton.disabled = true;
+    (ed ? enviarSP(urlDe(MAT_LISTA) + '/items(' + ed.id + ')', c, 'No tienes permiso para cambiar el anexo (solo SUIGE)', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }) : enviarSP(urlDe(MAT_LISTA) + '/items', c, 'No tienes permiso para cambiar el anexo (solo SUIGE)'))
+      .then(function () { return cargarListaP('mat'); }).then(function () { mf.edit = null; mf.msg = '<div class="okmsg">✓ Material guardado.</div>'; render(); })
+      .catch(function (e) { boton.disabled = false; mf.msg = '<div class="error">No se pudo guardar: ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  // Pegado desde Excel: código, material, unidad, precio (tabulador o punto y coma)
+  function importarMat(boton) {
+    var L = LP_.mat, cont = Number($('#miCont').value) || null, filas = $('#miTxt').value.split(/\r?\n/).map(function (x) { return x.split(/\t|;/).map(function (y) { return y.trim(); }); })
+      .filter(function (f) { return f.length >= 2 && f.some(Boolean); });
+    var buenas = filas.map(function (f) { var pre = num(f[3] != null ? f[3] : f[f.length - 1]); return { codigo: f[0], nombre: f[1], ud: f.length >= 4 ? f[2] : '', precio: pre }; })
+      .filter(function (x) { return x.nombre && x.precio != null && !/^(material|descripci)/i.test(x.nombre); });
+    if (!buenas.length) { mf.msg = '<div class="error">No hay filas válidas: hacen falta código, material, unidad y precio.</div>'; return render(); }
+    boton.disabled = true; var nuevos = 0, cambiados = 0;
+    buenas.reduce(function (p, x) {
+      return p.then(function () {
+        var ya = x.codigo ? L.items.find(function (m) { return m.codigo === x.codigo && (m.contratoId || null) === cont; }) : null;
+        var c = { __metadata: { type: L.info.ListItemEntityTypeFullName }, Title: x.nombre, CODIGO: x.codigo, UNIDADMED: x.ud, PRECIO: x.precio, CONTRATOID: cont, ACTIVO: 'SI' };
+        L.faltan.forEach(function (k) { delete c[k[0]]; });
+        return ya ? enviarSP(urlDe(MAT_LISTA) + '/items(' + ya.id + ')', c, 'No tienes permiso para cambiar el anexo (solo SUIGE)', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }).then(function () { cambiados++; })
+          : enviarSP(urlDe(MAT_LISTA) + '/items', c, 'No tienes permiso para cambiar el anexo (solo SUIGE)').then(function () { nuevos++; });
+      });
+    }, Promise.resolve()).then(function () { return cargarListaP('mat'); })
+      .then(function () { mf.msg = '<div class="okmsg">✓ Importados ' + nuevos + ' materiales nuevos' + (cambiados ? ' y actualizados ' + cambiados : '') + (filas.length > buenas.length ? ' · ' + (filas.length - buenas.length) + ' filas no válidas' : '') + '.</div>'; render(); })
+      .catch(function (e) { mf.msg = '<div class="error">Se detuvo la importación (' + nuevos + ' nuevos, ' + cambiados + ' actualizados): ' + esc(e.message || e) + '</div>'; cargarListaP('mat').then(render); });
+  }
+  function csvMat() {
+    var q = function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"'; };
+    var filas = [['Código', 'Material', 'Unidad', 'Precio anexo (€)', 'Contrato', 'Activo']].concat(LP_.mat.items.map(function (m) { var c = m.contratoId ? contratoDe(m.contratoId) : null; return [m.codigo, m.nombre, m.ud, m.precio == null ? '' : String(m.precio).replace('.', ','), c ? nombreCont(c) : 'Todos', m.activo ? 'SI' : 'NO']; }));
+    descargar('meseins-anexo-materiales-' + hoy() + '.csv', '\ufeff' + filas.map(function (r) { return r.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target, x;
+    if (!el.closest) return;
+    if ((x = el.closest('[data-matcrear]')) && esAdmin) { crearListaP(x.dataset.matcrear, x); return; }
+    if ((x = el.closest('[data-matproteger]')) && esAdmin) {
+      x.disabled = true;
+      protegerListaP(x.dataset.matproteger).then(function (g) { mf.msg = '<div class="okmsg">✓ Lista solo para las SUIGE (' + esc(g.join(', ') || 'ningún grupo SEGURIDAD_SUIGE encontrado') + '), los propietarios del sitio y tú.</div>'; return cargarPrecios(); }).then(render)
+        .catch(function (er) { x.disabled = false; mf.msg = '<div class="error">No se pudo: ' + esc(er.message || er) + '</div>'; render(); });
+      return;
+    }
+    if (el.closest('[data-matnuevo]')) { mf.edit = 'nuevo'; mf.msg = ''; render(); return; }
+    if ((x = el.closest('[data-matedit]'))) { mf.edit = Number(x.dataset.matedit); mf.msg = ''; render(); return; }
+    if (el.closest('[data-matcancelar]')) { mf.edit = null; render(); return; }
+    if ((x = el.closest('[data-matguardar]'))) { guardarMat(x); return; }
+    if ((x = el.closest('[data-matimportar]'))) { importarMat(x); return; }
+    if (el.closest('[data-matcsv]')) { csvMat(); return; }
+    if ((x = el.closest('[data-abrirparte]'))) { e.preventDefault(); abrir(Number(x.dataset.abrirparte)); return; }
+    if (el.closest('[data-pranadir]')) {
+      var tb = $('#prTabla'); if (!tb) return;
+      var tr = tb.querySelector('tr.prl'), nuevo = tr.cloneNode(true);
+      nuevo.querySelector('.prM').value = ''; nuevo.querySelector('.prN').value = ''; nuevo.querySelector('.prQ').value = '1'; nuevo.querySelector('.prPE').value = '';
+      tb.appendChild(nuevo); recalcPres(); return;
+    }
+    if ((x = el.closest('[data-prquitar]'))) { var tb2 = $('#prTabla'); if (tb2 && tb2.querySelectorAll('tr.prl').length > 1) x.closest('tr').remove(); recalcPres(); return; }
+    if ((x = el.closest('[data-prguardar]'))) { var t = items.find(function (y) { return y.id === Number(x.dataset.prguardar); }); if (t) guardarPres(t, x); return; }
+    if ((x = el.closest('[data-primp]'))) { var t2 = items.find(function (y) { return y.id === Number(x.dataset.primp); }); if (t2) imprimirPres(t2); return; }
+  });
+  document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('#prTabla')) recalcPres(); });
+  document.addEventListener('change', function (e) {
+    if (e.target.closest && e.target.closest('#prTabla')) { recalcPres(); return; }
+    if (e.target.id === 'mCont') { mf.cont = e.target.value; render(); }
+  });
+  document.addEventListener('keyup', function (e) { if (e.target.id === 'mq') { mf.q = e.target.value; clearTimeout(mf.tq); mf.tq = setTimeout(function () { render(); var i = $('#mq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 350); } });
 
   // =====================================================================================================================
   // ---------- NECESIDADES MESEINS (01/12/2026) ----------
@@ -8322,7 +8658,7 @@ var Cipher = {
   // (no de buzones escritos en la página) y de las personas de la solicitud (columna «correos personas info»).
   function avisoDe(tipo, t, txt) {
     var dest = { suige: { g: GRUPO_CORREO.suige(t.suige), e: t.suige || 'IGE' }, diacu: { g: GRUPO_CORREO.diacu, e: 'DIACU' }, ige: { g: GRUPO_CORREO.ige, e: 'IGE' } };
-    var ref = (t.unidad || 'UNIDAD') + ' · ' + (t.sistema || t.tipo || 'PARTE') + (t.empresa ? ' · ' + t.empresa : '') + ' · Nº ' + t.id, urg = t.criticidad === 'CRÍTICA' ? 'CRÍTICA · ' : '';
+    var ref = (t.unidad || 'UNIDAD') + ' · ' + (t.sistema || t.tipo || 'PARTE') + (t.empresa ? ' · ' + t.empresa : '') + ' · Nº ' + t.id, urg = t.criticidad === 'MUY GRAVE' ? 'MUY GRAVE · ' : '';
     var nivelTxt = NIVELES[Math.min(3, t.nivel || 0)] || '';
     var P = {
       abierto: { a: dest.suige, cc: [], asunto: 'MESEINS · ' + urg + 'PARTE ABIERTO · ' + ref, intro: 'LA UNIDAD HA DADO UN PARTE DE MESEINS Y HA AVISADO A LA EMPRESA. LA APLICACIÓN MIDE LOS TIEMPOS CONTRA EL CONTRATO; LA SUIGE VALIDARÁ LA REPARACIÓN.' },
@@ -8351,7 +8687,7 @@ var Cipher = {
       var gente = P.unidad ? [t.resp && t.resp.Email, t.autor && t.autor.Email] : [];
       var to = limpia(r[0].concat(gente)), cc = limpia(r[1]).filter(function (x) { return to.indexOf(x) < 0; });
       if (!to.length) { to = cc; cc = []; }
-      var filas = [['Nº de parte', String(t.id)], ['Unidad', (t.cadena || []).filter(Boolean).join(' - ') || t.unidad], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Criticidad', t.criticidad],
+      var filas = [['Nº de parte', String(t.id)], ['Unidad', (t.cadena || []).filter(Boolean).join(' - ') || t.unidad], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Gravedad', t.criticidad],
         ['Situación del sistema', t.servicio], ['Equipo y ubicación', t.elementos], ['Empresa', t.empresa], ['Contrato', nombreCont(s.contrato) || t.contratoTxt], ['Nº de parte de la empresa', t.parteEmp],
         ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso)], ['Enterado de la empresa', fhTxt(t.fEnterado)],
         ['Respuesta', s.aplica ? fmtH(s.tR) + (s.hR != null ? ' (plazo ' + fmtH(s.hR) + ')' : '') + (t.fLlegada ? '' : ' y sin acudir') : ''],
@@ -8717,10 +9053,14 @@ var Cipher = {
       '<div class="fsec">La avería o el trabajo</div><div class="grid">' +
       '<div><label class="lbl req">Tipo</label><select name="TIPOPARTE">' + opsHtml(TIPOS, v('tipo') || 'AVERÍA') + '</select></div>' +
       '<div><label class="lbl req">Sistema</label><select name="SISTEMA">' + opsHtml(SISTEMAS, v('sistema')) + '</select></div>' +
-      '<div><label class="lbl req">Criticidad</label><select name="CRITICIDAD">' + opsHtml(CRITICIDADES, v('criticidad') || 'NORMAL') + '</select></div>' +
+      '<div><label class="lbl req">Gravedad</label><select name="CRITICIDAD">' + opsHtml(CRITICIDADES.map(function (g) { return [g, g + ' · solucionar en ' + fmtH(horasGrav(g))]; }), v('criticidad') || 'LEVE') + '</select></div>' +
       '<div><label class="lbl req">Situación del sistema</label><select name="SERVICIO">' + opsHtml(SERVICIOS, v('servicio')) + '</select></div>' +
       '<div><label class="lbl">Equipo y ubicación</label><input name="ELEMENTOS" value="' + esc(v('elementos')) + '" placeholder="Cámara 12 del perímetro norte, central de intrusión…"></div></div>' +
       '<label class="lbl req">Descripción</label><textarea name="DESCRIPCION" placeholder="Qué falla o qué trabajo se hace">' + esc(texto(v('descripcion'))) + '</textarea>' +
+      '<details' + (v('matOrient') || v('precioOrient') ? ' open' : '') + '><summary class="small" style="cursor:pointer"><b>Material y precio orientativo</b> (opcional)</summary><div class="grid">' +
+      '<div style="grid-column:1/-1"><label class="lbl">Material que cree que hace falta</label><textarea name="MATERIALORIENT" style="min-height:3em">' + esc(texto(v('matOrient'))) + '</textarea></div>' +
+      '<div><label class="lbl">Precio orientativo (€)</label><input type="number" min="0" step="0.01" name="PRECIOORIENT" value="' + esc(v('precioOrient') == null ? '' : v('precioOrient')) + '"></div></div>' +
+      '<p class="small muted" style="margin:2px 0">La SUIGE lo compara con el presupuesto de la empresa y con los precios del anexo del contrato.</p></details>' +
       '<div class="fsec">Fechas y horas (los tiempos los calcula la aplicación)</div><div class="grid">' +
       '<div><label class="lbl req">Inicio de la avería</label><input type="datetime-local" name="FECHAAVERIA" value="' + esc(fhLocal(v('fAveria'))) + '"></div>' +
       '<div><label class="lbl">Aviso a la empresa (si ya la avisaste por teléfono; si no, déjalo vacío y se comunica desde aquí)</label><input type="datetime-local" name="FECHAAVISO" value="' + esc(fhLocal(v('fAviso'))) + '"></div>' +
@@ -8759,7 +9099,7 @@ var Cipher = {
     var pintarPlazos = function () {
       var c = contratoDe(Number(sCont.value)), p = plazosDe(c);
       if (c && c.empresa) { sEmp.value = c.empresa; sEmp.disabled = true; } else sEmp.disabled = false;
-      $('#fPlazos').innerHTML = c ? 'Plazos del contrato: respuesta <b>' + fmtH(p.resp) + '</b>, solución <b>' + fmtH(p.sol) + '</b>' + (p.respC != null || p.solC != null ? ' (crítica: ' + fmtH(p.respC) + ' / ' + fmtH(p.solC) + ')' : '') + (p.tel ? ' · avisar al ☎ ' + esc(p.tel) : '') + (p.correo ? ' · ✉ ' + esc(p.correo) : '') :
+      $('#fPlazos').innerHTML = c ? 'Plazos: respuesta <b>' + fmtH(p.resp) + '</b>' + (p.respC != null ? ' (muy grave: ' + fmtH(p.respC) + ')' : '') + ' · solución según la gravedad: muy grave <b>' + fmtH(horasGrav('MUY GRAVE')) + '</b>, grave <b>' + fmtH(horasGrav('GRAVE')) + '</b>, leve <b>' + fmtH(horasGrav('LEVE')) + '</b>' + (p.tel ? ' · avisar al ☎ ' + esc(p.tel) : '') + (p.correo ? ' · ✉ ' + esc(p.correo) : '') :
         sCont.value === '0' ? '<span class="txt-bad">Sin contrato registrado: no se miden plazos. Avisa a tu SUIGE para que lo registre.</span>' : '';
     };
     var pintarCadena = function () {
@@ -8813,7 +9153,8 @@ var Cipher = {
       else Object.assign(c, { TIPOPARTE: val('TIPOPARTE'), SISTEMA: val('SISTEMA'), CRITICIDAD: val('CRITICIDAD'), SERVICIO: val('SERVICIO'), ELEMENTOS: val('ELEMENTOS'), DESCRIPCION: val('DESCRIPCION'),
         EMPRESA: cont && cont.empresa ? cont.empresa : val('EMPRESA'), CONTRATOID: cont ? cont.id : null, CONTRATO: cont ? nombreCont(cont) : '', PARTEEMPRESA: val('PARTEEMPRESA'),
         FECHAAVERIA: aISO(val('FECHAAVERIA')), FECHAAVISO: aISO(val('FECHAAVISO')), MEDIOAVISO: val('MEDIOAVISO'), FECHALLEGADA: aISO(val('FECHALLEGADA')), FECHASOLUCION: aISO(val('FECHASOLUCION')),
-        FECHAREVISION: aISO(val('FECHAREVISION')), TECNICO: val('TECNICO'), ACCION: val('ACCION'), MATERIAL: val('MATERIAL'), CONFORMIDAD: val('CONFORMIDAD') });
+        FECHAREVISION: aISO(val('FECHAREVISION')), TECNICO: val('TECNICO'), ACCION: val('ACCION'), MATERIAL: val('MATERIAL'), CONFORMIDAD: val('CONFORMIDAD'),
+        MATERIALORIENT: val('MATERIALORIENT'), PRECIOORIENT: val('PRECIOORIENT') === '' ? null : Number(val('PRECIOORIENT').replace(',', '.')) });
       var archivos = sn ? [] : Array.prototype.slice.call(campo('adjuntos').files || []);
       enCurso = true; $('#fBorrador').disabled = $('#fEnviar').disabled = true;
       $('#fError').innerHTML = '<div class="aviso">' + (enviar ? 'Enviando…' : 'Guardando el borrador…') + ' No cierres ni vuelvas a pulsar.</div>';
@@ -8895,8 +9236,8 @@ var Cipher = {
       (s.estado === 'rojo' && abierto(t) ? '<div class="error">🔴 Fuera del plazo del contrato' + (t.nivel ? ' · ' + esc(NIVELES[Math.min(3, t.nivel)]) + ' enviado el ' + esc(fhTxt(t.fRecl)) : ' y sin reclamar a la empresa') + '.</div>' : '') +
       (reincidente(t) ? '<div class="aviso">🔁 Avería que se repite: ' + cfg.repN + ' o más del mismo sistema en esta unidad en ' + cfg.repDias + ' días.</div>' : '') +
       '<div class="ficha"><div>' +
-      '<div class="sec" style="margin-top:0"><span>Parte</span>' + (t.criticidad === 'CRÍTICA' ? '<span class="badge f6">CRÍTICA</span>' : '') + badgeSla(t) + '</div>' +
-      [['Fase', faseTxt(t)], ['Unidad', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige || '(sin determinar)'], ['Mes', [t.mes, t.anio].filter(Boolean).join(' ')], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Criticidad', t.criticidad], ['Situación del sistema', t.servicio],
+      '<div class="sec" style="margin-top:0"><span>Parte</span>' + badgeGrav(t) + badgeSla(t) + '</div>' +
+      [['Fase', faseTxt(t)], ['Unidad', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige || '(sin determinar)'], ['Mes', [t.mes, t.anio].filter(Boolean).join(' ')], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Gravedad', t.criticidad], ['Situación del sistema', t.servicio],
         ['Equipo y ubicación', t.elementos], ['Responsable de la información', t.resp ? t.resp.Title : t.respParte], ['Alta', fHora(t.creado) + (t.autor ? ' · ' + t.autor.Title : '')],
         ['Última modificación', fHora(t.modificado) + (t.editor ? ' · ' + t.editor : '')]].map(fila).join('') +
       txtF(['Descripción', t.descripcion]) +
@@ -8908,10 +9249,13 @@ var Cipher = {
         (s.caido ? fila(['Horas sin servicio', fmtH(s.caido)]) : '') + (s.penal ? fila(['Penalización estimada (contrato)', eur(s.penal) + ' € (' + fmtH(s.horasRetraso) + ' de retraso' + (cfg.penal === 'mayor' ? ', el mayor' : '') + ')']) : '') +
         (t.fSolucion ? '<div class="sec"><span>Reparación</span></div>' + [['Acción realizada', t.accionHecha], ['Conformidad de la unidad', t.conformidad]].map(fila).join('') + txtF(['Material empleado', t.material]) : '') : '') +
       txtF(['Observaciones de la unidad', t.obsUnidad]) +
+      (t.matOrient || t.precioOrient != null ? '<div class="campo"><b>Material y precio orientativo de la unidad</b><div>' + esc(texto(t.matOrient || '')) + (t.precioOrient != null ? ' · ' + eur2(t.precioOrient) + ' €' : '') + '</div></div>' : '') +
+      (veoPrecios() && fase(t) !== 11 ? '<div id="detPres"></div>' : '') +
       '<div class="sec"><span>Documentos adjuntos</span></div><div id="detAdj"><p class="muted small">Cargando…</p></div>' +
       '<div class="acciones">' + (pBorrador(t) ? '<button class="prim" data-editar="' + t.id + '">✎ Completar / corregir y enviar</button>' : '') + '<button data-fichaimp="' + t.id + '">🖨 Imprimir ficha / PDF</button></div>' +
       '</div><div><div class="sec" style="margin-top:0"><span>Seguimiento, reclamaciones y valoración</span></div>' + valoraciones(t) + '<div id="detCom">' + panelComunicacion(t, null) + '</div><div id="detRecl">' + panelReclamaciones(t, null) + '</div>' + cronologia(t) + '<div id="detHist"></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
+    if (veoPrecios() && fase(t) !== 11) pintarPres(t);
     leerElemento(t.id, ['ObservacionesDelExpediente']).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
       var h = $('#detHist'); if (h && dlgId === t.id && d.ObservacionesDelExpediente) h.innerHTML = '<div class="campo"><b>Historial del parte</b><div class="texto small">' + aHtml(texto(d.ObservacionesDelExpediente)) + '</div></div>';
@@ -8978,10 +9322,10 @@ var Cipher = {
   }
   function mailtoComunicacion(t) {
     var s = sla(t), p = s.p, c = s.contrato, reit = !!t.fAviso;
-    var asunto = (reit ? 'REITERACIÓN · ' : '') + (t.criticidad === 'CRÍTICA' ? 'URGENTE · ' : '') + 'COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + ' · MESEINS Nº ' + t.id + ' · ' + t.unidad + (c && c.exp ? ' · Exp. ' + c.exp : '');
+    var asunto = (reit ? 'REITERACIÓN · ' : '') + (t.criticidad === 'MUY GRAVE' ? 'URGENTE · ' : '') + 'COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + ' · MESEINS Nº ' + t.id + ' · ' + t.unidad + (c && c.exp ? ' · Exp. ' + c.exp : '');
     var cuerpo = [(reit ? 'Se reitera la comunicación enviada el ' + fhTxt(t.fAviso) + ', de la que no consta su enterado.' : 'Se comunica la siguiente incidencia en los medios electrónicos de seguridad:'), '',
       'Referencia: MESEINS Nº ' + t.id, 'Contrato: ' + (nombreCont(c) || t.contratoTxt || '—'), 'Unidad: ' + t.cadena.filter(Boolean).join(' - '), 'Tipo: ' + t.tipo, 'Sistema: ' + t.sistema + (t.elementos ? ' (' + t.elementos + ')' : ''),
-      'Criticidad: ' + t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : ''), 'Inicio: ' + fhTxt(t.fAveria), 'Descripción: ' + texto(t.descripcion), '',
+      'Gravedad: ' + t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : ''), 'Inicio: ' + fhTxt(t.fAveria), 'Descripción: ' + texto(t.descripcion), '',
       (s.hR != null || s.hS != null ? 'Plazos del contrato: ' + [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + '.' : ''),
       'Rogamos respondan a este correo con el ENTERADO y su nº de parte, e indiquen la hora prevista de llegada del técnico. Si se adjunta la comunicación firmada en PDF, devuélvanla firmada con su certificado (AutoFirma) como enterado.', '', 'Contacto en la unidad: ' + (t.resp ? t.resp.Title : t.respParte), yo.Title].join('\n');
     return 'mailto:' + encodeURIComponent(p.correo || '').replace(/%40/g, '@').replace(/%3B/g, ';') + '?' + ccEmpresa(t) + 'subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(cuerpo);
@@ -9059,13 +9403,13 @@ var Cipher = {
     nueva();
     txt(M, y - 9, 'F1', 9, 'EJÉRCITO DE TIERRA · INSPECCIÓN GENERAL DEL EJÉRCITO'); y -= 14;
     txt(M, y - 9, 'F2', 9, (t.suige || 'SUIGE') + ' · ' + (t.unidad || 'UNIDAD')); y -= 28;
-    parrafo('COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + (t.criticidad === 'CRÍTICA' ? ' · URGENTE' : ''), 'F2', 14, 4);
+    parrafo('COMUNICACIÓN DE ' + (t.tipo || 'AVERÍA') + (t.criticidad === 'MUY GRAVE' ? ' · URGENTE' : ''), 'F2', 14, 4);
     txt(M, y - 9.5, 'F1', 9.5, 'Referencia: MESEINS Nº ' + t.id + '   ·   A: ' + (t.empresa || 'empresa adjudicataria')); y -= 22;
     titulo('CONTRATO');
     [['Contrato', nombreCont(c) || t.contratoTxt || 'no registrado'], ['Nº de expediente', c && c.exp], ['Acuerdo marco', p.marco ? nombreCont(p.marco) : ''],
-      ['Plazos contractuales', [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + (t.criticidad === 'CRÍTICA' ? ' (avería crítica)' : '')]].forEach(dato);
+      ['Plazos contractuales', [s.hE != null ? 'enterado ' + fmtH(s.hE) : '', s.hR != null ? 'respuesta ' + fmtH(s.hR) : '', s.hS != null ? 'solución ' + fmtH(s.hS) : ''].filter(Boolean).join(' · ') + (t.criticidad ? ' (avería ' + t.criticidad.toLowerCase() + ')' : '')]].forEach(dato);
     titulo('INCIDENCIA');
-    [['Unidad', t.cadena.filter(Boolean).join(' - ')], ['Tipo', t.tipo], ['Sistema', t.sistema + (t.elementos ? ' · ' + t.elementos : '')], ['Criticidad', t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : '')],
+    [['Unidad', t.cadena.filter(Boolean).join(' - ')], ['Tipo', t.tipo], ['Sistema', t.sistema + (t.elementos ? ' · ' + t.elementos : '')], ['Gravedad', t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : '')],
       ['Inicio', fhTxt(t.fAveria)], ['Comunicada', t.fAviso ? fhTxt(t.fAviso) : fhTxt(new Date().toISOString())], ['Descripción', texto(t.descripcion)], ['Contacto en la unidad', t.resp ? t.resp.Title : t.respParte]].forEach(dato);
     titulo('SE SOLICITA');
     parrafo('La intervención de la empresa conforme al contrato. Se ruega devolver este documento firmado electrónicamente (AutoFirma, recuadro «Enterado: por la empresa») como enterado, indicando su nº de parte y la hora prevista de llegada del técnico.', 'F1', 10, 6);
@@ -9247,9 +9591,9 @@ var Cipher = {
     txt(M, y - 9.5, 'F1', 9.5, 'Fecha: ' + rc.fecha + '   ·   Referencia: MESEINS Nº ' + t.id + '-' + k); y -= 22;
     titulo('CONTRATO');
     [['Contrato', nombreCont(c) || t.contratoTxt || 'no registrado'], ['Nº de expediente', c && c.exp], ['Acuerdo marco', p.marco ? nombreCont(p.marco) + (p.marco.exp ? ' (exp. ' + p.marco.exp + ')' : '') : ''],
-      ['Plazos contractuales', (s.hR != null ? 'respuesta ' + fmtH(s.hR) : '') + (s.hS != null ? ' · solución ' + fmtH(s.hS) : '') + (t.criticidad === 'CRÍTICA' ? ' (avería crítica)' : '')]].forEach(dato);
+      ['Plazos contractuales', (s.hR != null ? 'respuesta ' + fmtH(s.hR) : '') + (s.hS != null ? ' · solución ' + fmtH(s.hS) : '') + (t.criticidad ? ' (avería ' + t.criticidad.toLowerCase() + ')' : '')]].forEach(dato);
     titulo('HECHOS');
-    [['Unidad', t.cadena.filter(Boolean).join(' - ')], ['Sistema', t.sistema + (t.elementos ? ' · ' + t.elementos : '')], ['Criticidad', t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : '')],
+    [['Unidad', t.cadena.filter(Boolean).join(' - ')], ['Sistema', t.sistema + (t.elementos ? ' · ' + t.elementos : '')], ['Gravedad', t.criticidad + (t.servicio ? ' · ' + t.servicio.toLowerCase() : '')],
       ['Nº de parte de la empresa', t.parteEmp], ['Inicio de la avería', fhTxt(t.fAveria)], ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')],
       ['Tiempo de respuesta', (t.fLlegada ? fmtH(s.tR) : 'el técnico no ha acudido (' + fmtH(s.tR) + ' desde el aviso)') + (s.fueraR ? ' · supera el plazo en ' + fmtH(s.excR) : '')],
       ['Tiempo de solución', (t.fSolucion ? fmtH(s.tS) : 'sin reparar (' + fmtH(s.tS) + ' desde el aviso)') + (s.fueraS ? ' · supera el plazo en ' + fmtH(s.excS) : '')],
@@ -9517,7 +9861,7 @@ var Cipher = {
     var s = sla(t);
     if (fase(t) === 11) return [['ESTADILLO MENSUAL', [['Nº', String(t.id)], ['Unidad', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige], ['Mes', (t.mes || '') + ' ' + (t.anio || '')], ['Novedades', 'SIN NOVEDAD'],
       ['Responsable de la información', t.resp ? t.resp.Title : t.respParte], ['Observaciones', texto(t.obsUnidad)]]]];
-    return [['PARTE', [['Nº de parte', String(t.id)], ['Unidad (cadena de mando)', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Criticidad', t.criticidad],
+    return [['PARTE', [['Nº de parte', String(t.id)], ['Unidad (cadena de mando)', t.cadena.filter(Boolean).join(' - ')], ['SUIGE', t.suige], ['Tipo', t.tipo], ['Sistema', t.sistema], ['Gravedad', t.criticidad],
         ['Situación del sistema', t.servicio], ['Equipo y ubicación', t.elementos], ['Descripción', texto(t.descripcion)], ['Responsable de la información', t.resp ? t.resp.Title : t.respParte], ['Situación', faseTxt(t)]]],
       ['EMPRESA, CONTRATO Y TIEMPOS', [['Empresa', t.empresa], ['Contrato', nombreCont(s.contrato) || t.contratoTxt], ['Nº de parte de la empresa', t.parteEmp], ['Inicio de la avería', fhTxt(t.fAveria)],
         ['Aviso a la empresa', fhTxt(t.fAviso) + (t.medioAviso ? ' (' + t.medioAviso.toLowerCase() + ')' : '')], ['Enterado de la empresa', fhTxt(t.fEnterado) + (t.enteradoPor ? ' · ' + t.enteradoPor : '')], ['Llegada del técnico', fhTxt(t.fLlegada) + (t.tecnico ? ' · ' + t.tecnico : '')], ['Reparación', fhTxt(t.fSolucion)],
@@ -9539,7 +9883,7 @@ var Cipher = {
     ventanaImprimir({ titulo: (fase(t) === 11 ? 'ESTADILLO MESEINS Nº ' : 'PARTE MESEINS Nº ') + t.id, subtitulo: esc(t.unidad) + ' · ' + esc(fase(t) === 11 ? (t.mes || '') + ' ' + (t.anio || '') : [t.sistema, t.empresa].filter(Boolean).join(' · ')), cuerpo: cuerpo, nombre: 'meseins-' + t.id });
   }
   // ---------- Informe detallado (como el de Incidentes): agrupar, apartados, gráficos, imprimir / PDF y CSV ----------
-  var INF_DIM = [['empresa', 'Empresa'], ['contrato', 'Contrato'], ['suige', 'SUIGE'], ['unidad', 'Unidad'], ['sistema', 'Sistema'], ['tipo', 'Tipo'], ['criticidad', 'Criticidad'], ['anio', 'Año'], ['mes', 'Mes'], ['fase', 'Situación'], ['', 'Sin agrupar (solo totales)']];
+  var INF_DIM = [['empresa', 'Empresa'], ['contrato', 'Contrato'], ['suige', 'SUIGE'], ['unidad', 'Unidad'], ['sistema', 'Sistema'], ['tipo', 'Tipo'], ['criticidad', 'Gravedad'], ['anio', 'Año'], ['mes', 'Mes'], ['fase', 'Situación'], ['', 'Sin agrupar (solo totales)']];
   var INF_SEC = [['resumen', 'Resumen general (indicadores)', true], ['valoracion', 'Valoración del contrato, conclusiones y recomendaciones', true], ['comparativa', 'Comparativa por grupo', true], ['evolucion', 'Evolución mensual', true],
     ['graficos', 'Gráficos: plazos, sistemas y tipos', true], ['incumplimientos', 'Incumplimientos: partes fuera de plazo', true], ['reclamaciones', 'Reclamaciones, elevaciones y penalizaciones', true],
     ['relacion', 'Relación de partes', true], ['detalle', 'Detalle de cada parte', false], ['historial', 'Historial del parte en el detalle', false]];
@@ -9604,7 +9948,7 @@ var Cipher = {
       var porSis = cuenta(av, function (t) { return t.sistema; }).sort(function (a, b) { return b[1] - a[1]; });
       var rep = av.filter(reincidente).map(function (t) { return t.unidad + ' (' + t.sistema.toLowerCase() + ')'; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
       var rev = revisionesVencidas().filter(function (r) { return r.contrato && r.contrato.empresa === g[0]; });
-      conc.push(st.averias + ' averías' + (st.crit ? ' (' + st.crit + ' críticas)' : '') + '; enterado en plazo ' + pctF(st.entOk, st.entEval) + ' (medio ' + fmtH(st.tEmed) + '), respuesta en plazo ' + pctF(st.respOk, st.respEval) + ' (media ' + fmtH(st.tRmed) + '), solución en plazo ' + pctF(st.solOk, st.solEval) + ' (media ' + fmtH(st.tSmed) + ').');
+      conc.push(st.averias + ' averías' + (st.crit ? ' (' + st.crit + ' muy graves)' : '') + '; enterado en plazo ' + pctF(st.entOk, st.entEval) + ' (medio ' + fmtH(st.tEmed) + '), respuesta en plazo ' + pctF(st.respOk, st.respEval) + ' (media ' + fmtH(st.tRmed) + '), solución en plazo ' + pctF(st.solOk, st.solEval) + ' (media ' + fmtH(st.tSmed) + ').');
       if (st.caido) conc.push(st.caido + ' horas de sistemas sin servicio.');
       if (porSis.length) conc.push('Sistema con más averías: ' + porSis[0][0].toLowerCase() + ' (' + porSis[0][1] + ').');
       if (rep.length) conc.push('Averías que se repiten en: ' + rep.join(', ') + '.');
@@ -9630,7 +9974,7 @@ var Cipher = {
     var h = ESTILO_INF + '<div class="inf"><p class="nota">Criterios: partes enviados (sin borradores ni estadillos «sin novedad») · ' + esc(descInf(c)) + ' · ' + ts.length + ' parte' + (ts.length === 1 ? '' : 's') + '. Tiempos en ' + txtComputo() + ' desde el aviso a la empresa, contra los plazos de cada contrato.</p>';
     if (!ts.length) return h + '<p>Ningún parte con estos filtros.</p></div>';
     var sec = 0, tit = function (s) { return '<h3>' + (++sec) + '. ' + s + '</h3>'; };
-    if (S.resumen) h += tit('Resumen general') + '<div class="kp"><div>Partes<b>' + T.n + '</b>' + T.averias + ' averías · ' + T.crit + ' críticas</div><div class="a">Abiertos<b>' + T.abiertos + '</b>' + pctF(T.abiertos, T.n) + '</div>' +
+    if (S.resumen) h += tit('Resumen general') + '<div class="kp"><div>Partes<b>' + T.n + '</b>' + T.averias + ' averías · ' + T.crit + ' muy graves</div><div class="a">Abiertos<b>' + T.abiertos + '</b>' + pctF(T.abiertos, T.n) + '</div>' +
       '<div class="v">Respuesta en plazo<b>' + pctF(T.respOk, T.respEval) + '</b>' + T.respOk + ' de ' + T.respEval + ' · media ' + fmtH(T.tRmed) + '</div><div class="v">Solución en plazo<b>' + pctF(T.solOk, T.solEval) + '</b>' + T.solOk + ' de ' + T.solEval + ' · media ' + fmtH(T.tSmed) + '</div>' +
       '<div class="r">Fuera de plazo<b>' + T.fuera + '</b>averías</div><div class="r">Horas sin servicio<b>' + T.caido + '</b>sistemas caídos</div>' +
       '<div class="m">Reclamados<b>' + T.recl + '</b>' + T.req + ' requerimientos · ' + T.aperc + ' con apercibimiento</div><div class="m">Elevados a IGE<b>' + T.elev + '</b></div>' +
@@ -9703,7 +10047,7 @@ var Cipher = {
     var filas = [['INFORME DE MESEINS', descInf(c)], [], CAB_STATS].concat(agruparInf(ts, c.agr).map(function (g) { return filaStats(g[1], statsM(g[2])); }), [filaStats('TOTAL', statsM(ts))], [[], []], [CSV_CAB]).concat(ts.map(filaCsv));
     descargar('informe-meseins-' + hoy() + '.csv', '﻿' + filas.map(function (r) { return r.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
   }
-  var CSV_CAB = ['Nº', 'SUIGE', 'Cadena de mando', 'Unidad', 'Año', 'Mes', 'Tipo', 'Sistema', 'Criticidad', 'Situación del sistema', 'Equipo y ubicación', 'Descripción', 'Empresa', 'Contrato', 'Nº de parte de la empresa',
+  var CSV_CAB = ['Nº', 'SUIGE', 'Cadena de mando', 'Unidad', 'Año', 'Mes', 'Tipo', 'Sistema', 'Gravedad', 'Situación del sistema', 'Equipo y ubicación', 'Descripción', 'Empresa', 'Contrato', 'Nº de parte de la empresa',
     'Inicio de la avería', 'Aviso a la empresa', 'Medio del aviso', 'Llegada del técnico', 'Reparación', 'Respuesta (h)', 'Plazo de respuesta (h)', 'Solución (h)', 'Plazo de solución (h)', 'Plazo del contrato', 'Horas sin servicio',
     'Penalización estimada (€)', 'Técnico', 'Acción', 'Material', 'Fecha de la revisión', 'Conformidad', 'Valoración SUIGE', 'Nivel de reclamación', 'Reclamaciones', 'Respuestas de la empresa', 'Elevado a IGE', 'Actuación IGE',
     'Informe DIACU', 'Penalización propuesta', 'Importe propuesto (€)', 'Cerrado el', 'Días de tramitación', 'Situación', 'Responsable', 'Alta', 'Enterado de la empresa', 'Enterado (h)', 'Plazo de enterado (h)', 'Comunicaciones con la empresa'];
