@@ -385,6 +385,22 @@ async function escenario(verbose) {
   ok(nec()[0] && nec()[0].ESTADO === 'SOLICITADA' && nec()[0].REFCONFIDENCIAL === 'SAL-123/26' && nec()[0].SUIGES === 'SUIGESUR' && correos.some(m => /NECESIDAD SOLICITADA/.test(m.asunto) && /sur1/.test(m.to.join(' '))), tag + 'necesidad SOLICITADA a la SUIGE con su referencia confidencial y aviso', JSON.stringify(correos.map(m => m.asunto)));
   await cerrarDlg(p); await pedir('Ampliación de CCTV perimetral'); await p.fill('#fNec [name=REFCONFIDENCIAL]', 'SAL-124/26'); await p.click('#nEnviar'); await p.waitForTimeout(3000);
   ok(nec().length === 2, tag + 'segunda necesidad enviada');
+  // Necesidades ya pedidas: las de antes de 2026 se piden de nuevo; las de 2026 no desarrolladas, con la fecha real de la petición
+  const hace40 = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+  await cerrarDlg(p); await pedir('Cerramiento del polvorín'); await p.fill('#fNec [name=REFCONFIDENCIAL]', 'SAL-9/26');
+  ok(/aún no se ha desarrollado/.test(await p.textContent('#dlg')), tag + 'el formulario explica cómo dar de alta las necesidades ya pedidas');
+  await p.fill('#fNec [name=FECHASALIDA]', '2025-11-10'); await p.click('#nEnviar'); await p.waitForTimeout(600);
+  ok(/antes de 2026 se piden de nuevo/.test(await p.textContent('#nError')) && nec().length === 2, tag + 'una necesidad pedida en 2025 no se admite con su fecha: se pide de nuevo');
+  await p.fill('#fNec [name=FECHASALIDA]', hace40); await p.click('#nEnviar'); await p.waitForTimeout(3000);
+  const n3 = () => nec()[2];
+  ok(n3() && n3().ESTADO === 'SOLICITADA' && String(n3().FECHASALIDA).slice(0, 10) === hace40 && n3().ANIO === Number(hace40.slice(0, 4)), tag + 'alta de una necesidad ya pedida en 2026 con la fecha real de la petición (año de la petición)', JSON.stringify(n3() && [n3().FECHASALIDA, n3().ANIO]));
+  const tf3 = await p.textContent('#dlg');
+  ok(/40 días desde la petición/.test(tf3) && /días de incumplimiento: 25/.test(tf3) && /Respuesta de la SUIGE/.test(tf3), tag + 'la ficha cuenta los días desde la petición y el incumplimiento del plazo de la SUIGE (25 días)', tf3.slice(0, 500));
+  await cerrarDlg(p); await tab(p, 'necesidades');
+  ok(/Plazo incumplido: 25 días/.test(await texto(p)) && /pedida el/.test(await texto(p)), tag + 'la lista marca la necesidad con el plazo incumplido');
+  await p.selectOption('#nAgr', ''); await p.selectOption('#nFase', 'incumple'); await p.waitForTimeout(300);
+  ok((await p.$$('[data-nid]')).length === 1, tag + 'filtro «Con plazo incumplido»');
+  await p.selectOption('#nFase', ''); await p.waitForTimeout(300);
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, unidad)', errs.join(' | '));
   await c.close();
   // La SUIGE responde a una (no autorizada por créditos, con motivo) y eleva la otra a IGE
@@ -401,13 +417,22 @@ async function escenario(verbose) {
   await p.click('[data-nacc=elevar]'); await p.waitForTimeout(2500);
   const ne = correos.find(m => /NECESIDAD ELEVADA A IGE/.test(m.asunto)) || { to: [], cc: [] };
   ok(nec()[1].ESTADO === 'ELEVADA A IGE' && /ige1/.test(ne.to.join(' ')) && /diacu1/.test(ne.to.concat(ne.cc).join(' ')), tag + 'eleva la otra a IGE con DIACU informada', JSON.stringify(ne));
+  // Rechazar por no corresponder
+  await cerrarDlg(p); await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[2].Id + '"]'); await p.waitForTimeout(1200);
+  await p.click('[data-nacc=nocorresponde]'); await p.waitForTimeout(500);
+  ok(/elige el motivo o escribe/.test(await p.textContent('#nAccMsg')) && nec()[2].ESTADO === 'SOLICITADA', tag + 'rechazar por no corresponder exige el motivo');
+  await p.selectOption('#nvMot', 'Duplicada con otra petición'); correos.length = 0; await p.click('[data-nacc=nocorresponde]'); await p.waitForTimeout(2500);
+  ok(nec()[2].ESTADO === 'CERRADA' && nec()[2].RESOLUCION === 'NO CORRESPONDE' && nec()[2].MOTIVORES === 'Duplicada con otra petición' && !!nec()[2].FECHAPRIMRESP && correos.some(m => /RESPUESTA A LA NECESIDAD: NO CORRESPONDE/.test(m.asunto)), tag + 'la SUIGE la rechaza: no corresponde (cerrada y aviso a la unidad)');
+  ok(/fuera de plazo/.test(await p.textContent('#dlg')) && /días de incumplimiento: 25/.test(await p.textContent('#dlg')), tag + 'cerrada, sigue constando que se respondió fuera de plazo');
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, SUIGE)', errs.join(' | '));
   await c.close();
   // IGE autoriza; la SUIGE inicia la ejecución; la unidad da la conformidad y se cierra
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
-  await p.selectOption('#nvResIge', 'AUTORIZADA'); await p.fill('#nvImpIge', '12000'); await p.click('[data-nacc=resolverIge]'); await p.waitForTimeout(2500);
+  const ayer = new Date(Date.now() - 864e5).toISOString().slice(0, 10), en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  await p.selectOption('#nvResIge', 'AUTORIZADA'); await p.fill('#nvImpIge', '12000'); await p.fill('#nvIniPrevIge', ayer); await p.fill('#nvFinPrevIge', en30); await p.click('[data-nacc=resolverIge]'); await p.waitForTimeout(2500);
   ok(nec()[1].ESTADO === 'AUTORIZADA' && nec()[1].RESOLUCIONIGE === 'AUTORIZADA' && nec()[1].IMPORTEAUT === 12000, tag + 'IGE autoriza la necesidad elevada (importe autorizado)');
+  ok(String(nec()[1].FECHAINIPREV).slice(0, 10) === ayer && String(nec()[1].FECHAPREVISTA).slice(0, 10) === en30 && /\(planificado\)/.test(await p.textContent('#dlg')) && /Inicio de la ejecución/.test(await p.textContent('#dlg')), tag + 'planificación al autorizar (inicio y fin previstos) y sale en los plazos');
   // Priorización propia (independiente de la que pide la unidad) y autorización en PDF para la empresa
   await p.click('[data-necprio="' + nec()[1].Id + '"]'); await p.waitForTimeout(600);
   const fila = '#tPrio tr[data-pid="' + nec()[1].Id + '"]';
@@ -441,6 +466,7 @@ async function escenario(verbose) {
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   await p.selectOption('#nvEmp', 'SECURITAS'); await p.fill('#nvPrev', new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)); await p.click('[data-nacc=iniciar]'); await p.waitForTimeout(2500);
   ok(nec()[1].ESTADO === 'EN EJECUCION' && nec()[1].EMPRESA === 'SECURITAS' && !!nec()[1].FECHAPREVISTA, tag + 'la SUIGE inicia la ejecución (empresa y fin previsto)');
+  ok(/Inicio de la ejecución.{0,80}1 días/.test(await p.textContent('#dlg')), tag + 'empezar un día después de lo planificado cuenta 1 día de incumplimiento', (await p.textContent('#dlg')).match(/Inicio de la ejecución.{0,120}/));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   await tab(p, 'pendientes'); ok(/Necesidades en ejecución: dar la conformidad/.test(await texto(p)), tag + 'la unidad ve que debe dar la conformidad');
@@ -449,7 +475,7 @@ async function escenario(verbose) {
   ok(nec()[1].ESTADO === 'CERRADA' && nec()[1].CONFORMIDAD === 'CONFORME' && correos.some(m => /EJECUTADA Y CERRADA/.test(m.asunto)), tag + 'ejecutada y cerrada con la conformidad de la unidad');
   await cerrarDlg(p);
   const csvN = (await descarga(p, () => p.click('[data-neccsv]'))).toString('utf8');
-  ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN), tag + 'CSV de necesidades');
+  ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN) && /Días de incumplimiento/.test(csvN) && /respuesta de la suige \(25 d\)/.test(csvN), tag + 'CSV de necesidades (con días desde la petición e incumplimientos)');
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, ejecución)', errs.join(' | '));
   await c.close();
 
@@ -505,7 +531,7 @@ async function escenario(verbose) {
   ok(/Entran 2 registros/.test(await texto(p)), tag + 'por defecto entran los cerrados y los estadillos (2)', (await p.textContent('#histCaja')).slice(0, 200));
   ok(/Motivos de no autorizar/.test(await texto(p)) && /Sin crédito en el ejercicio/.test(await p.$eval('#cMotNec', x => x.value)), tag + 'Ajustes: catálogos de motivos y prioridades de las necesidades');
   await p.selectOption('#hLista', 'nec'); await p.waitForTimeout(300); await p.click('[data-histver]'); await p.waitForTimeout(2000);
-  ok(/Entran 2 registros/.test(await texto(p)), tag + 'histórico: también se pueden pasar las necesidades cerradas (2)', (await p.textContent('#histCaja')).slice(0, 200));
+  ok(/Entran 3 registros/.test(await texto(p)), tag + 'histórico: también se pueden pasar las necesidades cerradas (3)', (await p.textContent('#histCaja')).slice(0, 200));
   ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));
   await c.close();
 

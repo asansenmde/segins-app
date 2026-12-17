@@ -289,3 +289,31 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
   SUIGECAN o JIGE). Debajo, un texto explica que es el del área de responsabilidad de la BAE, aunque su primer nivel no sea IGE.
 - **Unidad:** una de ese mando.
 - Si la lista M2N no tiene ninguno reconocible, se ofrecen todos.
+
+## 2026-12-17 · 1: plazos de las necesidades, rechazo por «no corresponde» y alta de las ya pedidas
+
+- **Fecha de la petición:** el control empieza en la fecha de salida del mensaje por vía confidencial (si es anterior al alta).
+  Las unidades dan de alta las necesidades **pedidas desde el 01/01/2026 que aún no se han desarrollado**, con la fecha real.
+  Las pedidas antes de 2026 no se admiten con su fecha: se piden de nuevo (mensaje nuevo). El año y el mes de la necesidad
+  son los de la petición. Lo explican el formulario y un aviso en la pestaña. El primer año admitido se cambia en Ajustes.
+- **Plazos por fase** (Ajustes › «Necesidades: plazos y catálogos», días naturales):
+  - respuesta de la SUIGE: 15 días;
+  - resolución de IGE si se eleva: 15;
+  - empezar la ejecución tras autorizar: 30;
+  - duración de la ejecución: 60.
+- **Planificación:** al autorizar, la SUIGE (o IGE si estaba elevada) puede marcar **inicio y fin previstos**. Si los marca,
+  mandan esas fechas en vez de los plazos de Ajustes.
+- **En cada necesidad:**
+  - en la lista: «📅 pedida el … · N días» y, si se pasa algún plazo, «⚠ Plazo incumplido: N días»;
+  - en la ficha: una tabla por fase (desde, plazo o planificación, hecho el, días, días de incumplimiento, situación);
+  - «Pendiente de crédito» no tiene plazo: se muestra lo que lleva esperando.
+- **Filtro y recuento:** filtro «⚠ Con plazo incumplido» y casilla en el resumen con los días de incumplimiento en total.
+  En la vista agrupada, columna «Plazo incumplido».
+- **Exportación:**
+  - en el CSV: fecha de la petición, días desde la petición, inicio previsto, días de incumplimiento y fases incumplidas;
+  - en el informe PDF: un apartado «Incumplimientos de plazo».
+- **«✖ Rechazar: no corresponde»** en el panel de la SUIGE. Exige el motivo del catálogo o una observación, cierra la
+  necesidad y avisa a la unidad. Sigue constando si se respondió fuera de plazo.
+- **Columnas nuevas** en «MESEINS NECESIDADES»: `FECHAINIPREV` (inicio previsto) y `FECHAPRIMRESP` (primera respuesta, para
+  que una respuesta posterior, por ejemplo tras «pendiente de crédito», no cambie el plazo de la primera). Se añaden con
+  «Crearlas» (solo las que faltan).
