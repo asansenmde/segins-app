@@ -588,4 +588,4 @@ con el formato *verbose* de SharePoint 2013.
   rellena asunto, S/REF, N/REF y los anexos del original (casilla «incluir»); `POST mensaje/Remitir?idMensajeOrigen&idBuzonCelula`
   (sin plantilla) crea el borrador enlazado; los anexos nuevos se suben a la carpeta temporal sin `MoverAnexos` y
   `PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}` pega los del original (`ListaGuid` = los que
-  se quitan; vacía = todos, pendiente de confirmar en real). Constancia: «➦ Remisión preparada con SENDERO por …».
+  se quitan; vacía = todos, confirmado por el usuario el 17/12/2026). Constancia: «➦ Remisión preparada con SENDERO por …».

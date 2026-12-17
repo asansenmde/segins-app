@@ -420,8 +420,8 @@ autoría.
       ficha de entrada: MensajeCrearRemisionObtener rellena asunto, S/REF, N/REF y los anexos del original (casilla «incluir» en cada
       uno); destinatarios a elegir; POST mensaje/Remitir?idMensajeOrigen&idBuzonCelula (enlazada al original); anexos nuevos a la
       carpeta temporal SIN MoverAnexos; PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}. En la
-      escucha ListaGuid iba vacía con los anexos tal cual: se supone que lleva los que se QUITAN. PENDIENTE: el usuario comprueba en
-      MENSADEF que el borrador de prueba conserva los anexos del original, y prueba real de una remisión desde SENDERO.
+      escucha ListaGuid iba vacía con los anexos tal cual: lleva los que se QUITAN (17/12/2026: CONFIRMADO por el usuario, el
+      borrador de la escucha conserva los anexos del original). PENDIENTE: prueba real de una remisión desde SENDERO.
       2026-12-16 · 2 (usuario): N/REF es la referencia propia: al remitir y al responder sale VACÍA (no se copia la de MENSADEF).
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
