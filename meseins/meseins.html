@@ -7474,7 +7474,7 @@ var Cipher = {
     var pr = presDe(t), mats = matsDe(t), lin = pr ? pr.lineas : [], o = t.precioOrient;
     var opMat = function (sel) { return '<option value="">(fuera del anexo)</option>' + mats.map(function (m) { return '<option value="' + m.id + '"' + (String(sel) === String(m.id) ? ' selected' : '') + '>' + esc((m.codigo ? m.codigo + ' · ' : '') + m.nombre + ' (' + eur2(m.precio) + ' €' + (m.ud ? '/' + m.ud : '') + ')') + '</option>'; }).join(''); };
     var fila = function (l) {
-      return '<tr class="prl"><td><select class="prM">' + opMat(l.m) + '</select><input class="prN" placeholder="Descripción (si no está en el anexo)" value="' + esc(l.m ? '' : l.n || '') + '"' + (l.m ? ' hidden' : '') + '></td>' +
+      return '<tr class="prl"><td style="min-width:320px"><select class="prM" style="width:100%">' + opMat(l.m) + '</select><input class="prN" placeholder="Descripción (si no está en el anexo)" value="' + esc(l.m ? '' : l.n || '') + '"' + (l.m ? ' hidden' : '') + '></td>' +
         '<td><input class="prQ" type="number" min="0" step="any" style="width:80px" value="' + esc(l.q == null ? 1 : l.q) + '"></td><td class="prPA n">' + (l.pa == null ? '—' : eur2(l.pa)) + '</td>' +
         '<td><input class="prPE" type="number" min="0" step="0.01" style="width:110px" value="' + esc(l.pe == null ? '' : l.pe) + '"></td><td class="prIA n"></td><td class="prIE n"></td><td class="prD n"></td><td><button type="button" class="small" data-prquitar="1">✕</button></td></tr>';
     };
@@ -7493,6 +7493,8 @@ var Cipher = {
   }
   function pintarPres(t) {
     var caja = $('#detPres'); if (!caja) return;
+    // A todo el ancho, debajo de las dos columnas de la ficha (la tabla de líneas necesita sitio)
+    var fi = $('#dlg .ficha'); if (fi && caja.parentNode !== fi.parentNode) fi.parentNode.insertBefore(caja, fi.nextSibling);
     var pintar = function () { var c = $('#detPres'); if (!c || dlgId !== t.id) return; c.innerHTML = htmlPres(t); recalcPres(); };
     if (LP_.mat.leido && LP_.pres.leido) return pintar();
     caja.innerHTML = htmlPres(t); cargarPrecios().then(pintar);
@@ -7801,7 +7803,7 @@ var Cipher = {
   var diasPeticion = function (n) { return nfase(n) === 0 ? 0 : diasEnt(fPet(n), nfase(n) === 10 ? n.fCierre || null : null); };
   var necRetraso = function (n) { return plazosNec(n).reduce(function (s, p) { return s + p.retraso; }, 0); };
   var necIncumple = function (n) { return necRetraso(n) > 0; };
-  var fasesIncumplidas = function (n) { return plazosNec(n).filter(function (p) { return p.retraso > 0; }).map(function (p) { return p.fase.toLowerCase() + ' (' + p.retraso + ' d)'; }).join(', '); };
+  var fasesIncumplidas = function (n) { return plazosNec(n).filter(function (p) { return p.retraso > 0; }).map(function (p) { return p.fase.charAt(0).toLowerCase() + p.fase.slice(1) + ' (' + p.retraso + ' d)'; }).join(', '); };
   var diasNec = function (n) { return diasEntre(fPet(n), n.fPrimResp || n.fResp || null); };
   var necSinResponder = function (n) { return nfase(n) === 1 && plazosNec(n).some(function (p) { return p.estado === 'vencido'; }); };
   var necEjecTarde = function (n) { var f = nfase(n); return (f === 4 || f === 5) && plazosNec(n).some(function (p) { return p.estado === 'vencido'; }); };

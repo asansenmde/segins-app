@@ -241,6 +241,7 @@ async function escenario(verbose) {
   ok(/Basado SUIGESUR/.test(await p.$eval('[name=CONTRATOID]', s => s.options[s.selectedIndex].textContent)) && await p.$eval('[name=EMPRESA]', s => s.value) === 'SECURITAS', tag + 'elige solo el contrato de la unidad y su empresa');
   ok(/solución según la gravedad: muy grave 24 h, grave 72 h, leve 7 d/.test(await p.textContent('#fPlazos')), tag + 'muestra los plazos al dar el parte (solución según la gravedad: 24 h, 72 h y 7 días)', await p.textContent('#fPlazos'));
   ok(JSON.stringify(await p.$$eval('[name=CRITICIDAD] option', o => o.map(x => x.value).filter(Boolean))) === '["MUY GRAVE","GRAVE","LEVE"]' && await p.$eval('[name=CRITICIDAD]', x => x.value) === 'LEVE', tag + 'gravedad: muy grave, grave o leve (leve por defecto)');
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.locator('#fPlazos').scrollIntoViewIfNeeded(); await p.locator('.grid:has([name=CRITICIDAD])').screenshot({ path: process.env.FOTOS + 'gravedad.png' }); await p.locator('#fPlazos').screenshot({ path: process.env.FOTOS + 'gravedad-plazos.png' }); }
   await p.selectOption('[name=SISTEMA]', 'CCTV / VIDEOVIGILANCIA'); await p.selectOption('[name=CRITICIDAD]', 'MUY GRAVE'); await p.selectOption('[name=SERVICIO]', 'SIN SERVICIO');
   await p.fill('[name=ELEMENTOS]', 'Cámaras del perímetro norte'); await p.fill('[name=DESCRIPCION]', 'No graba ninguna cámara del perímetro');
   await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 31 * 36e5)); await p.selectOption('[name=MEDIOAVISO]', 'TELÉFONO');
@@ -401,6 +402,7 @@ async function escenario(verbose) {
   const n3 = () => nec()[2];
   ok(n3() && n3().ESTADO === 'SOLICITADA' && String(n3().FECHASALIDA).slice(0, 10) === hace40 && n3().ANIO === Number(hace40.slice(0, 4)), tag + 'alta de una necesidad ya pedida en 2026 con la fecha real de la petición (año de la petición)', JSON.stringify(n3() && [n3().FECHASALIDA, n3().ANIO]));
   const tf3 = await p.textContent('#dlg');
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await (await p.$('#dlg')).screenshot({ path: process.env.FOTOS + 'necesidad-plazos.png' }); }
   ok(/40 días desde la petición/.test(tf3) && /días de incumplimiento: 25/.test(tf3) && /Respuesta de la SUIGE/.test(tf3), tag + 'la ficha cuenta los días desde la petición y el incumplimiento del plazo de la SUIGE (25 días)', tf3.slice(0, 500));
   await cerrarDlg(p); await tab(p, 'necesidades');
   ok(/Plazo incumplido: 25 días/.test(await texto(p)) && /pedida el/.test(await texto(p)), tag + 'la lista marca la necesidad con el plazo incumplido');
@@ -481,7 +483,7 @@ async function escenario(verbose) {
   ok(nec()[1].ESTADO === 'CERRADA' && nec()[1].CONFORMIDAD === 'CONFORME' && correos.some(m => /EJECUTADA Y CERRADA/.test(m.asunto)), tag + 'ejecutada y cerrada con la conformidad de la unidad');
   await cerrarDlg(p);
   const csvN = (await descarga(p, () => p.click('[data-neccsv]'))).toString('utf8');
-  ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN) && /Días de incumplimiento/.test(csvN) && /respuesta de la suige \(25 d\)/.test(csvN), tag + 'CSV de necesidades (con días desde la petición e incumplimientos)');
+  ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN) && /Días de incumplimiento/.test(csvN) && /respuesta de la SUIGE \(25 d\)/.test(csvN), tag + 'CSV de necesidades (con días desde la petición e incumplimientos)');
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, ejecución)', errs.join(' | '));
   await c.close();
 
@@ -522,6 +524,7 @@ async function escenario(verbose) {
   const tot = await p.textContent('#prTot');
   ok(/635,00/.test(tot) && /572,60/.test(tot) && /\+22,40/.test(tot) && /fuera del anexo[^0-9]*40,00/.test(tot) && /\+135,00/.test(tot), tag + 'calcula el presupuesto (635 €), el anexo (572,60 €), la diferencia (+22,40 €), lo de fuera del anexo y la diferencia con el orientativo', tot);
   ok(/\+29,40/.test(await p.textContent('#prTabla')) && /-7,00/.test(await p.textContent('#prTabla')), tag + 'y la diferencia de cada línea (+29,40 € y −7,00 €)');
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.evaluate(() => document.querySelector('#detPres').scrollIntoView()); await (await p.$('#detPres')).screenshot({ path: process.env.FOTOS + 'presupuesto.png' }); }
   await p.selectOption('#prDec', 'NO SE ASUME'); await p.click('[data-prguardar]'); await p.waitForTimeout(800);
   ok(/motivo de la decisión/.test(await p.textContent('#detPres')) && LPres.items.length === 0, tag + 'no asumir exige el motivo');
   await p.fill('#prRef', 'PRES-778/26'); await p.fill('#prMot', 'El precio de la cámara supera el del anexo'); await p.click('[data-prguardar]'); await p.waitForTimeout(2500);
@@ -532,6 +535,7 @@ async function escenario(verbose) {
   ok((await p.$$('#prTabla tr.prl')).length === 3 && await p.$eval('#prRef', x => x.value) === 'PRES-778/26', tag + 'al volver a abrir el parte, el presupuesto sigue ahí');
   await cerrarDlg(p); await tab(p, 'materiales'); await p.waitForTimeout(500);
   const tm = await texto(p);
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.screenshot({ path: process.env.FOTOS + 'materiales.png', fullPage: true }); }
   ok(/Presupuestos y variación de precios \(1\)/.test(tm) && /SECURITAS/.test(tm) && /No asumidos/.test(tm) && /260,00 € \+6 %/.test(tm), tag + 'análisis: desviación por empresa y precio presupuestado medio de cada material frente al anexo', tm.slice(tm.indexOf('Relación de materiales'), tm.indexOf('Relación de materiales') + 400));
   ok(errs.length === 0, tag + 'sin errores de página (materiales y presupuestos)', errs.join(' | '));
   await c.close();
