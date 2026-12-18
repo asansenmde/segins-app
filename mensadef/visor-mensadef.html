@@ -554,7 +554,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-16 · 2';
+  var VERSION = '2026-12-18 · 1';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3322,7 +3322,8 @@
       var anexosOr = remi && rp ? (rp.MensajeAnexosDigitalesList || []).filter(Boolean) : [], quitarOr = {};
       // 16/12/2026 (usuario): N/REF es la referencia propia: no se copia la que trae MENSADEF
       if (rp && remi) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: '', Destinatarios: [], DestinatariosCopia: [], esRespuesta: true };
-      else if (rp) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: '', Destinatarios: rp.IdAutoridad ? [{ Nombre: rp.Autoridad, IdTipoDestinatario: rp.IdTipoDestinatario, IDValor: rp.IdAutoridad }] : [], DestinatariosCopia: [], esRespuesta: true };
+      // 18/12/2026 (usuario): al responder, N/REF es la nuestra que ellos citan en «Su referencia» de su mensaje (o la que dé MENSADEF)
+      else if (rp) j = { Asunto: rp.Asunto, SREF: rp.SREF, NREF: nn(rp.NREF).trim() || nn(orig.MensajeSu_referencia).trim(), Destinatarios: rp.IdAutoridad ? [{ Nombre: rp.Autoridad, IdTipoDestinatario: rp.IdTipoDestinatario, IDValor: rp.IdAutoridad }] : [], DestinatariosCopia: [], esRespuesta: true };
       var sel = function (id, l, actual, vacio) { return '<select id="' + id + '">' + (vacio ? '<option value="">' + vacio + '</option>' : '') + l.map(function (x) { return '<option value="' + esc(x.ID != null ? x.ID : x.IdCelula) + '"' + (String(x.ID != null ? x.ID : x.IdCelula) === String(actual) ? ' selected' : '') + '>' + esc(x.Nombre || x.NombreCompleto || '') + '</option>'; }).join('') + '</select>'; };
       var cels = (D.Celulas || []).filter(function (c) { return c && !c.Deshabilitada; }), auts = (D.AutoridadesFirma || []).filter(function (a) { return a && !a.Deshabilitada; });
       if (!cels.length || !auts.length) { $('redCuerpo').innerHTML = '<p class="mal">MENSADEF no te da células o autoridades con las que redactar.</p>'; return; }

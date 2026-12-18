@@ -1273,6 +1273,8 @@ for (const n of [0, 40]) {
   const comAntes = comentarios.length, nResp = red.responder.length;
   await p.click('#aResponder'); await p.waitForSelector('#redForm', { timeout: 10000 }).catch(() => 0);
   const titulo = await p.textContent('#redModal b'), asunto = await p.inputValue('#redAsunto').catch(() => ''), sref = await p.inputValue('#redSref').catch(() => ''), chips = await p.textContent('#redChips_dest').catch(() => '');
+  const nrefPre = await p.inputValue('#redNref').catch(() => '?');
+  console.log('↩ responder: N/REF rellena con su «Su referencia»:', JSON.stringify(nrefPre)); if (nrefPre !== 'SREF-5') console.log('Error: N/REF de la respuesta');
   await p.fill('#redNref', 'N/RESP-1'); await p.evaluate(() => { document.getElementById('redTexto').innerHTML = '<p>Contestación de prueba</p>'; });
   await p.click('#redRevisar'); await p.waitForSelector('#redGuardar', { timeout: 5000 }).catch(() => 0); await p.click('#redGuardar');
   await p.waitForFunction(() => /Respuesta guardada|✕/.test(((document.getElementById('redResumen') || {}).textContent || '') + ((document.getElementById('redEstado') || {}).textContent || '')), null, { timeout: 15000 }).catch(() => 0);
