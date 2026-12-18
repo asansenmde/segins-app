@@ -312,6 +312,8 @@ async function escenario(verbose) {
   // 4. IGE: apercibimiento de penalización y devuelve a la SUIGE para el seguimiento
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   await tab(p, 'pendientes'); ok(/IGE: partes elevados/.test(await texto(p)), tag + 'IGE ve los partes elevados');
+  { const tram = partes().filter(x => ['ELEVADO A IGE', 'CERRADO', 'SIN NOVEDAD'].includes(x.ESTADO) || x.NIVELRECL || x.VALORACIONSUIGE || x.FECHAELEVADO).length, env = partes().filter(x => !['BORRADOR', 'DEVUELTO A LA UNIDAD'].includes(x.ESTADO)).length;
+    ok(new RegExp('^' + tram + ' partes').test((await p.textContent('#estadoCarga')).trim()) && tram < env, tag + 'IGE solo ve lo ya tramitado por la SUIGE (' + tram + ' de ' + env + ' enviados)', await p.textContent('#estadoCarga')); }
   await abrirSol(p, 1); await p.selectOption('#vNivel', '3'); await p.fill('#vRecl', 'Apercibimiento: se aplicarán las penalizaciones del acuerdo marco.'); correos.length = 0;
   await p.click('[data-acc=reclamar]'); await p.waitForTimeout(2500);
   const ap = correos.find(m => /APERCIBIMIENTO/.test(m.asunto)) || { to: [], cc: [] };

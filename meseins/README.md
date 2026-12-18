@@ -381,3 +381,16 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
   necesidad muestra su situación económica.
 - **Carga:** a mano o pegando desde Excel (SUIGE · unidad · concepto · tipo · dotación · RC · contratado · OK).
 - CSV e informe económico en PDF.
+
+## 2026-12-18 · 4: qué ve cada uno
+
+- **La unidad:**
+  - da de alta partes y necesidades, y ve solo los suyos y los de su unidad, con sus informes, estadísticas y estadillos;
+  - tras enviarlos, solo anota hechos: llegada del técnico y reparación con su conformidad, «instalada», aviso a la empresa
+    y comunicaciones libres;
+  - la gestión (valorar, reclamar, validar, cerrar, elevar, priorizar, contratos, precios, económico) es de la SUIGE.
+- **IGE (y DIACU)**, como responsable final, ve de todas las SUIGE **solo lo que la SUIGE ya ha tramitado**:
+  - partes reclamados, valorados, cerrados o elevados, y los estadillos mensuales para el control de entregas;
+  - necesidades ya respondidas por la SUIGE o elevadas.
+
+  Lo que aún está en la unidad o esperando a la SUIGE no le aparece. Si además es de una SUIGE o administrador, lo ve todo.

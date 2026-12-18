@@ -6434,7 +6434,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-18 · 3';
+  var VERSION = '2026-12-18 · 4';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6887,7 +6887,7 @@ var Cipher = {
       var ls = its.map(aParte);
       if (!tieneAcceso() && !ls.some(esMio)) { pantallaAcceso(''); return; }
       $('#nuevo').hidden = false;
-      items = ls;
+      items = soloTramitado() ? ls.filter(parteTramitado) : ls;
       cargadoEn = new Date();
       $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
       $('#estadoCarga').title = 'Versión de la página: ' + VERSION;
@@ -6906,6 +6906,12 @@ var Cipher = {
   }
   // Alcance: DIACU e IGE (grupo SEGURIDAD_IGE) ven todo; cada SUIGE, los de su mando de 2.º nivel; el resto, los suyos
   var verTodo = function () { return esDiacu || esIge; };
+  // 18/12/2026: IGE (y DIACU), como responsable final, ve de todas las SUIGE solo lo que la SUIGE ya ha tramitado
+  // (respondido, reclamado, valorado, validado, cerrado o elevado); lo que aún está en la unidad o esperando a la SUIGE es
+  // de la SUIGE. Los estadillos mensuales sí los ve todos (control de entregas). Quien es también SUIGE o administrador, todo.
+  var soloTramitado = function () { return verTodo() && !esAdmin && !misSuiges.length; };
+  var parteTramitado = function (t) { var f = fase(t); return f === 11 || f === 5 || f === 10 || !!t.nivel || !!t.valSuige || !!t.fElevado || esMio(t); };
+  var necTramitada = function (n) { var f = nfase(n); return f >= 2 || !!n.fResp || !!n.fElevado || necMia(n); };
   var esDeUnidad = function () { return !esAdmin && !esGestor && !misSuiges.length && !esDiacu && !esIge; };
   function leerPartes() {
     var sel = selecion(), url = urlLista() + '/items?$top=500&$select=' + sel.join(',') + '&$expand=' + expandir();
@@ -6926,7 +6932,7 @@ var Cipher = {
     });
   }
   function alcanceTxt() {
-    if (verTodo()) return 'Ves todos los partes porque eres de ' + [esDiacu ? 'DIACU' : '', esIge ? 'IGE' : ''].filter(Boolean).join(' e ') + '.';
+    if (verTodo()) return (soloTramitado() ? 'Ves los partes de todas las SUIGE que la SUIGE ya ha tramitado (y los estadillos) porque eres de ' : 'Ves todos los partes porque eres de ') + [esDiacu ? 'DIACU' : '', esIge ? 'IGE' : ''].filter(Boolean).join(' e ') + '.';
     return 'Ves los partes de ' + (misSuiges.length ? (misSuiges.length > 1 ? 'tus SUIGE (' : 'tu SUIGE (') + misSuiges.join(', ') + ') y ' : '') + (uuInfo && misUnidades.length ? 'todo lo de tu unidad (' + misUnidades.map(function (u) { return u.nombre || u.id; }).join(', ') + ') y ' : '') + 'las que has dado de alta o de las que eres responsable.' + (soloUnidad() && !misUnidades.length ? ' No tienes unidad asignada: no puedes dar de alta hasta que el administrador te la asigne.' : '');
   }
   // Primera vez: crear la lista de partes con sus columnas (quien puede crear listas en el sitio)
@@ -8033,7 +8039,7 @@ var Cipher = {
         if (uuInfo) misUnidades.forEach(function (u) { c.push('(MANDO3N eq ' + u.id + ')'); });
         return todas(url + '&$filter=' + encodeURIComponent(c.join(' or ')));
       });
-    }).then(function (l) { necs = (l || []).map(aNec); necLeida = true; }, function () { necInfo = null; necs = []; necFaltan = COLS_NEC.slice(); necLeida = true; });
+    }).then(function (l) { necs = (l || []).map(aNec); if (soloTramitado()) necs = necs.filter(necTramitada); necLeida = true; }, function () { necInfo = null; necs = []; necFaltan = COLS_NEC.slice(); necLeida = true; });
   }
   var nfase = function (n) { return NFASE[n.estado] || 0; };
   var necAbierta = function (n) { var f = nfase(n); return f > 0 && f < 10; };
