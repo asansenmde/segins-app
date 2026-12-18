@@ -423,6 +423,7 @@ autoría.
       escucha ListaGuid iba vacía con los anexos tal cual: lleva los que se QUITAN (17/12/2026: CONFIRMADO por el usuario, el
       borrador de la escucha conserva los anexos del original). PENDIENTE: prueba real de una remisión desde SENDERO.
       2026-12-16 · 2 (usuario): N/REF es la referencia propia: al remitir y al responder sale VACÍA (no se copia la de MENSADEF).
+      18/12/2026: entregada la versión FINAL de SENDERO 2026-12-16 · 2 (con Remitir) a petición del usuario.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
