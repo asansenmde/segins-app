@@ -530,7 +530,7 @@ async function escenario(verbose) {
   await p.fill('#prRef', 'PRES-778/26'); await p.fill('#prMot', 'El precio de la cámara supera el del anexo'); await p.click('[data-prguardar]'); await p.waitForTimeout(2500);
   const pr1 = LPres.items[0] || {};
   ok(pr1.PARTEID === 1 && pr1.TOTALEMP === 635 && pr1.TOTALANEXO === 572.6 && pr1.DIFERENCIA === 22.4 && pr1.FUERAANEXO === 40 && pr1.DECISION === 'NO SE ASUME' && pr1.SUIGES === 'SUIGESUR' && JSON.parse(pr1.LINEAS).length === 3, tag + 'guarda el presupuesto con sus líneas, totales y decisión', JSON.stringify(pr1).slice(0, 300));
-  ok(!('DIFERENCIA' in partes().find(x => x.Id === 1)) && !/635/.test(JSON.stringify(partes().find(x => x.Id === 1))), tag + 'en el parte (que ve la unidad) no queda ningún precio');
+  ok(!('DIFERENCIA' in partes().find(x => x.Id === 1)) && !/635,00|TOTALEMP|LINEAS/.test(JSON.stringify(partes().find(x => x.Id === 1))), tag + 'en el parte (que ve la unidad) no queda ningún precio');
   await cerrarDlg(p); await abrirSol(p, 1); await p.waitForSelector('#prTabla', { timeout: 8000 });
   ok((await p.$$('#prTabla tr.prl')).length === 3 && await p.$eval('#prRef', x => x.value) === 'PRES-778/26', tag + 'al volver a abrir el parte, el presupuesto sigue ahí');
   await cerrarDlg(p); await tab(p, 'materiales'); await p.waitForTimeout(500);
@@ -540,6 +540,66 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (materiales y presupuestos)', errs.join(' | '));
   await c.close();
 
+  // 6d. Instalada por la empresa · supervisión de la SUIGE
+  ok(nec()[1].ESTADO === 'CERRADA' && !!nec()[1].FECHAFIN && /INSTALADA POR LA EMPRESA/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la unidad marcó la necesidad como instalada por la empresa (con su conformidad)', String(nec()[1].ObservacionesDelExpediente || ''));
+  const pRep = partes().find(x => x.Id === 1); Object.assign(pRep, { FECHASOLUCION: new Date(Date.now() - 864e5).toISOString(), ACCION: 'REPARADA', CONFORMIDAD: 'CONFORME', CRITICIDAD: 'GRAVE' });
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'pendientes');
+  { const tp = await texto(p); ok(/necesidades instaladas pendientes de supervisar/.test(tp) && /averías reparadas pendientes de supervisar/.test(tp), tag + 'Pendientes de la SUIGE: necesidades instaladas y averías reparadas por supervisar'); }
+  await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.selectOption('#nFase', 'supervisar'); await p.waitForTimeout(300);
+  ok((await p.$$('[data-nid]')).length === 1 && /Pendiente de supervisar/.test(await texto(p)), tag + 'filtro «Instaladas pendientes de supervisar»');
+  await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await p.click('[data-nacc=supervisar]'); await p.waitForTimeout(400);
+  ok(/Elige cómo se ha supervisado/.test(await p.textContent('#nAccMsg')), tag + 'la supervisión exige elegir cómo se hizo');
+  await p.selectOption('#supTipo', 'SUPERVISADA IN SITU'); await p.fill('#supObs', 'Comprobado el funcionamiento de las cámaras'); await p.click('[data-nacc=supervisar]'); await p.waitForTimeout(2500);
+  ok(nec()[1].SUPERVISION === 'SUPERVISADA IN SITU' && nec()[1].SUPERVISOR === 'NEGOCIADO SUR' && !!nec()[1].FECHASUPERV && /SUPERVISIÓN DE LA SUIGE: SUPERVISADA IN SITU/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la SUIGE registra la supervisión in situ de la necesidad instalada', JSON.stringify([nec()[1].SUPERVISION, nec()[1].SUPERVISOR]));
+  await cerrarDlg(p); await tab(p, 'consulta'); await abrirSol(p, 1);
+  ok(/Supervisión de la SUIGE · pendiente/.test(await p.textContent('#dlg')), tag + 'la avería grave reparada sale pendiente de supervisar', JSON.stringify([pRep.ESTADO, pRep.TIPOPARTE]));
+  await p.selectOption('#supTipo', 'SUPERVISADA DOCUMENTALMENTE'); await p.click('[data-supparte="1"]'); await p.waitForTimeout(2500);
+  ok(partes().find(x => x.Id === 1).SUPERVISION === 'SUPERVISADA DOCUMENTALMENTE' && /SUPERVISIÓN DE LA SUIGE/.test(partes().find(x => x.Id === 1).ObservacionesDelExpediente || ''), tag + 'y su supervisión (documental) queda en el parte');
+  ok(errs.length === 0, tag + 'sin errores de página (supervisión)', errs.join(' | '));
+  await c.close();
+
+  // 6e. Módulo económico: dotaciones, RC, contratado y pagado (OK)
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'economico'); await p.waitForTimeout(800);
+  await p.click('[data-credcrear]'); await p.waitForTimeout(3000);
+  const LCred = lista('MESEINS CREDITOS');
+  ok(LCred && LCred.propios && LCred.roles.some(([g]) => g === 100) && LCred.roles.some(([g]) => g === 102) && !LCred.roles.some(([g]) => g === 103), tag + 'crea la lista de créditos solo para SUIGE e IGE', LCred && JSON.stringify(LCred.roles));
+  await p.evaluate(() => { const d = document.querySelector('#ciTxt').closest('details'); d.open = true; });
+  await p.fill('#ciTxt', 'SUIGESUR\tACUARTELAMIENTO X\tMantenimiento CCTV\tMANTENIMIENTO\t12000\t6000\t5000\t2000\nSUIGESUR\t\tRepuestos\tOTROS\t3000\nSUIGENOR\tBASE NORTE\tCerramiento perimetral\tNECESIDADES\t8000\t8000');
+  await p.click('[data-credimportar]'); await p.waitForTimeout(3500);
+  ok(LCred.items.length === 3 && LCred.items[0].DOTACION === 12000 && LCred.items[0].IMPORTEOK === 2000 && LCred.items[0].ANIO === new Date().getFullYear(), tag + 'carga las dotaciones pegadas desde Excel (con RC, contratado y OK)', JSON.stringify(LCred.items.map(x => [x.SUIGES, x.DOTACION, x.IMPORTERC, x.IMPORTEOK])));
+  const tEco = await texto(p);
+  ok(/23\.000,00 €/.test(tEco) && /60,9 %/.test(tEco) && /8,7 %/.test(tEco), tag + 'dotación total (23.000 €), comprometido 60,9 % y pagado 8,7 %', tEco.slice(tEco.indexOf('Dotación'), tEco.indexOf('Dotación') + 300));
+  ok(/🟢 PAGADO \(OK\)/.test(tEco) && /🔴 NO EJECUTADO/.test(tEco) && /🟡 INICIADO · RC/.test(tEco) && /objetivo hoy/.test(tEco), tag + 'estados de cada dotación (no ejecutado, RC, pagado) y objetivos a la fecha');
+  await c.close();
+  // La SUIGE vincula la dotación a su necesidad autorizada
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'economico'); await p.waitForSelector('[data-crednec="' + nec()[1].Id + '"]', { timeout: 8000 });
+  ok(/Necesidades autorizadas sin dotación/.test(await texto(p)), tag + 'avisa de las necesidades autorizadas sin dotación');
+  const idNd = nec()[1].Id, nD = nec()[1];
+  await p.click('[data-crednec="' + idNd + '"]'); await p.waitForTimeout(500);
+  ok(nD && await p.$eval('#ceConc', x => x.value) === nD.TITULONEC && await p.$eval('#ceSuige', x => x.value) === nD.SUIGES, tag + '«＋ Dotación» desde la necesidad rellena concepto y SUIGE');
+  await p.fill('#ceRc', '11000'); await p.fill('#ceCont', '10500'); await p.fill('#ceRefCont', 'EXP-2026-77'); await p.click('[data-credguardar]'); await p.waitForTimeout(2500);
+  const d4 = LCred.items.find(x => x.NECESIDADID === idNd) || {};
+  ok(d4.IMPORTERC === 11000 && d4.IMPORTECONT === 10500 && d4.REFCONT === 'EXP-2026-77' && /CONTRATADO/.test(d4.ObservacionesDelExpediente || ''), tag + 'la dotación de la necesidad queda CONTRATADA con su expediente', JSON.stringify(d4).slice(0, 200));
+  await p.selectOption('#eSuige', 'SUIGESUR'); await p.waitForTimeout(400);
+  ok(/Por unidad de SUIGESUR/.test(await texto(p)) && /Evolución mensual/.test(await texto(p)), tag + 'por SUIGE, por unidad y evolución mensual');
+  const csvE = (await descarga(p, () => p.click('[data-credcsv]'))).toString('utf8');
+  ok(/PAGADO \(OK\)/.test(csvE) && /EXP-2026-77/.test(csvE), tag + 'CSV del módulo económico');
+  if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.screenshot({ path: process.env.FOTOS + 'economico.png', fullPage: true }); }
+  ok(errs.length === 0, tag + 'sin errores de página (económico)', errs.join(' | '));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('economico'), tag + 'la unidad no ve el módulo económico'); }
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('economico'), tag + 'IGE sí'); }
+  await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + idNd + '"]'); await p.waitForTimeout(1200);
+  ok(/💰 Económico/.test(await p.textContent('#dlg')) && /CONTRATADO/.test(await p.textContent('#dlg')), tag + 'la ficha de la necesidad muestra su situación económica');
+  await c.close();
+
   // 7. Estadísticas, informe detallado y CSV (IGE)
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   await tab(p, 'estadisticas'); const tst = await texto(p);
@@ -547,6 +607,7 @@ async function escenario(verbose) {
   await tab(p, 'informe'); const ti = await texto(p);
   ok(/Valoración, conclusiones y recomendaciones/.test(ti) && /(SATISFACTORIO|ACEPTABLE|MEJORABLE|DEFICIENTE)/.test(ti) && /Recomendaciones/.test(ti), tag + 'informe: valoración de la empresa con nota, conclusiones y recomendaciones');
   ok(/Comparativa por empresa/.test(ti) && /Incumplimientos/.test(ti) && /Reclamaciones, elevaciones y penalizaciones/.test(ti), tag + 'informe detallado por empresa con incumplimientos y reclamaciones');
+  ok(/Supervisión de la SUIGE/.test(ti) && /Ya supervisadas: 1/.test(ti), tag + 'el informe detallado da la supervisión de la SUIGE (pendientes y hechas)');
   const csvI = (await descarga(p, () => p.click('[data-icsv]'))).toString('utf8');
   ok(/INFORME DE MESEINS/.test(csvI) && /SEC-778/.test(csvI) && /RECLAMACIÓN/.test(csvI), tag + 'Excel (CSV) del informe con los partes y sus reclamaciones');
   ok(errs.length === 0, tag + 'sin errores de página (informe)', errs.join(' | '));

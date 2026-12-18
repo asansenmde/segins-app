@@ -349,3 +349,35 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 
   El grupo de unidades y los demás no pueden leerlas (SharePoint responde «acceso denegado»). En el parte no se guarda ningún
   precio. Si una lista ya existía sin proteger, la pestaña lo avisa y tiene el botón «🔒 Dejarla solo para las SUIGE».
+
+## 2026-12-18 · 1: «instalada», supervisión de la SUIGE y módulo económico
+
+**Instalada por la empresa y supervisión de la SUIGE:**
+- En la necesidad en ejecución, la unidad pulsa «✔ La empresa lo ha instalado» con la fecha y su conformidad. La necesidad
+  se cierra marcada «✔ instalada». En los partes, la unidad ya anotaba la reparación y su conformidad.
+- **Supervisión:** la SUIGE anota si lo ha supervisado (**in situ, documentalmente o no procede**), con fecha y
+  observaciones. Columnas `SUPERVISION`, `FECHASUPERV`, `SUPERVISOR` y `OBSSUPERV` en las listas de partes y de necesidades.
+- Puede no ser inmediata. Mientras no se anote, sale «👁 Pendiente de supervisar» en:
+  - las tarjetas y la ficha;
+  - Pendientes de la SUIGE;
+  - el filtro de Necesidades;
+  - el informe de necesidades (apartado 5);
+  - el informe detallado (sección «Supervisión de la SUIGE»).
+- En Ajustes se elige qué averías se supervisan (muy graves y graves —por defecto—, todas o ninguna) y si se supervisan
+  las necesidades instaladas.
+
+**Módulo económico** (bloque «💰 ECONÓMICO», solo SUIGE, IGE y Control total; lista `MESEINS CREDITOS` con permisos propios):
+- Cada fila es una **dotación**: año, SUIGE, unidad, concepto, tipo de gasto y necesidad vinculada. Lleva sus importes y
+  referencias de **RC (comprometido)**, **contratado** y **pagado (OK)**.
+- **Estados:** 🔴 NO EJECUTADO → 🟡 INICIADO · RC → 🔵 CONTRATADO → 🟢 PAGADO (OK).
+- **Indicadores:**
+  - dotación, % comprometido y % pagado frente al **objetivo a la fecha** (por defecto, RC 30/60/90/100 % y OK
+    15/40/70/100 % al final de cada trimestre; se cambian en Ajustes);
+  - lo que queda sin comprometer;
+  - barra de avance;
+  - tablas por SUIGE y por unidad;
+  - evolución mensual con los objetivos.
+- **Necesidades autorizadas sin dotación:** la pestaña las lista, con «＋ Dotación», que rellena la ficha. La ficha de la
+  necesidad muestra su situación económica.
+- **Carga:** a mano o pegando desde Excel (SUIGE · unidad · concepto · tipo · dotación · RC · contratado · OK).
+- CSV e informe económico en PDF.
