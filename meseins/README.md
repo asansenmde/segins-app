@@ -366,7 +366,7 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
 - En Ajustes se elige qué averías se supervisan (muy graves y graves —por defecto—, todas o ninguna) y si se supervisan
   las necesidades instaladas.
 
-**Módulo económico** (bloque «💰 ECONÓMICO», solo SUIGE, IGE y Control total; lista `MESEINS CREDITOS` con permisos propios):
+**Módulo económico** (bloque «💰 ECONÓMICO», solo las SUIGE y Control total, ni IGE ni unidades (18/12/2026, versión · 2); lista `MESEINS CREDITOS` con permisos propios: grupos SEGURIDAD_SUIGE…, propietarios del sitio y quien la crea. Cada SUIGE ve solo sus dotaciones):
 - Cada fila es una **dotación**: año, SUIGE, unidad, concepto, tipo de gasto y necesidad vinculada. Lleva sus importes y
   referencias de **RC (comprometido)**, **contratado** y **pagado (OK)**.
 - **Estados:** 🔴 NO EJECUTADO → 🟡 INICIADO · RC → 🔵 CONTRATADO → 🟢 PAGADO (OK).

@@ -6434,7 +6434,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-18 · 1';
+  var VERSION = '2026-12-18 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -7756,7 +7756,7 @@ var Cipher = {
   //   🔴 NO EJECUTADO (dotación sin RC) → 🟡 INICIADO · RC (comprometido) → 🔵 CONTRATADO → 🟢 PAGADO (OK).
   // Cada fila de la lista «MESEINS CREDITOS» es una dotación (año, SUIGE, unidad, concepto, necesidad vinculada) con sus
   // importes de RC, contratado y pagado (OK). Los porcentajes se comparan con los objetivos de Ajustes (por trimestre).
-  // Lista con permisos propios: SUIGE, IGE, propietarios del sitio y quien la crea.
+  // Lista con permisos propios: solo las SUIGE (grupos SEGURIDAD_SUIGE…), los propietarios del sitio y quien la crea.
   var CRED_LISTA = 'MESEINS CREDITOS';
   var COLS_CRED = [['ANIO', 'Number', 'Año'], ['SUIGES', 'Text', 'SUIGE (mando de 2.º nivel)'], ['MANDO3N', 'Number', 'Unidad (nº en M3N)'], ['NOMBRE3N', 'Text', 'Unidad'],
     ['TIPOGASTO', 'Text', 'Tipo de gasto'], ['NECESIDADID', 'Number', 'Necesidad vinculada (nº)'], ['DOTACION', 'Number', 'Dotación asignada (€)'],
@@ -7766,8 +7766,8 @@ var Cipher = {
     ['OBSCRED', 'Note', 'Observaciones'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
   var TIPOS_GASTO = ['MANTENIMIENTO', 'NECESIDADES (INVERSIÓN)', 'REPARACIONES FUERA DE CONTRATO', 'OTROS'];
   var EST_ECO = [['NO EJECUTADO', '🔴', 'f6'], ['INICIADO · RC', '🟡', 'f1'], ['CONTRATADO', '🔵', 'f4'], ['PAGADO (OK)', '🟢', 'f5']];
-  LP_.cred = { nombre: CRED_LISTA, cols: COLS_CRED, info: null, faltan: [], items: [], leido: false, err: '', conIge: true };
-  var veoEco = function () { return veoPrecios() || esIge; };
+  LP_.cred = { nombre: CRED_LISTA, cols: COLS_CRED, info: null, faltan: [], items: [], leido: false, err: '', conIge: false };   // 18/12/2026: el económico, solo las SUIGE (no IGE)
+  var veoEco = function () { return veoPrecios(); };   // solo las SUIGE (y Control total)
   function aCred(it) {
     return { id: it.Id, anio: numero(it.ANIO), suige: it.SUIGES || '', uniId: numero(it.MANDO3N), unidad: it.NOMBRE3N || '', concepto: it.Title || '', tipo: it.TIPOGASTO || '', necId: numero(it.NECESIDADID),
       dot: numero(it.DOTACION) || 0, rc: numero(it.IMPORTERC) || 0, fRc: it.FECHARC || '', refRc: it.REFRC || '', cont: numero(it.IMPORTECONT) || 0, fCont: it.FECHACONT || '', refCont: it.REFCONT || '',
@@ -7802,18 +7802,18 @@ var Cipher = {
     var q = sinTildes(ef.q);
     return LP_.cred.items.filter(function (e) {
       return e.anio === anioEco() && (!ef.suige || e.suige === ef.suige) && (!ef.tipo || e.tipo === ef.tipo) && (ef.estado === '' || String(estEco(e)) === ef.estado) &&
-        (esAdmin || verTodo() || esIge || misSuiges.indexOf(e.suige) >= 0) && (!q || sinTildes([e.concepto, e.unidad, e.suige, e.refRc, e.refCont, e.refOk, e.obs, e.necId ? 'N-' + e.necId : ''].join(' ')).indexOf(q) >= 0);
+        (esAdmin || misSuiges.indexOf(e.suige) >= 0) && (!q || sinTildes([e.concepto, e.unidad, e.suige, e.refRc, e.refCont, e.refOk, e.obs, e.necId ? 'N-' + e.necId : ''].join(' ')).indexOf(q) >= 0);
     });
   };
   function vistaEconomico() {
-    if (!veoEco()) return '<div class="card">El módulo económico es solo para las SUIGE e IGE.</div>';
+    if (!veoEco()) return '<div class="card">El módulo económico es solo para las SUIGE.</div>';
     if (!LP_.cred.leido) { Promise.all([cargarListaP('cred'), necLeida ? null : cargarNecesidades()]).then(render); return '<div class="card"><p class="muted">Leyendo los créditos…</p></div>'; }
     var L = LP_.cred;
     var h = '<div class="card"><h3 style="margin-top:0">💰 Módulo económico <span class="small muted">· dotaciones, comprometido (RC), contratado y pagado (OK)</span></h3>' +
       '<p class="small muted">Cada dotación pasa por 🔴 no ejecutado → 🟡 iniciado · RC (comprometido) → 🔵 contratado → 🟢 pagado (OK). Los porcentajes se comparan con los objetivos del año (Ajustes).</p>' +
-      (L.err ? '<div class="aviso">' + esc(L.err) + '</div>' : !L.info ? '<p>Falta la lista «' + esc(CRED_LISTA) + '». ' + (esAdmin ? '<button class="prim" data-credcrear="1">Crearla (solo SUIGE e IGE)</button>' : 'Avisa al administrador.') + '</p>' :
+      (L.err ? '<div class="aviso">' + esc(L.err) + '</div>' : !L.info ? '<p>Falta la lista «' + esc(CRED_LISTA) + '». ' + (esAdmin ? '<button class="prim" data-credcrear="1">Crearla (solo SUIGE)</button>' : 'Avisa al administrador.') + '</p>' :
         '<p class="small">' + (L.faltan.length ? '✕ Faltan ' + L.faltan.length + ' columnas. ' + (esAdmin ? '<button class="prim" data-credcrear="1">Crearlas</button> ' : '') : '✔ ') + '«' + esc(CRED_LISTA) + '» ' +
-          (L.info.HasUniqueRoleAssignments ? '<span class="badge f5">🔒 solo SUIGE e IGE</span>' : '<span class="badge f6">⚠ la puede leer todo el sitio</span>' + (esAdmin ? ' <button data-credproteger="1">🔒 Dejarla solo para SUIGE e IGE</button>' : '')) + '</p>') +
+          (L.info.HasUniqueRoleAssignments ? '<span class="badge f5">🔒 solo SUIGE</span>' : '<span class="badge f6">⚠ la puede leer todo el sitio</span>' + (esAdmin ? ' <button data-credproteger="1">🔒 Dejarla solo para las SUIGE</button>' : '')) + '</p>') +
       '<div id="credMsg">' + (ef.msg || '') + '</div></div>';
     if (!L.info) return h;
     var anios = Object.keys(L.items.reduce(function (m, e) { if (e.anio) m[e.anio] = 1; return m; }, (function () { var o = {}; o[new Date().getFullYear()] = 1; return o; })())).sort();
