@@ -426,6 +426,7 @@ autoría.
       18/12/2026: entregada la versión FINAL de SENDERO 2026-12-16 · 2 (con Remitir) a petición del usuario.
       SENDERO 2026-12-18 · 1 (usuario): al RESPONDER, N/REF = nuestra referencia que ellos citan en «Su referencia» de su mensaje
       (si MENSADEF no da otra); vacía si no la citan. Al remitir sigue vacía.
+      18/12/2026: entregada la versión FINAL de SENDERO 2026-12-18 · 1 a petición del usuario.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
