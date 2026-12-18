@@ -562,46 +562,75 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (supervisión)', errs.join(' | '));
   await c.close();
 
-  // 6e. Módulo económico: dotaciones, RC, contratado y pagado (OK)
+  // 6e. Unidades con MESEINS y la hucha: partidas, reparto, gastos automáticos y a mano, factura y OK
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'ajustes'); await p.waitForTimeout(800);
+  await p.click('[data-umescrear]'); await p.waitForTimeout(2500);
+  const LUM = lista('MESEINS UNIDADES');
+  ok(LUM && !LUM.propios && LUM.campos.some(f => f.InternalName === 'MANDO3N'), tag + 'crea la lista de unidades con MESEINS (la leen todos)');
+  await p.click('[data-umesedit]'); await p.waitForTimeout(1500);
+  for (const uid of ['1', '3']) await p.check('.umesChk[data-uid="' + uid + '"]');
+  await p.click('[data-umesguardar]'); await p.waitForTimeout(2500);
+  ok(LUM.items.length === 2 && LUM.items.some(x => x.MANDO3N === 1 && x.SUIGES === 'SUIGESUR') && LUM.items.some(x => x.MANDO3N === 3 && x.SUIGES === 'SUIGENOR'), tag + 'marca las unidades con MESEINS (con su SUIGE)', JSON.stringify(LUM.items));
   await tab(p, 'economico'); await p.waitForTimeout(800);
   await p.click('[data-credcrear]'); await p.waitForTimeout(3000);
-  const LCred = lista('MESEINS CREDITOS');
-  ok(LCred && LCred.propios && LCred.roles.some(([g]) => g === 100) && LCred.roles.some(([g]) => g === 102) && !LCred.roles.some(([g]) => g === 103), tag + 'crea la lista de créditos solo para SUIGE e IGE', LCred && JSON.stringify(LCred.roles));
-  await p.click('[data-credige]'); await p.waitForTimeout(1500);
-  ok(/SEGURIDAD_IGE tiene acceso a los créditos/.test(await texto(p)), tag + '«Asegurar el acceso de IGE» (para listas creadas con la versión que lo dejaba fuera)');
-  await p.evaluate(() => { const d = document.querySelector('#ciTxt').closest('details'); d.open = true; });
-  await p.fill('#ciTxt', 'SUIGESUR\tACUARTELAMIENTO X\tMantenimiento CCTV\tMANTENIMIENTO\t12000\t6000\t5000\t2000\nSUIGESUR\t\tRepuestos\tOTROS\t3000\nSUIGENOR\tBASE NORTE\tCerramiento perimetral\tNECESIDADES\t8000\t8000');
-  await p.click('[data-credimportar]'); await p.waitForTimeout(3500);
-  ok(LCred.items.length === 3 && LCred.items[0].DOTACION === 12000 && LCred.items[0].IMPORTEOK === 2000 && LCred.items[0].ANIO === new Date().getFullYear(), tag + 'carga las dotaciones pegadas desde Excel (con RC, contratado y OK)', JSON.stringify(LCred.items.map(x => [x.SUIGES, x.DOTACION, x.IMPORTERC, x.IMPORTEOK])));
-  const tEco = await texto(p);
-  ok(/23\.000,00 €/.test(tEco) && /60,9 %/.test(tEco) && /8,7 %/.test(tEco), tag + 'dotación total (23.000 €), comprometido 60,9 % y pagado 8,7 %', tEco.slice(tEco.indexOf('Dotación'), tEco.indexOf('Dotación') + 300));
-  ok(/🟢 PAGADO \(OK\)/.test(tEco) && /🔴 NO EJECUTADO/.test(tEco) && /🟡 INICIADO · RC/.test(tEco) && /objetivo hoy/.test(tEco), tag + 'estados de cada dotación (no ejecutado, RC, pagado) y objetivos a la fecha');
+  const LE = lista('MESEINS ECONOMICO');
+  ok(LE && LE.propios && LE.roles.some(([g]) => g === 100) && LE.roles.some(([g]) => g === 102) && !LE.roles.some(([g]) => g === 103), tag + 'crea la hucha solo para SUIGE e IGE', LE && JSON.stringify(LE.roles));
   await c.close();
-  // La SUIGE vincula la dotación a su necesidad autorizada
+  // La avería nº 1: la SUIGE asume 600 € de su presupuesto
+  Object.assign(lista('MESEINS PRESUPUESTOS').items[0], { DECISION: 'SE ASUME', IMPORTEASUMIDO: 600 });
   ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
-  await tab(p, 'economico'); await p.waitForSelector('[data-crednec="' + nec()[1].Id + '"]', { timeout: 8000 });
-  ok(/Necesidades autorizadas sin dotación/.test(await texto(p)), tag + 'avisa de las necesidades autorizadas sin dotación');
-  const idNd = nec()[1].Id, nD = nec()[1];
-  await p.click('[data-crednec="' + idNd + '"]'); await p.waitForTimeout(500);
-  ok(nD && await p.$eval('#ceConc', x => x.value) === nD.TITULONEC && await p.$eval('#ceSuige', x => x.value) === nD.SUIGES, tag + '«＋ Dotación» desde la necesidad rellena concepto y SUIGE');
-  await p.fill('#ceRc', '11000'); await p.fill('#ceCont', '10500'); await p.fill('#ceRefCont', 'EXP-2026-77'); await p.click('[data-credguardar]'); await p.waitForTimeout(2500);
-  const d4 = LCred.items.find(x => x.NECESIDADID === idNd) || {};
-  ok(d4.IMPORTERC === 11000 && d4.IMPORTECONT === 10500 && d4.REFCONT === 'EXP-2026-77' && /CONTRATADO/.test(d4.ObservacionesDelExpediente || ''), tag + 'la dotación de la necesidad queda CONTRATADA con su expediente', JSON.stringify(d4).slice(0, 200));
-  await p.selectOption('#eSuige', 'SUIGESUR'); await p.waitForTimeout(400);
-  ok(/Por unidad de SUIGESUR/.test(await texto(p)) && /Evolución mensual/.test(await texto(p)), tag + 'por SUIGE, por unidad y evolución mensual');
-  const csvE = (await descarga(p, () => p.click('[data-credcsv]'))).toString('utf8');
-  ok(/PAGADO \(OK\)/.test(csvE) && /EXP-2026-77/.test(csvE), tag + 'CSV del módulo económico');
+  await tab(p, 'economico'); await p.waitForTimeout(1200);
+  const mov = async (tipo, campos) => {
+    await p.click('[data-crednuevo]'); await p.waitForTimeout(300);
+    await p.selectOption('#mvTipo', tipo); await p.waitForTimeout(300); await p.selectOption('#mvSuige', 'SUIGESUR'); await p.waitForTimeout(300);
+    for (const [k, v] of campos) { if (/^(mvDest|mvOrig|mvCG|mvVinc)$/.test(k)) await p.selectOption('#' + k, v); else await p.fill('#' + k, v); }
+    await p.click('[data-credguardar]'); await p.waitForTimeout(2000);
+  };
+  await mov('PARTIDA', [['mvImp', '20000'], ['mvConc', '1.ª partida'], ['mvRef', 'P-1/26']]);
+  await mov('REPARTO', [['mvDest', '1'], ['mvImp', '15000']]);
+  await mov('TRASPASO', [['mvOrig', '1'], ['mvDest', ''], ['mvImp', '500'], ['mvConc', 'Para cursos']]);
+  await mov('GASTO', [['mvOrig', '1'], ['mvCG', 'CURSOS'], ['mvConc', 'Curso de operadores'], ['mvImp', '800'], ['mvFact', 'F-CUR-1'], ['mvRefOk', 'OK-55']]);
+  ok(LE.items.length === 4 && LE.items.map(x => x.TIPOMOV).join() === 'PARTIDA,REPARTO,TRASPASO,GASTO' && LE.items[1].DESTINO3N === 1 && LE.items[1].DESTINONOMBRE === 'ACUARTELAMIENTO X', tag + 'anota la partida, el reparto a la unidad, un traspaso y un gasto a mano', JSON.stringify(LE.items.map(x => [x.TIPOMOV, x.IMPORTE, x.ORIGEN3N, x.DESTINO3N])));
+  let th = await texto(p);
+  ok(/Partidas \d{4} \(1\)/.test(th) && /20\.000,00 €/.test(th), tag + 'partidas del año (20.000 €)');
+  // Bolsa de ACUARTELAMIENTO X: 15.000 − 500 = 14.500 asignado; gastos: necesidad 12.000 + avería 600 (comprometidos) + curso 800 (pagado)
+  const filaB = async (nom) => (await p.locator('tr', { hasText: nom }).first().textContent()).replace(/\s+/g, ' ');
+  const fAc = await filaB('ACUARTELAMIENTO X');
+  ok(/14\.500,00/.test(fAc) && /12\.600,00/.test(fAc) && /800,00/.test(fAc) && /1\.100,00/.test(fAc), tag + 'bolsa de la unidad: asignado 14.500, comprometido 12.600 (necesidad y avería), pagado 800, disponible 1.100', fAc);
+  const fSu = await filaB('Bolsa de la SUIGESUR');
+  ok(/5\.500,00/.test(fSu), tag + 'bolsa de la SUIGE sin repartir: 5.500 (20.000 − 15.000 + 500)', fSu);
+  ok(/6\.600,00 €/.test(th) && /🟡 COMPROMETIDO \(RC\)/.test(th) && /🟢 PAGADO \(OK\)/.test(th), tag + 'disponible total 6.600 € y gastos con su situación');
+  // Factura real de la avería (650 €) y OK
+  await p.click('[data-ecofact="averia|1"]'); await p.waitForTimeout(500);
+  ok(await p.$eval('#mvTipo', x => x.value) === 'FACTURA' && await p.$eval('#mvVinc', x => x.value) === 'p1', tag + '«＋ Factura» desde el gasto de la avería');
+  await p.fill('#mvImp', '650'); await p.fill('#mvFact', 'F-778'); await p.click('[data-credguardar]'); await p.waitForTimeout(2000);
+  ok(LE.items.some(x => x.TIPOMOV === 'FACTURA' && x.PARTEID === 1 && x.IMPORTE === 650 && x.NUMFACTURA === 'F-778' && !x.FECHAOK), tag + 'factura de la avería anotada (650 €, sin OK)');
+  th = await texto(p);
+  ok(/🔵 FACTURADO/.test(th) && /\+50,00/.test(th), tag + 'la avería pasa a facturada, con la diferencia con lo asumido (+50 €)');
+  const idF = LE.items.find(x => x.NUMFACTURA === 'F-778').Id;
+  await p.click('[data-movok="' + idF + '"]'); await p.waitForTimeout(2000);
+  ok(!!LE.items.find(x => x.Id === idF).FECHAOK, tag + '«✔ OK»: la factura queda pagada');
+  const fAc2 = await filaB('ACUARTELAMIENTO X');
+  ok(/1\.050,00/.test(fAc2) && /1\.450,00/.test(fAc2), tag + 'la bolsa cuenta la factura real: pagado 1.450, disponible 1.050', fAc2);
+  await p.selectOption('#eEstado', '3'); await p.waitForTimeout(400);
+  ok((await p.$$('[data-movedit], [data-ecofact]')).length >= 1 && !/COMPROMETIDO \(RC\)<\/span>/.test(await p.innerHTML('table.t >> nth=1')), tag + 'filtro por situación del gasto');
+  await p.selectOption('#eEstado', ''); await p.waitForTimeout(300);
+  const csvH = (await descarga(p, () => p.click('[data-credcsv]'))).toString('utf8');
+  ok(/Bolsas/.test(csvH) && /F-778/.test(csvH) && /PARTIDA/.test(csvH), tag + 'CSV de la hucha (bolsas, gastos y movimientos)');
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.screenshot({ path: process.env.FOTOS + 'economico.png', fullPage: true }); }
-  ok(errs.length === 0, tag + 'sin errores de página (económico)', errs.join(' | '));
+  ok(errs.length === 0, tag + 'sin errores de página (hucha)', errs.join(' | '));
   await c.close();
+  // La unidad: no ve la hucha y solo da partes en las unidades con MESEINS
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('economico'), tag + 'la unidad no ve el módulo económico'); }
-  await c.close();
+  await p.click('#nuevo'); await p.waitForTimeout(1500); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await p.waitForTimeout(300);
+  { const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x))); ok(m3o.join() === 'ACUARTELAMIENTO X', tag + 'el parte solo ofrece las unidades con MESEINS', m3o.join(',')); }
+  await cerrarDlg(p); await c.close();
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
-  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('economico'), tag + 'IGE sí'); }
-  await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + idNd + '"]'); await p.waitForTimeout(1200);
-  ok(/💰 Económico/.test(await p.textContent('#dlg')) && /CONTRATADO/.test(await p.textContent('#dlg')), tag + 'la ficha de la necesidad muestra su situación económica');
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('economico'), tag + 'IGE ve la hucha'); }
+  await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  ok(/💰 En la hucha/.test(await p.textContent('#dlg')) && /COMPROMETIDO \(RC\)/.test(await p.textContent('#dlg')) && /12\.000,00/.test(await p.textContent('#dlg')), tag + 'la ficha de la necesidad autorizada dice lo comprometido en la hucha');
   await c.close();
 
   // 7. Estadísticas, informe detallado y CSV (IGE)

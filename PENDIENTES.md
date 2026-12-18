@@ -128,6 +128,13 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   explica que es el del área de responsabilidad aunque el primer nivel no sea IGE. **Pendiente del usuario:** subir las seis copias.
 - **14/12/2026 · Incidentes 2026-12-14 · 2**: filtrar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas,
   informes). **Pendiente del usuario:** subir la copia.
+- **18/12/2026 · MESEINS 2026-12-18 · 5**: el económico rehecho como «la hucha»: partidas de la SUIGE, reparto y traspasos
+  entre bolsas de las unidades con MESEINS, gasto automático (averías asumidas y necesidades autorizadas: comprometido →
+  factura → OK) y gastos a mano. **Pendiente del usuario:**
+  - subir la copia;
+  - en Ajustes, crear «MESEINS UNIDADES» y marcar las unidades con MESEINS;
+  - en «💰 Económico», crear la lista y anotar las partidas y el reparto;
+  - si se creó «MESEINS CREDITOS» (versiones · 1 a · 4), borrarla.
 - **18/12/2026 · MESEINS 2026-12-18 · 4**: IGE y DIACU solo ven lo ya tramitado por la SUIGE (más los estadillos); la unidad, lo suyo. **Pendiente del usuario:** subir la copia (incluye la · 3).
 - **18/12/2026 · MESEINS 2026-12-18 · 3** (el económico lo ven las SUIGE —cada una lo suyo— e IGE —todo—; si la lista se creó con la · 2, pulsar «👥 Asegurar el acceso de IGE»): necesidad «instalada» por la unidad, supervisión de la SUIGE (in situ /
   documental) con su aviso en Pendientes e informes, y módulo económico (dotaciones, RC, contratado, pagado OK y objetivos).

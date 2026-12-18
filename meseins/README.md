@@ -394,3 +394,31 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
   - necesidades ya respondidas por la SUIGE o elevadas.
 
   Lo que aún está en la unidad o esperando a la SUIGE no le aparece. Si además es de una SUIGE o administrador, lo ve todo.
+
+## 2026-12-18 · 5: el económico rehecho como «la hucha»
+
+Sustituye al módulo de dotaciones de la · 1 a la · 4. La lista «MESEINS CREDITOS», si se llegó a crear, ya no se usa y se
+puede borrar.
+
+- **Unidades con MESEINS** (Ajustes › «🏢 Unidades con MESEINS», lista «MESEINS UNIDADES», la leen todos): el
+  administrador marca, por mando de 2.º nivel, las unidades de M3N con MESEINS, como en CECONSEG. Si hay alguna marcada,
+  solo esas aparecen al dar partes y necesidades y tienen bolsa.
+- **Movimientos** (lista «MESEINS ECONOMICO», solo SUIGE, IGE y propietarios):
+  - **PARTIDA:** cada dotación que llega a la SUIGE (3, 4, 5… al año), con su número;
+  - **REPARTO:** de la SUIGE a la bolsa de una unidad;
+  - **TRASPASO:** entre bolsas (de una unidad a otra o a la SUIGE), por ejemplo para cursos;
+  - **GASTO:** a mano (cursos, mantenimiento preventivo…), con factura y OK;
+  - **FACTURA:** la que remite la empresa por una avería o una necesidad, con su OK.
+- **Gasto automático:**
+  - una avería cuyo presupuesto asume la SUIGE (por entero o en parte: «Importe que asume la SUIGE» en el presupuesto) y
+    una necesidad autorizada (su importe autorizado) quedan 🟡 **comprometidas** en la bolsa de su unidad;
+  - con la factura cuenta su importe real (🔵 **facturado**, con la diferencia con lo comprometido) y con el OK queda 🟢
+    **pagado**;
+  - lo que sobra vuelve a la bolsa.
+- **Pantalla:**
+  - partidas del año, comprometido, facturado, pagado (frente al objetivo trimestral de Ajustes) y 🔴 sin ejecutar;
+  - tabla de bolsas: asignado, comprometido, facturado, pagado y disponible, en rojo si se pasa;
+  - gastos con «＋ Factura» y «✔ OK»;
+  - movimientos;
+  - CSV e informe en PDF.
+- Cada SUIGE ve lo suyo; IGE, todo. La ficha de la necesidad autorizada dice lo comprometido en la hucha.
