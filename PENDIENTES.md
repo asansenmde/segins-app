@@ -429,6 +429,7 @@ autoría.
       18/12/2026: entregada la versión FINAL de SENDERO 2026-12-18 · 1 a petición del usuario.
       SENDERO 2026-12-18 · 2 (usuario): tras guardar en la ventana de redactar/modificar/responder/remitir (y pasar a célula o a
       firma desde ella), al cerrarla SENDERO se actualiza solo (como «⟳ Actualizar», con la ficha abierta): sale el borrador nuevo y lo modificado.
+      18/12/2026: entregada la versión FINAL de SENDERO 2026-12-18 · 2 a petición del usuario.
       14/12/2026: auditoría visual y diseño «Profesional» de SENDERO (decidido: TERCER DISEÑO aparte; clásico y actual intactos):
       maquetas/sendero-v3.html (datos ficticios) y maquetas/AUDITORIA-diseno-profesional.md. PENDIENTE: visto bueno del usuario a la
       maqueta antes de programarlo (fases: bandejas+ficha+barra lateral, panel con gráficas, resto y móvil).
