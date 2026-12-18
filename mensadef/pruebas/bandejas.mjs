@@ -1310,7 +1310,14 @@ for (const n of [0, 40]) {
     !/0{11}5$/.test(ultimo.q.idMensajeOrigen || '') || !ultimo.q.idBuzonCelula || !(ultimo.c.Destinatarios || []).length || ultimo.c.DestinatarioExterno !== null || ultimo.c.ListaSP !== 'SMDMDMensajes_20261214' || ultimo.c.CodigoTipoMensajeES !== '2' ||
     !/archivo nuevo remision\.pdf .*SMDMDDocumentosTemporales\/int-m/.test(sp) || red.mover.length !== nMov || !/0{11}5$/.test(cop.q.idMensajeOriginal || '') || !/0{11}3$/.test(cop.q.idMensajeRespuesta || '') ||
     JSON.stringify(cop.c) !== JSON.stringify({ ListaGuid: ['guid-an-2'] }) || !/➦ Remisión preparada con SENDERO por PERSONA/.test(com) || !/Remisión guardada como borrador/.test(fin)) console.log('Error: remitir en SENDERO');
-  if (await p.$('#redFin')) await p.click('#redFin'); await p.waitForTimeout(300); }
+  // 18/12/2026: al cerrar tras guardar, SENDERO se actualiza solo (como «⟳ Actualizar»)
+  const antesAct = await p.textContent('#ultimaAct'); await p.waitForTimeout(1100);
+  if (await p.$('#redFin')) await p.click('#redFin');
+  await p.waitForFunction(a => document.getElementById('ultimaAct').textContent !== a && !document.getElementById('actualizar').disabled, antesAct, { timeout: 15000 }).catch(() => 0);
+  const trasAct = await p.textContent('#ultimaAct');
+  console.log('➦ remitir: al cerrar se actualiza SENDERO', trasAct !== antesAct, '| ficha abierta', !!(await p.$('#detalle:not([hidden]) #aRemitir')));
+  if (trasAct === antesAct) console.log('Error: no se actualiza tras guardar');
+  await p.waitForTimeout(300); }
 await p.fill('#buscar', ''); await p.waitForTimeout(300);
 // Informe con los filtros
 await p.selectOption('#fSitio', 'SETEC SEGURIDAD'); await p.click('#kpis [data-kpi="noleidos"]');

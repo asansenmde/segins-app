@@ -554,7 +554,7 @@
     bandaP.textContent = '⚠ VERSIÓN DE PRUEBAS · «Añadir tarea en META» va a META o a la página de Tareas de pruebas';
     document.body.insertBefore(bandaP, document.body.firstChild);
   }
-  var VERSION = '2026-12-18 · 1';
+  var VERSION = '2026-12-18 · 2';
   // 15/11/2026: control de distribución. Quién puede usar SENDERO lo dice la lista «SENDERO Autorizados» de Colabora
   // (/et/SUIGESUR/JSUIGE desde el 16/11/2026; antes /colaborativo), por ámbito de MENSADEF, por persona o con bloqueos: se pregunta a la página
   // SENDERO-acceso.html de Colabora en un marco oculto (o en una ventana pequeña si el marco no responde), que contesta
@@ -3309,7 +3309,11 @@
       '<b style="color:#12315a">' + (m ? '✏ Modificar el borrador' : remi ? '➦ Remitir' : orig ? '↩ Responder' : '✍ Redactar oficio') + '</b>' + (remi ? '<button type="button" id="redEnMensadef" class="small" title="Abre el mensaje en MENSADEF para remitirlo allí">↗ Remitir en MENSADEF</button>' : orig ? '<button type="button" id="redEnMensadef" class="small" title="Abre la pantalla de respuesta de MENSADEF, como antes">↗ Responder en MENSADEF</button>' : '') + '<span class="small muted">· queda como <b>borrador</b> en MENSADEF; SENDERO no envía ni registra</span><button type="button" id="redCerrar" style="margin-left:auto">✕ Cerrar</button></div>' +
       '<div id="redCuerpo" class="muted">Cargando las listas de MENSADEF…</div></div>';
     document.body.appendChild(v);
-    var cerrar = function () { if (v.parentNode) v.parentNode.removeChild(v); document.removeEventListener('keydown', tecla, true); };
+    // 18/12/2026 (usuario): si se ha guardado algo en MENSADEF, al cerrar la ventana se actualiza SENDERO (como «⟳ Actualizar»):
+    // sale el borrador nuevo en la bandeja y lo modificado, sin tener que actualizar a mano
+    var hecho = false;
+    var cerrar = function () { if (v.parentNode) v.parentNode.removeChild(v); document.removeEventListener('keydown', tecla, true);
+      if (hecho && $('actualizar') && !$('actualizar').disabled) { hecho = false; setTimeout(function () { $('actualizar').click(); }, 0); } };
     var tecla = function (e) { if (e.key === 'Escape' && !($('redGuardar') && $('redGuardar').disabled)) { e.stopPropagation(); if (confirm('¿Cerrar sin guardar?')) cerrar(); } };
     document.addEventListener('keydown', tecla, true);
     $('redCerrar').addEventListener('click', function () { if (!$('redForm') || confirm('¿Cerrar sin guardar?')) cerrar(); });
@@ -3541,6 +3545,7 @@
           estado('Dejando constancia…');
           return comentarEnMensadef({ MensajeId: idMensaje }, firmaConst(m ? '✏ Modificado' : remi ? '➦ Remisión preparada' : orig ? '↩ Respuesta preparada' : '✍ Redactado')).catch(function () { return null; }).then(function () { return fallosAnexos; });
         }).then(function (fallosAnexos) {
+          hecho = true;
           if (m) { m._asunto = x.asunto; m._traza = null; m._cuerpoCompleto = null; }
           $('redResumen').innerHTML = '<p class="bien">✔ ' + (m ? 'Cambios guardados' : remi ? 'Remisión guardada como borrador' : orig ? 'Respuesta guardada como borrador' : 'Borrador creado') + ' en MENSADEF' + (nuevos.length ? ' con ' + (nuevos.length - (fallosAnexos || []).length) + ' anexo(s)' : '') + '.</p>' +
             (avisoOr ? '<p class="mal">No se pudieron pegar los anexos del mensaje original: ' + esc(avisoOr) + '. Revísalos en MENSADEF.</p>' : '') +
