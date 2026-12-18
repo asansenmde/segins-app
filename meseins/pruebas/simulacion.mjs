@@ -565,7 +565,9 @@ async function escenario(verbose) {
   await tab(p, 'economico'); await p.waitForTimeout(800);
   await p.click('[data-credcrear]'); await p.waitForTimeout(3000);
   const LCred = lista('MESEINS CREDITOS');
-  ok(LCred && LCred.propios && LCred.roles.some(([g]) => g === 100) && !LCred.roles.some(([g]) => g === 102) && !LCred.roles.some(([g]) => g === 103), tag + 'crea la lista de créditos solo para las SUIGE (ni IGE ni unidades)', LCred && JSON.stringify(LCred.roles));
+  ok(LCred && LCred.propios && LCred.roles.some(([g]) => g === 100) && LCred.roles.some(([g]) => g === 102) && !LCred.roles.some(([g]) => g === 103), tag + 'crea la lista de créditos solo para SUIGE e IGE', LCred && JSON.stringify(LCred.roles));
+  await p.click('[data-credige]'); await p.waitForTimeout(1500);
+  ok(/SEGURIDAD_IGE tiene acceso a los créditos/.test(await texto(p)), tag + '«Asegurar el acceso de IGE» (para listas creadas con la versión que lo dejaba fuera)');
   await p.evaluate(() => { const d = document.querySelector('#ciTxt').closest('details'); d.open = true; });
   await p.fill('#ciTxt', 'SUIGESUR\tACUARTELAMIENTO X\tMantenimiento CCTV\tMANTENIMIENTO\t12000\t6000\t5000\t2000\nSUIGESUR\t\tRepuestos\tOTROS\t3000\nSUIGENOR\tBASE NORTE\tCerramiento perimetral\tNECESIDADES\t8000\t8000');
   await p.click('[data-credimportar]'); await p.waitForTimeout(3500);
@@ -595,9 +597,7 @@ async function escenario(verbose) {
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('economico'), tag + 'la unidad no ve el módulo económico'); }
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
-  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('economico'), tag + 'IGE tampoco (solo las SUIGE)'); }
-  await c.close();
-  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('economico'), tag + 'IGE sí'); }
   await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + idNd + '"]'); await p.waitForTimeout(1200);
   ok(/💰 Económico/.test(await p.textContent('#dlg')) && /CONTRATADO/.test(await p.textContent('#dlg')), tag + 'la ficha de la necesidad muestra su situación económica');
   await c.close();
