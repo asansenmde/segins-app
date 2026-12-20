@@ -287,6 +287,17 @@
   .fsec { text-transform: none; letter-spacing: 0; font-family: var(--rotulo); font-weight: 600; font-size: 1.05rem; border-radius: 6px 6px 0 0; }
   .paso { border-radius: 6px; } .paso b { font-family: var(--rotulo); font-weight: 600; }
   .aviso, .error, .okmsg, .texto, .nota { border-radius: 6px; }
+  /* Menú (20/12/2026): bloques en una fila arriba, con su color; debajo, las pestañas del bloque elegido */
+  nav.tabs .gsel { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+  nav.tabs .gbtn { --blk: var(--b-com); flex: 1 1 180px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 8px 14px;
+    background: var(--surface); color: var(--blk); border: 1px solid var(--line); border-top: 4px solid var(--blk); border-radius: 6px; cursor: pointer; font-family: var(--rotulo); font-weight: 600; font-size: 1.1rem; }
+  nav.tabs .gbtn.inc { --blk: var(--b-inc); } nav.tabs .gbtn.nec { --blk: var(--b-nec); } nav.tabs .gbtn.eco { --blk: var(--b-eco); }
+  nav.tabs .gbtn small { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-weight: 400; font-size: .76rem; color: var(--muted); line-height: 1.25; }
+  nav.tabs .gbtn:hover { border-color: var(--blk); }
+  nav.tabs .gbtn.on { background: var(--blk); border-color: var(--blk); color: #fff; } nav.tabs .gbtn.on small { color: rgba(255, 255, 255, .85); }
+  nav.tabs .gbtn i { font-style: normal; background: var(--bad); color: #fff; border-radius: 999px; padding: 0 7px; font-size: .8rem; margin-left: 4px; }
+  nav.tabs .gtabs { border-top: 0; padding: 8px 12px; }
+  @media (max-width: 700px) { nav.tabs .gbtn small { display: none; } nav.tabs .gbtn { flex-basis: 45%; } }
 </style>
 </head>
 <body>
@@ -6518,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-20 · 1';
+  var VERSION = '2026-12-20 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -7462,9 +7473,13 @@ var Cipher = {
     };
     // Dos procedimientos distintos, cada uno en su bloque y con su color: INCIDENCIAS (averías) y NECESIDADES (peticiones de medios)
     $('#tabs').className = 'tabs grupos';
-    $('#tabs').innerHTML = GRUPOS_VISTA.map(function (g) {
-      var vs = vistas.filter(function (v) { return g.v.indexOf(v[0]) >= 0; });
-      return vs.length ? '<div class="gtabs ' + g.k + '"><div class="gtit">' + g.t + '<small>' + g.s + '</small></div><div class="fila">' + vs.map(pesta).join('') + '</div></div>' : '';
+    // 20/12/2026: arriba, una fila con los bloques (cada uno con su color); debajo, solo las pestañas del bloque elegido
+    var gActivo = grupoDe(pref.vista) || 'inc', conVistas = GRUPOS_VISTA.map(function (g) { return { g: g, vs: vistas.filter(function (v) { return g.v.indexOf(v[0]) >= 0; }) }; }).filter(function (x) { return x.vs.length; });
+    $('#tabs').innerHTML = '<div class="gsel">' + conVistas.map(function (x) {
+      var n = x.vs.reduce(function (s, v) { return s + (cuenta[v[0]] || 0); }, 0);
+      return '<button type="button" class="gbtn ' + x.g.k + (x.g.k === gActivo ? ' on' : '') + '" data-gsel="' + x.g.k + '" title="' + esc(x.g.s) + '"><span>' + x.g.t + (n ? ' <i>' + n + '</i>' : '') + '</span><small>' + esc(x.g.s) + '</small></button>';
+    }).join('') + '</div>' + conVistas.map(function (x) {
+      return '<div class="gtabs ' + x.g.k + '" data-g="' + x.g.k + '"' + (x.g.k === gActivo ? '' : ' hidden') + '><div class="fila">' + x.vs.map(pesta).join('') + '</div></div>';
     }).join('');
     var gv = grupoDe(pref.vista);
     $('#nuevo').textContent = gv === 'nec' ? '＋ Nueva necesidad' : '＋ Nuevo parte';
@@ -11415,6 +11430,8 @@ var Cipher = {
   // ---------- Eventos ----------
   document.addEventListener('click', function (e) {
     var el = e.target;
+    var gsel = el.closest('#tabs [data-gsel]');
+    if (gsel) { var pr = $('#tabs .gtabs[data-g="' + gsel.dataset.gsel + '"] a'); if (pr) { pref.vista = pr.dataset.v; guardarPref(); render(); } return; }
     var tab = el.closest('#tabs a');
     if (tab) { pref.vista = tab.dataset.v; guardarPref(); render(); return; }
     if (el.closest('#recargar')) { accEstado = ''; cargar().then(function () { if (esAdmin && cargadoEn) cargarAccesos(); }); return; }

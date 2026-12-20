@@ -153,7 +153,12 @@ async function abrir(b, yoId, opc) {
   return { b: ctx, p, errs };
 }
 const texto = async p => (await p.textContent('body')).replace(/\s+/g, ' ');
-const tab = async (p, v) => { await p.click('#tabs a[data-v="' + v + '"]'); await p.waitForTimeout(400); };
+// El menú enseña solo las pestañas del bloque elegido: si la pestaña está en otro bloque, se pulsa antes su bloque
+const tab = async (p, v) => {
+  const g = await p.evaluate(v => { const a = document.querySelector('#tabs a[data-v="' + v + '"]'), box = a && a.closest('.gtabs'); return box && box.hidden ? box.dataset.g : null; }, v);
+  if (g) { await p.click('#tabs [data-gsel="' + g + '"]'); await p.waitForTimeout(300); }
+  await p.click('#tabs a[data-v="' + v + '"]'); await p.waitForTimeout(400);
+};
 const partes = () => (lista('MESEINS PARTES') || { items: [] }).items;
 const contratosL = () => (lista('MESEINS CONTRATOS') || { items: [] }).items;
 const cerrarDlg = async p => { await p.evaluate(() => { const d = document.querySelector('#dlg'); if (d.open) d.close(); }); await p.waitForTimeout(300); };
@@ -368,6 +373,10 @@ async function escenario(verbose) {
   // Los dos procedimientos, separados y con su color; la primera pantalla agrupa (por mes, por unidad…) en vez de listar
   await tab(p, 'panel'); await p.waitForTimeout(500);
   const gInc = await p.$$eval('.gtabs.inc a', a => a.map(x => x.dataset.v)), gNec = await p.$$eval('.gtabs.nec a', a => a.map(x => x.dataset.v));
+  { const gb = await p.$$eval('#tabs [data-gsel]', b => b.map(x => x.dataset.gsel)); ok(gb.join() === 'inc,nec,com' || gb.join() === 'inc,nec,eco,com', tag + 'menú: los bloques en una fila arriba (' + gb.join(', ') + ')');
+    await p.click('#tabs [data-gsel="nec"]'); await p.waitForTimeout(400);
+    ok(await p.$eval('#tabs [data-gsel="nec"]', x => x.classList.contains('on')) && await p.isVisible('#tabs a[data-v="necesidades"]') && !(await p.isVisible('#tabs a[data-v="panel"]')), tag + 'al pulsar un bloque, debajo solo salen sus pestañas');
+    await p.click('#tabs [data-gsel="inc"]'); await p.waitForTimeout(400); }
   ok(gInc.includes('panel') && gInc.includes('estadisticas') && !gInc.includes('necesidades') && gNec.includes('necesidades') && gNec.includes('necprio') && !!(await p.$('.banda.inc')), tag + 'pestañas en dos bloques: INCIDENCIAS y NECESIDADES', JSON.stringify([gInc, gNec]));
   ok((await p.$$('details.grp')).length > 0 && !!(await p.$('#panAgr')), tag + 'la primera pantalla agrupa los partes (por mes)');
   await p.selectOption('#panAgr', 'unidad'); await p.waitForTimeout(400);

@@ -435,3 +435,10 @@ Solo cambia el aspecto; la lógica y las listas son las mismas.
 - **La franja de situación** del panel es lo destacado: cifras grandes en una sola banda.
 - **Formas y textos:** tarjetas planas, tablas con cabecera gris y cifras alineadas, encabezados sin mayúsculas forzadas.
 - **Accesibilidad:** foco visible con el teclado y respeto a «reducir movimiento».
+
+## 2026-12-20 · 2: menú de bloques arriba
+
+- Arriba, una fila con los bloques **Incidencias** (azul), **Necesidades** (petróleo), **Económico** (bronce) y **Común**
+  (acero), cada uno con su color y su descripción.
+- Al pulsar un bloque, debajo salen solo sus pestañas, en lugar de las cuatro filas apiladas.
+- El número de pendientes sale sobre el bloque.
