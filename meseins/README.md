@@ -422,3 +422,16 @@ puede borrar.
   - movimientos;
   - CSV e informe en PDF.
 - Cada SUIGE ve lo suyo; IGE, todo. La ficha de la necesidad autorizada dice lo comprometido en la hucha.
+
+## 2026-12-20 · 1: diseño «sala de control»
+
+Solo cambia el aspecto; la lógica y las listas son las mismas.
+- **Tipografía:** rótulos, navegación y cifras en **Barlow Semi Condensed**, de estilo DIN y con licencia SIL Open Font
+  License. Va incrustada en el HTML (sin recursos de internet), así que se ve igual en cualquier equipo. El texto sigue en
+  Segoe UI.
+- **Navegación compacta:** una fila por bloque (incidencias, necesidades, económico, común), cada uno con su filete de
+  color. Sustituye a las tarjetas grandes.
+- **Color:** rojo, ámbar y verde quedan solo para estados. El resto es azul Defensa y acero, sin degradados.
+- **La franja de situación** del panel es lo destacado: cifras grandes en una sola banda.
+- **Formas y textos:** tarjetas planas, tablas con cabecera gris y cifras alineadas, encabezados sin mayúsculas forzadas.
+- **Accesibilidad:** foco visible con el teclado y respeto a «reducir movimiento».
