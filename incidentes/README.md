@@ -332,3 +332,11 @@ Jefatura de IGE. La unidad es una de ese mando. Los partes antiguos (con IGE com
 
 **15/12/2026 (2026-12-15 · 1):** bajo el mando de segundo nivel, un texto explica que es el de la cadena de seguridad de las
 instalaciones del área de responsabilidad de la BAE, aunque su primer nivel no sea IGE.
+
+## 2026-12-20 · 1: diseño «sala de control» (como MESEINS)
+
+Solo cambia el aspecto; la lógica y las listas son las mismas.
+- Rótulos, navegación y cifras en Barlow Semi Condensed (licencia SIL Open Font License), incrustada en el HTML.
+- La navegación pasa a una barra compacta; rojo, ámbar y verde quedan solo para estados.
+- Franja de situación con cifras grandes; tarjetas planas sin degradados; tablas con cifras alineadas.
+- Encabezados sin mayúsculas forzadas; foco visible con el teclado y respeto a «reducir movimiento».
