@@ -442,3 +442,21 @@ Solo cambia el aspecto; la lógica y las listas son las mismas.
   (acero), cada uno con su color y su descripción.
 - Al pulsar un bloque, debajo salen solo sus pestañas, en lugar de las cuatro filas apiladas.
 - El número de pendientes sale sobre el bloque.
+
+## 2026-12-20 · 3: empresas y responsables de los contratos
+
+- **Empresa adjudicataria editable:** en el contrato se escribe a mano o se elige de la lista. La lista base se mantiene
+  en Ajustes («Empresas adjudicatarias») y se le añaden solas las que ya figuran en los contratos. Los partes y las
+  necesidades ofrecen esa misma lista.
+- **Acuerdo marco:** lo dan de alta y lo mantienen IGE o cualquier SUIGE. Cada contrato basado lo mantiene su SUIGE.
+- **Responsables del contrato:** es un campo nuevo de personas (`RESPCONTRATO`, varias personas del directorio). Esas
+  personas editan el contrato aunque sean de unidad, y entonces ven la pestaña Contratos. Los responsables de un acuerdo
+  marco editan también sus basados. Mientras un contrato no tenga ninguna persona elegida, vale quien figure por su
+  nombre, correo o cuenta en «Responsable del contrato» o en «Copia de las comunicaciones».
+- **Nadie borra:** la aplicación crea en el sitio el nivel **«Colaborar sin eliminar»**: leer, añadir y modificar, pero sin
+  borrar elementos ni versiones. Es el que da ahora en todas sus listas. Si no se puede crear, usa «Colaborar».
+  - Accesos › Preparación › «🛡 Que nadie pueda borrar»: en cada lista de la aplicación cambia «Colaborar», «Editar» o
+    «Diseñar», heredados o dados, por «Colaborar sin eliminar». No toca a los propietarios ni el Control total, y tampoco
+    la lista común de solicitudes de acceso.
+  - Contratos › «👥 Dar permiso de escritura…» (administrador): la lista de contratos hereda del sitio. El botón da
+    «Colaborar sin eliminar» a los grupos de las SUIGE e IGE y a los responsables de cada contrato.

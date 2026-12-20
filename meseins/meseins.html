@@ -6529,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-20 · 2';
+  var VERSION = '2026-12-20 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6616,7 +6616,7 @@ var Cipher = {
       .then(function (g) {
         return api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }).then(function (l) {
           return l.HasUniqueRoleAssignments ? null : enviarSP(urlLista() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, 'No tienes permiso para cambiar los permisos de la lista');
-        }).then(function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); })
+        }).then(function () { return rolColaborar(); })
           .then(function (rd) { return enviarSP(urlLista() + '/roleassignments/addroleassignment(principalid=' + Number(g.Id) + ',roledefid=' + Number(rd.Id) + ')', {}, 'No tienes permiso para cambiar los permisos de la lista'); });
       })
       .then(leerGrupoDiacu).then(function () { return cargarAccesos(); }).then(function () { toast('Grupo ' + GRUPO_DIACU + ' creado: añade a sus personas'); render(); })
@@ -6674,9 +6674,9 @@ var Cipher = {
     ['INICIO', 'DateTime', 'Inicio'], ['FIN', 'DateTime', 'Fin'], ['HRESPUESTA', 'Number', 'Plazo de respuesta (horas)'], ['HSOLUCION', 'Number', 'Plazo de solución (horas)'],
     ['HRESPCRITICA', 'Number', 'Respuesta en avería muy grave (horas)'], ['HSOLCRITICA', 'Number', 'Solución en avería muy grave (horas; la plataforma usa los plazos por gravedad de Ajustes)'], ['MESESREVISION', 'Number', 'Revisión preventiva cada (meses)'],
     ['CORREOEMPRESA', 'Text', 'Correo de la empresa (avisos y reclamaciones)'], ['CONTACTOEMPRESA', 'Text', 'Persona de contacto'], ['TELEFONOEMPRESA', 'Text', 'Teléfono 24 h'],
-    ['PENALIZACIONES', 'Note', 'Cláusulas de penalización'], ['IMPORTEHORA', 'Number', 'Penalización por hora de retraso (€)'], ['RESPONSABLE', 'Text', 'Responsable del contrato'], ['HENTERADO', 'Number', 'Plazo de enterado de la empresa (horas)'], ['CORREOSCOPIA', 'Text', 'Copia de las comunicaciones (responsables del contrato)'], ['ACTIVO', 'Text', 'Activo (SI/NO)']];
+    ['PENALIZACIONES', 'Note', 'Cláusulas de penalización'], ['IMPORTEHORA', 'Number', 'Penalización por hora de retraso (€)'], ['RESPONSABLE', 'Text', 'Responsable del contrato'], ['RESPCONTRATO', 'UserMulti', 'Responsables del contrato (personas que lo editan)'], ['HENTERADO', 'Number', 'Plazo de enterado de la empresa (horas)'], ['CORREOSCOPIA', 'Text', 'Copia de las comunicaciones (responsables del contrato)'], ['ACTIVO', 'Text', 'Activo (SI/NO)']];
   var xmlColumna = function (c) {
-    return '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : c[1] === 'User' ? ' UserSelectionMode="PeopleOnly"' : '') + ' />';
+    return '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : c[1] === 'User' ? ' UserSelectionMode="PeopleOnly"' : c[1] === 'UserMulti' ? ' UserSelectionMode="PeopleOnly" Mult="TRUE"' : '') + ' />';
   };
 
   // ---------- SharePoint ----------
@@ -6789,7 +6789,7 @@ var Cipher = {
       suige: normSuige(x.SUIGES) || '', unidades: partirLista(x.UNIDADES), sistemas: x.SISTEMAS || '', inicio: x.INICIO || '', fin: x.FIN || '',
       hResp: numero(x.HRESPUESTA), hSol: numero(x.HSOLUCION), hRespC: numero(x.HRESPCRITICA), hSolC: numero(x.HSOLCRITICA), meses: numero(x.MESESREVISION),
       correo: x.CORREOEMPRESA || '', hEnt: numero(x.HENTERADO), copia: x.CORREOSCOPIA || '', contacto: x.CONTACTOEMPRESA || '', tel: x.TELEFONOEMPRESA || '', penal: x.PENALIZACIONES || '', eurHora: numero(x.IMPORTEHORA),
-      responsable: x.RESPONSABLE || '', activo: String(x.ACTIVO || 'SI').trim().toUpperCase() !== 'NO' };
+      responsable: x.RESPONSABLE || '', resps: ((x.RESPCONTRATO && x.RESPCONTRATO.results) || (Array.isArray(x.RESPCONTRATO) ? x.RESPCONTRATO : [])).map(function (u) { return { Id: u.Id, Title: u.Title, Email: u.EMail || '' }; }), activo: String(x.ACTIVO || 'SI').trim().toUpperCase() !== 'NO' };
   }
   function cargarContratos() {
     return api(urlCont() + '?$select=Id,Title,ListItemEntityTypeFullName,EffectiveBasePermissions').then(function (l) {
@@ -6797,7 +6797,9 @@ var Cipher = {
       return todas(urlCont() + '/fields?$select=InternalName&$top=500').then(function (fs) {
         var n = fs.map(function (f) { return f.InternalName; });
         contFaltan = COLS_CONT.filter(function (c) { return n.indexOf(c[0]) < 0; });
-        return todas(urlCont() + '/items?$top=500&$select=' + ['Id', 'Title'].concat(COLS_CONT.filter(function (c) { return n.indexOf(c[0]) >= 0; }).map(function (c) { return c[0]; })).join(','));
+        var conR = n.indexOf('RESPCONTRATO') >= 0;
+        return todas(urlCont() + '/items?$top=500&$select=' + ['Id', 'Title'].concat(COLS_CONT.filter(function (c) { return n.indexOf(c[0]) >= 0 && c[0] !== 'RESPCONTRATO'; }).map(function (c) { return c[0]; }))
+          .concat(conR ? ['RESPCONTRATO/Id', 'RESPCONTRATO/Title', 'RESPCONTRATO/EMail'] : []).join(',') + (conR ? '&$expand=RESPCONTRATO' : ''));
       });
     }).then(function (l) { contratos = (l || []).map(aContrato); contLeido = true; }, function () { contInfo = null; contratos = []; contFaltan = COLS_CONT.slice(); contLeido = true; });
   }
@@ -6880,13 +6882,14 @@ var Cipher = {
       num('cRepN', 'Avería que se repite: nº de averías', cfg.repN) + num('cRepDias', '… del mismo sistema en (días)', cfg.repDias) +
       '<div><label class="lbl">Estadillo mensual «sin novedad»</label><select id="cEstadillo">' + o([['1', 'Obligatorio para las unidades con contrato'], ['0', 'No se exige']], cfg.estadillo ? '1' : '0') + '</select></div>' +
       '<div><label class="lbl">Partes antiguos (lista MESEINS de SUIGESUR)</label><select id="cImportar">' + o([['no', 'No se importan (decisión pendiente)'], ['si', 'Importarlos (pídelo: hace falta preparar la importación)']], cfg.importar) + '</select></div></div>' +
+      '<label class="lbl">Empresas adjudicatarias (una por línea; las que se escriban en los contratos se añaden solas)</label><textarea id="cEmpresas" style="min-height:4em">' + esc(cfg.empresas || EMPRESAS.join('\n')) + '</textarea>' +
       '<label class="lbl">Festivos que no cuentan en el cómputo laboral (dd/mm/aaaa, uno por línea)</label><textarea id="cFestivos" style="min-height:4em">' + esc(cfg.festivos) + '</textarea>' +
       '<div class="acciones"><button class="prim" data-cfgguardar="1">💾 Guardar la configuración</button><button data-cfgdefecto="1">Valores por defecto</button></div><div id="cfgMsg"></div></div>';
   }
   function guardarConfig(boton, defecto) {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, n = function (id, d) { var x = Number(v(id)); return isNaN(x) || v(id) === '' ? d : x; };
     var nuevo = defecto ? Object.assign({}, cfg, CFG0, { hMuyGrave: 24, hGrave: 72, hLeve: 168 }) : Object.assign({}, cfg, { hMuyGrave: Math.max(1, n('cHMuyGrave', 24)), hGrave: Math.max(1, n('cHGrave', 72)), hLeve: Math.max(1, n('cHLeve', 168)), supAver: v('cSupAver') || 'graves', supNec: v('cSupNec') !== '0', objRC: v('cObjRC'), objOK: v('cObjOK'), computo: v('cComputo') || 'naturales', hIni: n('cHIni', 8), hFin: n('cHFin', 15), festivos: v('cFestivos'), penal: v('cPenal') || 'suma',
-      ambar: Math.min(99, Math.max(1, n('cAmbar', 75))), reclamarH: Math.max(1, n('cReclamar', 48)), repN: Math.max(2, n('cRepN', 3)), repDias: Math.max(1, n('cRepDias', 90)), estadillo: v('cEstadillo') !== '0', importar: v('cImportar') || 'no' });
+      ambar: Math.min(99, Math.max(1, n('cAmbar', 75))), reclamarH: Math.max(1, n('cReclamar', 48)), repN: Math.max(2, n('cRepN', 3)), repDias: Math.max(1, n('cRepDias', 90)), estadillo: v('cEstadillo') !== '0', importar: v('cImportar') || 'no', empresas: v('cEmpresas') });
     if (nuevo.computo === 'horario' && !(nuevo.hFin > nuevo.hIni)) { $('#cfgMsg').innerHTML = '<div class="error">La hora de fin debe ser posterior a la de inicio.</div>'; return; }
     var base = String(listaInfo.Description || '').replace(MARCA_CFG, '').trim();
     var desc = (base ? base + '\n' : '') + '[CONFIG MESEINS]' + JSON.stringify(nuevo) + '[/CONFIG]';
@@ -7368,14 +7371,34 @@ var Cipher = {
     descargar('meseins-estadillo-' + anio + '.csv', '﻿' + filas.map(function (r) { return r.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
   }
   // ---------- Contratos: el acuerdo marco lo mantiene IGE; cada contrato basado, su SUIGE ----------
-  var contEdit = null;
-  var puedeCont = function (c) { return esAdmin || esIge || (!!c && !esMarco(c) && misSuiges.indexOf(c.suige) >= 0) || (!c && misSuiges.length > 0); };
+  var contEdit = null, contRespCampo = null;
+  // Quién edita: IGE, cualquier SUIGE el acuerdo marco y su SUIGE el basado, y el responsable del contrato
+  // (las personas de «Responsables del contrato»; si el contrato aún no tiene ninguna, quien figure por su nombre, correo o cuenta
+  // en «Responsable del contrato» o «Copia de las comunicaciones»). El responsable del acuerdo marco edita también sus basados.
+  function esRespCont(c, prof) {
+    if (!c || !yo) return false;
+    if (c.resps && c.resps.length) { if (c.resps.some(function (u) { return u.Id === yo.Id; })) return true; }
+    else {
+    var txt = sinTildes(c.responsable + ' ' + c.copia), cuenta = sinTildes(String(yo.LoginName || '').split('|').pop()), usu = cuenta.split('\\').pop();
+    var mio = [sinTildes(yo.Email), cuenta, usu.length > 3 ? usu : '', sinTildes(yo.Title).trim().length > 5 ? sinTildes(yo.Title).trim() : ''].filter(Boolean);
+    if (mio.some(function (m) { return txt.indexOf(m) >= 0; })) return true;
+    }
+    return !prof && !esMarco(c) && c.marcoId ? esRespCont(contratoDe(c.marcoId), true) : false;
+  }
+  var soyRespAlguno = function () { return contratos.some(function (c) { return esRespCont(c); }); };
+  var puedeCont = function (c) { return esAdmin || esIge || esRespCont(c) || (!!c && misSuiges.length > 0 && (esMarco(c) || misSuiges.indexOf(c.suige) >= 0)) || (!c && misSuiges.length > 0); };
+  // Empresas: la lista de Ajustes (o la de siempre) más las que ya figuran en los contratos y el valor actual
+  function empresasCat(actual) {
+    var base = cfg.empresas ? partirLista(cfg.empresas) : EMPRESAS, vistas = {}, r = [];
+    base.concat(contratos.map(function (c) { return c.empresa; }), [actual || '']).forEach(function (e) { e = String(e || '').trim(); if (e && !vistas[e.toUpperCase()]) { vistas[e.toUpperCase()] = 1; r.push(e); } });
+    return r;
+  }
   function vistaContratos() {
     if (!contLeido) { cargarContratos().then(render); return '<div class="card"><p class="muted">Leyendo los contratos…</p></div>'; }
-    var cab = '<div class="card"><h3 style="margin-top:0">📜 Contratos de mantenimiento</h3><p class="small muted">El <b>acuerdo marco</b> lo mantiene IGE; cada <b>contrato basado</b>, su SUIGE (responsable del contrato). Los plazos que falten en el basado se toman de su acuerdo marco. La dirección de correo de la empresa es la que se usa para reclamar.</p>' +
+    var cab = '<div class="card"><h3 style="margin-top:0">📜 Contratos de mantenimiento</h3><p class="small muted">El <b>acuerdo marco</b> lo dan de alta y lo mantienen IGE o las SUIGE; cada <b>contrato basado</b>, su SUIGE. Los <b>responsables del contrato</b> (las personas elegidas en cada contrato) también lo editan, y los del acuerdo marco, sus basados. La empresa adjudicataria se escribe a mano si no está en la lista. Los plazos que falten en el basado se toman de su acuerdo marco. La dirección de correo de la empresa es la que se usa para reclamar.</p>' +
       (!contInfo ? (esAdmin ? '<p>Falta la lista <b>' + esc(CONT_LISTA) + '</b>. <button class="prim" data-contcrear="1">Crear la lista de contratos</button></p>' : '<div class="aviso">Falta la lista de contratos: avisa al administrador.</div>') :
         (contFaltan.length && esAdmin ? '<p class="small">✕ Faltan ' + contFaltan.length + ' columnas: ' + esc(contFaltan.map(function (c) { return c[0]; }).join(', ')) + '. <button class="prim" data-contcrear="1">Crearlas</button></p>' : '') +
-        (puedeCont(null) ? '<div class="acciones"><button class="prim" data-contnuevo="1">＋ Nuevo contrato</button></div>' : '')) + '<div id="contMsg"></div></div>';
+        (puedeCont(null) || esAdmin ? '<div class="acciones">' + (puedeCont(null) ? '<button class="prim" data-contnuevo="1">＋ Nuevo contrato</button>' : '') + (esAdmin && contInfo ? '<button data-contpermisos="1" title="La lista hereda los permisos del sitio: quien solo lee el sitio no podría guardar">👥 Dar permiso de escritura a las SUIGE, IGE y responsables</button>' : '') + '</div>' : '')) + '<div id="contMsg"></div></div>';
     if (contEdit) cab += formContrato(contEdit === 'nuevo' ? null : contratoDe(contEdit));
     var fila = function (c) {
       var p = plazosDe(c), ts = items.filter(function (t) { return t.contratoId === c.id && conPlazos(t) && fase(t) > 0; }), s = statsM(ts);
@@ -7393,11 +7416,11 @@ var Cipher = {
     var v = function (k) { return c && c[k] != null ? c[k] : ''; }, marcos = contratos.filter(esMarco);
     var inp = function (n, et, val, tipo, ph) { return '<div><label class="lbl">' + et + '</label><input name="' + n + '" type="' + (tipo || 'text') + '" value="' + esc(val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; };
     return '<div class="card turno"><h3 style="margin-top:0">' + (c ? 'Editar contrato' : 'Nuevo contrato') + '</h3><form id="fCont" onsubmit="return false"><div class="grid">' +
-      '<div><label class="lbl req">Tipo</label><select name="TIPOCONTRATO">' + opsHtml((esAdmin || esIge ? ['ACUERDO MARCO'] : []).concat(['CONTRATO BASADO']), c ? c.tipo : 'CONTRATO BASADO', 'Elegir…') + '</select></div>' +
+      '<div><label class="lbl req">Tipo</label><select name="TIPOCONTRATO">' + opsHtml(['ACUERDO MARCO', 'CONTRATO BASADO'], c ? c.tipo : 'CONTRATO BASADO', 'Elegir…') + '</select></div>' +
       inp('Title', 'Denominación', v('nombre'), '', 'Mantenimiento MESEINS …') + inp('EXPEDIENTE', 'Nº de expediente', v('exp')) +
-      '<div><label class="lbl req">Empresa</label><select name="EMPRESA">' + opsHtml(EMPRESAS, v('empresa')) + '</select></div>' +
+      '<div><label class="lbl req">Empresa adjudicataria</label><input name="EMPRESA" list="dlEmp" value="' + esc(v('empresa')) + '" placeholder="Escribe o elige la empresa"><datalist id="dlEmp">' + empresasCat().map(function (e) { return '<option value="' + esc(e) + '">'; }).join('') + '</datalist></div>' +
       '<div><label class="lbl">Acuerdo marco del que depende</label><select name="MARCOID">' + opsHtml(marcos.map(function (m) { return [String(m.id), nombreCont(m)]; }), v('marcoId'), '(ninguno)') + '</select></div>' +
-      '<div><label class="lbl">SUIGE responsable (contrato basado)</label><select name="SUIGES">' + opsHtml(esAdmin || esIge ? SUIGES : misSuiges, v('suige') || (misSuiges.length === 1 ? misSuiges[0] : ''), '(ninguna)') + '</select></div>' +
+      '<div><label class="lbl">SUIGE responsable (contrato basado)</label><select name="SUIGES">' + opsHtml(esAdmin || esIge || esRespCont(c) || (c && esMarco(c)) ? SUIGES : misSuiges, v('suige') || (misSuiges.length === 1 ? misSuiges[0] : ''), '(ninguna)') + '</select></div>' +
       inp('INICIO', 'Inicio', fechaSP(v('inicio')), 'date') + inp('FIN', 'Fin', fechaSP(v('fin')), 'date') +
       inp('HRESPUESTA', 'Plazo de respuesta (h)', v('hResp'), 'number') + inp('HSOLUCION', 'Plazo de solución (h)', v('hSol'), 'number') +
       inp('HRESPCRITICA', 'Respuesta en avería muy grave (h)', v('hRespC'), 'number') + inp('HSOLCRITICA', 'Solución en avería muy grave (h; manda el plazo por gravedad de Ajustes)', v('hSolC'), 'number') +
@@ -7405,6 +7428,8 @@ var Cipher = {
       inp('CORREOEMPRESA', 'Correo de la empresa (avisos y reclamaciones)', v('correo'), 'text', 'servicio.tecnico@empresa.es; jefe.contrato@empresa.es') + inp('CONTACTOEMPRESA', 'Persona de contacto', v('contacto')) +
       inp('TELEFONOEMPRESA', 'Teléfono 24 h', v('tel')) + inp('CORREOSCOPIA', 'Copia de las comunicaciones (correos de los responsables del contrato)', v('copia'), 'text', 'jefe.negociado@et.mde.es; …') + inp('RESPONSABLE', 'Responsable del contrato (nuestro)', v('responsable')) +
       '<div><label class="lbl">Activo</label><select name="ACTIVO">' + opsHtml(['SI', 'NO'], c ? (c.activo ? 'SI' : 'NO') : 'SI', 'Elegir…') + '</select></div></div>' +
+      (contFaltan.some(function (k) { return k[0] === 'RESPCONTRATO'; }) ? '<p class="small muted">Para elegir los responsables del contrato, el administrador debe pulsar «Crearlas» (falta la columna).</p>' :
+        '<label class="lbl">Responsables del contrato (pueden editarlo; el del acuerdo marco, también sus basados)</label><div id="contResp"></div>') +
       '<label class="lbl">Unidades cubiertas (una por línea; vacío = todas las de la SUIGE)</label><textarea name="UNIDADES">' + esc(c ? c.unidades.join('\n') : '') + '</textarea>' +
       '<label class="lbl">Sistemas cubiertos</label><textarea name="SISTEMAS">' + esc(v('sistemas')) + '</textarea>' +
       '<label class="lbl">Cláusulas de penalización (texto del pliego)</label><textarea name="PENALIZACIONES">' + esc(v('penal')) + '</textarea>' +
@@ -7422,6 +7447,7 @@ var Cipher = {
       HRESPUESTA: num('HRESPUESTA'), HSOLUCION: num('HSOLUCION'), HRESPCRITICA: num('HRESPCRITICA'), HSOLCRITICA: num('HSOLCRITICA'), MESESREVISION: num('MESESREVISION'), HENTERADO: num('HENTERADO'), CORREOSCOPIA: val('CORREOSCOPIA'),
       CORREOEMPRESA: val('CORREOEMPRESA'), CONTACTOEMPRESA: val('CONTACTOEMPRESA'), TELEFONOEMPRESA: val('TELEFONOEMPRESA'), PENALIZACIONES: val('PENALIZACIONES'), IMPORTEHORA: num('IMPORTEHORA'),
       RESPONSABLE: val('RESPONSABLE'), ACTIVO: val('ACTIVO') || 'SI' };
+    if (contRespCampo && $('#contResp')) c.RESPCONTRATOId = { results: contRespCampo.valor().map(function (u) { return u.Id; }) };
     contFaltan.forEach(function (x) { delete c[x[0]]; });
     boton.disabled = true;
     (id ? enviarSP(urlCont() + '/items(' + id + ')', c, 'No tienes permiso para modificar la lista de contratos', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }) : enviarSP(urlCont() + '/items', c, 'No tienes permiso para añadir contratos'))
@@ -7461,10 +7487,10 @@ var Cipher = {
     var vistas = [['panel', 'Partes'], ['necesidades', 'Necesidades'], ['necprio', 'Priorizar y empresa'], ['pendientes', 'Pendiente de mi acción'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['estadillo', 'Estadillo mensual'], ['contratos', 'Contratos'], ['materiales', 'Materiales y precios'], ['informe', 'Informe detallado'], ['economico', 'Económico']]
       .concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : [])
       // 02/12/2026: quien es solo de unidad no gestiona: da de alta partes y necesidades, sigue los suyos y los de su unidad y ve su análisis
-      .filter(function (v) { return !(cargadoEn && esDeUnidad() && (v[0] === 'contratos' || v[0] === 'necprio')) && !(v[0] === 'materiales' && (!cargadoEn || !veoPrecios())) && !(v[0] === 'economico' && (!cargadoEn || !veoEco())); });
+      .filter(function (v) { return !(cargadoEn && esDeUnidad() && (v[0] === 'necprio' || (v[0] === 'contratos' && !soyRespAlguno()))) && !(v[0] === 'materiales' && (!cargadoEn || !veoPrecios())) && !(v[0] === 'economico' && (!cargadoEn || !veoEco())); });
     if (pref.vista === 'economico' && cargadoEn && !veoEco()) pref.vista = 'panel';
     if (pref.vista === 'materiales' && cargadoEn && !veoPrecios()) pref.vista = 'panel';
-    if (cargadoEn && esDeUnidad() && (pref.vista === 'contratos' || pref.vista === 'necprio')) pref.vista = 'panel';
+    if (cargadoEn && esDeUnidad() && ((pref.vista === 'contratos' && !soyRespAlguno()) || pref.vista === 'necprio')) pref.vista = 'panel';
     if ((pref.vista === 'ajustes' || pref.vista === 'accesos') && (!cargadoEn || !esAdmin)) pref.vista = 'panel';
     var cuenta = { pendientes: cargadoEn ? nPend() + nPendNec() : 0, necesidades: cargadoEn ? necs.filter(function (n) { return pNSuige(n) || pNIge(n); }).length : 0, accesos: nPendAcc() };
     var pesta = function (v) {
@@ -7486,6 +7512,7 @@ var Cipher = {
     if (!cargadoEn) return;
     $('#vista').innerHTML = (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
       (BANDA[gv] || '') + ({ panel: vistaPanel, necesidades: vistaNecesidades, necprio: vistaNecPrio, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, materiales: vistaMateriales, economico: vistaEconomico, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
+    if ($('#contResp')) { var cr = contEdit && contEdit !== 'nuevo' ? contratoDe(contEdit) : null; contRespCampo = campoPersonas($('#contResp'), cr ? cr.resps : []); }
     if ($('#respPersonas')) { var fr = filaResp(respEdit); respCampo = campoPersonas($('#respPersonas'), fr ? fr.personas : []); if (!usuariosSitio) cargarUsuarios(); }
   }
   var aviso = function (txt) { $('#estadoCarga').textContent = txt; setTimeout(function () { if (cargadoEn) $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }, 3500); };
@@ -7546,10 +7573,23 @@ var Cipher = {
       .then(function () { return k === 'cred' || k === 'umes' ? cargarListaP(k) : cargarPrecios(); }).then(function () { toast('Lista «' + L.nombre + '» preparada' + (L.publica ? '' : ' (' + (L.conIge ? 'solo SUIGE e IGE' : 'solo SUIGE') + ')')); render(); })
       .catch(function (e) { boton.disabled = false; var m = $('#matMsg'); if (m) m.innerHTML = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; });
   }
+  // Nivel «Colaborar sin eliminar»: como «Colaborar» pero sin borrar elementos ni versiones. Es el que da la aplicación a las
+  // SUIGE, IGE, unidades y responsables en sus listas, para que nadie pueda borrar desde SharePoint. Se crea en el sitio si no
+  // existe; si no se puede crear (sin Control total del sitio), se usa «Colaborar».
+  var ROL_SINBORRAR = 'Colaborar sin eliminar', rolSB = null;
+  function rolColaborar() {
+    if (rolSB) return Promise.resolve(rolSB);
+    var tipo3 = function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); };
+    return api(web + "/_api/web/roledefinitions/getbyname('" + encodeURIComponent(ROL_SINBORRAR) + "')?$select=Id,Name").then(function (x) { return x && x.Id ? x : Promise.reject(); })
+      .catch(function () {
+        return enviarSP(web + '/_api/web/roledefinitions', { __metadata: { type: 'SP.RoleDefinition' }, Name: ROL_SINBORRAR, Description: 'Leer, añadir y modificar elementos, sin eliminarlos (aplicaciones de Colabora)',
+          BasePermissions: { __metadata: { type: 'SP.BasePermissions' }, High: '432', Low: '1011030631' } }, 'No tienes permiso para crear niveles de permiso').then(function (x) { return x && x.Id ? x : tipo3(); }, tipo3);
+      }).then(function (x) { rolSB = { Id: x.Id }; return rolSB; });
+  }
   function protegerListaP(k) {
     var u = urlDe(LP_[k].nombre), msgP = 'No tienes permiso para cambiar los permisos de la lista';
     return Promise.all([api(web + '/_api/web/sitegroups?$select=Id,Title&$top=500'), api(web + '/_api/web/AssociatedOwnerGroup?$select=Id,Title').catch(function () { return null; }),
-      api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id'), api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id')]).then(function (r) {
+      api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id'), rolColaborar()]).then(function (r) {
       var suiges = lista(r[0].value).filter(function (g) { return ROLES.suige.test(g.Title) || (LP_[k].conIge && ROLES.ige.test(g.Title)); }), own = r[1] && r[1].Id ? r[1] : null, fc = r[2].Id, col = r[3].Id;
       var dar = function (pid, rid) { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(rid) + ')', {}, msgP); };
       return enviarSP(u + '/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)', {}, msgP)
@@ -7558,6 +7598,23 @@ var Cipher = {
         .then(function () { return suiges.reduce(function (p, g) { return p.then(function () { return dar(g.Id, col); }); }, Promise.resolve()); })
         .then(function () { return suiges.map(function (g) { return g.Title; }); });
     });
+  }
+  // Escritura en la lista de contratos: «Colaborar» para los grupos de las SUIGE, de IGE y para los responsables de cada contrato
+  // (la lista hereda del sitio; quien solo lee el sitio no podría guardar). Mantiene los permisos que ya tenga (copia al romper).
+  function darPermisosCont(boton) {
+    var gente = {}; contratos.forEach(function (c) { (c.resps || []).forEach(function (u) { gente[u.Id] = u.Title || ('Usuario ' + u.Id); }); });
+    if (!window.confirm('Se dará «Colaborar sin eliminar» en la lista «' + CONT_LISTA + '» a los grupos de las SUIGE e IGE' + (Object.keys(gente).length ? ' y a: ' + Object.keys(gente).map(function (k) { return gente[k]; }).join(', ') : '') + '. ¿Seguir?')) return;
+    var u = urlCont(), msgP = 'No tienes permiso para cambiar los permisos de la lista';
+    boton.disabled = true; toast('Dando permisos en la lista de contratos…');
+    Promise.all([api(u + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), api(web + '/_api/web/sitegroups?$select=Id,Title&$top=500'), rolColaborar()]).then(function (r) {
+      var grupos = lista(r[1].value || r[1]).filter(function (g) { return ROLES.suige.test(g.Title) || ROLES.ige.test(g.Title); }), col = r[2].Id;
+      var dar = function (pid) { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(col) + ')', {}, msgP); };
+      var ids = grupos.map(function (g) { return g.Id; }).concat(Object.keys(gente).map(Number));
+      return (r[0].HasUniqueRoleAssignments ? Promise.resolve() : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP))
+        .then(function () { return ids.reduce(function (pr, id) { return pr.then(function () { return dar(id); }); }, Promise.resolve()); })
+        .then(function () { return grupos.length + Object.keys(gente).length; });
+    }).then(function (n) { toast('✓ Permiso «Colaborar sin eliminar» dado a ' + n + ' grupos y personas en la lista de contratos'); boton.disabled = false; },
+      function (e) { boton.disabled = false; $('#contMsg').innerHTML = '<div class="error">No se pudieron dar los permisos: ' + esc(e.message || e) + '</div>'; });
   }
   // Materiales del anexo que valen para un parte: los de su contrato, los de su acuerdo marco y los generales (sin contrato)
   function matsDe(t) {
@@ -8521,7 +8578,7 @@ var Cipher = {
       obs('nvObsIge', 'Observaciones de IGE', texto(n.obsIge)) + '<div class="acciones"><button class="verde" data-nacc="resolverIge">Resolver</button></div></div>';
     if (pNDiacu(n)) h += '<div class="panel"><h3>DIACU: informe (opcional)</h3>' + selOps('nvDiacu', ['DE ACUERDO', 'CON OBSERVACIONES'], 'Informe') + obs('nvObsDiacu', 'Observaciones', texto(n.obsDiacu)) + '<div class="acciones"><button data-nacc="diacu">Añadir el informe (aviso a IGE)</button></div></div>';
     if (pNEjec(n)) h += '<div class="panel turno"><h3>' + (f === 4 ? 'Autorizada: iniciar la ejecución' : 'En ejecución: seguimiento y fin') + '</h3><div class="grid">' +
-      (f === 4 ? '<div><label class="lbl">Empresa</label><select id="nvEmp">' + opsHtml(EMPRESAS, n.empresa) + '</select></div><div><label class="lbl">Contrato</label><select id="nvCont">' + opsHtml(contratos.map(function (k) { return [String(k.id), nombreCont(k)]; }), n.contratoId ? String(n.contratoId) : '', '(ninguno)') + '</select></div>' +
+      (f === 4 ? '<div><label class="lbl">Empresa</label><select id="nvEmp">' + opsHtml(empresasCat(n.empresa), n.empresa) + '</select></div><div><label class="lbl">Contrato</label><select id="nvCont">' + opsHtml(contratos.map(function (k) { return [String(k.id), nombreCont(k)]; }), n.contratoId ? String(n.contratoId) : '', '(ninguno)') + '</select></div>' +
         '<div><label class="lbl">Inicio de la ejecución</label><input type="datetime-local" id="nvIni" value="' + esc(fhLocal(new Date().toISOString())) + '"></div><div><label class="lbl">Fin previsto</label><input type="date" id="nvPrev" value="' + esc(fechaSP(n.fPrevista)) + '"></div>' :
         '<div><label class="lbl">Instalada / terminada el</label><input type="datetime-local" id="nvFin"></div><div><label class="lbl">Conformidad de la unidad</label><select id="nvConf">' + opsHtml(CONFORMIDADES, n.conformidad) + '</select></div>') + '</div>' +
       obs('nvEjec', f === 4 ? 'Observaciones' : 'Seguimiento (sin datos clasificados)') + '<div class="acciones">' + (f === 4 ? '<button class="verde" data-nacc="iniciar">▶ Iniciar la ejecución (aviso a la unidad)</button>' : '<button data-nacc="seguimiento">💾 Anotar el seguimiento</button><button class="verde" data-nacc="finalizar">✔ La empresa lo ha instalado: cerrar con la conformidad</button>') + '</div></div>';
@@ -9525,7 +9582,7 @@ var Cipher = {
       '<div id="bloqueParte">' +
       '<div class="fsec">Empresa y contrato</div><div class="grid">' +
       '<div><label class="lbl req">Contrato</label><select name="CONTRATOID"></select></div>' +
-      '<div><label class="lbl req">Empresa</label><select name="EMPRESA">' + opsHtml(EMPRESAS, v('empresa')) + '</select></div>' +
+      '<div><label class="lbl req">Empresa</label><select name="EMPRESA">' + opsHtml(empresasCat(v('empresa')), v('empresa')) + '</select></div>' +
       '<div><label class="lbl">Nº de parte de la empresa</label><input name="PARTEEMPRESA" value="' + esc(v('parteEmp')) + '" placeholder="El que da la empresa al avisarla"></div></div>' +
       '<p class="small" id="fPlazos"></p>' +
       '<div class="fsec">La avería o el trabajo</div><div class="grid">' +
@@ -10780,7 +10837,7 @@ var Cipher = {
   // Ocultar no cambia permisos ni datos: la aplicación sigue funcionando y la lista se abre con su dirección directa.
   var listasProp;
   function leerListasPropias() {
-    var nombres = ([pref.lista, UU_LISTA, CONT_LISTA, NEC_LISTA, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+    var nombres = ([pref.lista, UU_LISTA, CONT_LISTA, NEC_LISTA, RESP_LISTA, ACCESO.lista].concat(Object.keys(LP_).map(function (k) { return LP_[k].nombre; }))).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     return Promise.all(nombres.map(function (n) {
       return api(web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')?$select=Id,Title,Hidden,RootFolder/ServerRelativeUrl&$expand=RootFolder").then(function (l) { return l; }, function () { return null; });
     })).then(function (r) { listasProp = r.filter(Boolean); }, function () { listasProp = []; });
@@ -10791,12 +10848,45 @@ var Cipher = {
     var ocultas = listasProp.filter(function (l) { return l.Hidden; }).length;
     return '<div class="small" style="margin:6px 0"><b>📋 Listas de la aplicación en «Contenido del sitio»</b> (' + ocultas + ' de ' + listasProp.length + ' ocultas) ' +
       (ocultas < listasProp.length ? '<button type="button" class="btn" data-listasprop="1|*">Ocultar todas</button> ' : '') + (ocultas ? '<button type="button" class="btn" data-listasprop="0|*">Mostrar todas</button>' : '') +
+      ' <button type="button" class="btn" data-quitarborrar="1" title="Quien tenga Colaborar, Editar o Diseñar pasa a «Colaborar sin eliminar»">🛡 Que nadie pueda borrar</button>' +
       '<ul style="margin:4px 0;padding-left:18px">' + listasProp.map(function (l) {
         var url = l.RootFolder && l.RootFolder.ServerRelativeUrl ? location.origin + l.RootFolder.ServerRelativeUrl + '/AllItems.aspx' : '';
         return '<li>' + esc(l.Title) + (l.Title === 'SOLICITUDES ACCESO APLICACIONES' ? ' <span class="muted">(común a todas las aplicaciones)</span>' : '') + ' · ' +
           (l.Hidden ? '<b>oculta</b> <button type="button" class="btn" data-listasprop="0|' + esc(l.Id) + '">Mostrar</button>' : 'se ve <button type="button" class="btn" data-listasprop="1|' + esc(l.Id) + '">Ocultar</button>') +
           (url ? ' <a href="' + esc(url) + '" target="_blank" rel="noopener">abrir</a>' : '') + '</li>';
       }).join('') + '</ul><span class="muted">Ocultarlas solo las quita de «Contenido del sitio»: la aplicación sigue funcionando igual y se abren con su dirección directa (enlace «abrir»; guárdalo en favoritos).</span></div>';
+  }
+  // Quitar el permiso de borrar en las listas de la aplicación: quien tenga «Colaborar», «Editar» o «Diseñar» (heredado del sitio
+  // o dado aquí) pasa a «Colaborar sin eliminar». No se tocan el grupo de propietarios, el Control total ni quien lo pulsa.
+  // La lista común de solicitudes de acceso no se toca (es de todas las aplicaciones).
+  function quitarBorrar(boton) {
+    var ls = (listasProp || []).filter(function (l) { return l.Title !== 'SOLICITUDES ACCESO APLICACIONES'; });
+    if (!ls.length || !window.confirm('En ' + ls.length + ' listas de la aplicación, quien tenga «Colaborar», «Editar» o «Diseñar» pasará a «' + ROL_SINBORRAR + '» (podrá leer, añadir y modificar, pero no borrar). Los propietarios y el Control total no cambian. ¿Seguir?')) return;
+    boton.disabled = true; toast('Quitando el permiso de borrar…');
+    var msgP = 'No tienes permiso para cambiar los permisos de la lista', cambios = 0, malas = [];
+    Promise.all([rolColaborar(), api(web + '/_api/web/AssociatedOwnerGroup?$select=Id').catch(function () { return null; })]).then(function (r0) {
+      var rol = r0[0], own = r0[1] && r0[1].Id;
+      return ls.reduce(function (pr, l) {
+        var u = web + "/_api/web/lists/getbytitle('" + encodeURIComponent(l.Title.replace(/'/g, "''")) + "')";
+        return pr.then(function () { return api(u + '?$select=HasUniqueRoleAssignments'); })
+          .then(function (x) { return x && x.HasUniqueRoleAssignments ? null : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP); })
+          .then(function () { return todas(u + '/roleassignments?$expand=Member,RoleDefinitionBindings'); })
+          .then(function (ras) {
+            return (ras || []).reduce(function (p2, ra) {
+              var pid = ra.PrincipalId || (ra.Member && ra.Member.Id), bs = lista(ra.RoleDefinitionBindings);
+              var quitar = bs.filter(function (b) { return [3, 4, 6].indexOf(Number(b.RoleTypeKind)) >= 0 && b.Id !== rol.Id; });
+              if (!pid || pid === own || pid === yo.Id || !quitar.length || bs.some(function (b) { return Number(b.RoleTypeKind) === 5; })) return p2;
+              return p2.then(function () { return bs.some(function (b) { return b.Id === rol.Id; }) ? null : enviarSP(u + '/roleassignments/addroleassignment(principalid=' + pid + ',roledefid=' + rol.Id + ')', {}, msgP); })
+                .then(function () { return quitar.reduce(function (p3, b) { return p3.then(function () { return enviarSP(u + '/roleassignments/removeroleassignment(principalid=' + pid + ',roledefid=' + b.Id + ')', {}, msgP); }); }, Promise.resolve()); })
+                .then(function () { cambios++; });
+            }, Promise.resolve());
+          })
+          .catch(function (e) { malas.push(l.Title + ': ' + (e.message || e)); });
+      }, Promise.resolve());
+    }).then(function () {
+      boton.disabled = false;
+      toast(malas.length ? '⚠ No se pudo en: ' + malas.join(' · ') : '✓ Ya nadie puede borrar en las listas de la aplicación (' + cambios + ' permisos cambiados)');
+    }, function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
   }
   function ocultarListasPropias(boton) {
     var p = boton.dataset.listasprop.split('|'), ocultar = p[0] === '1';
@@ -11162,7 +11252,7 @@ var Cipher = {
   function abrirLista() {
     var propio = accAbierta && accAbierta.propios;
     return (propio ? Promise.resolve() : enviarSP(urlAcc() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)', {}, 'No tienes permiso para cambiar los permisos de la lista'))
-      .then(function () { return Promise.all([buscarTodos(), api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id')]); })
+      .then(function () { return Promise.all([buscarTodos(), rolColaborar()]); })
       .then(function (r) {
         if (!r[0]) throw new Error('No se encontró el grupo «Usuarios del dominio» ni «Todos»');
         return enviarSP(urlAcc() + '/roleassignments/addroleassignment(principalid=' + Number(r[0]) + ',roledefid=' + Number(r[1].Id) + ')', {}, 'No tienes permiso para cambiar los permisos de la lista');
@@ -11196,7 +11286,7 @@ var Cipher = {
     if (!window.confirm('Se dará el permiso «Colaborar» en la lista «' + pref.lista + '» a: ' + faltan.join(', ') + '. ¿Seguir?')) return;
     boton.disabled = true; toast('Dando permiso para guardar solicitudes…');
     (accEscritura.propios ? Promise.resolve() : enviarSP(urlLista() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, 'No tienes permiso para cambiar los permisos de la lista'))
-      .then(function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); })
+      .then(function () { return rolColaborar(); })
       .then(function (rd) {
         return faltan.reduce(function (pr, g) {
           return pr.then(function () { return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(g) + "')?$select=Id"); })
@@ -11457,6 +11547,8 @@ var Cipher = {
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }
     if (el.closest('#nuevo')) { if (cargadoEn) { if (grupoDe(pref.vista) === 'nec') formNec(null); else formulario(null); } return; }
+    if (el.closest('[data-quitarborrar]')) { quitarBorrar(el.closest('[data-quitarborrar]')); return; }
+    if (el.closest('[data-contpermisos]')) { darPermisosCont(el.closest('[data-contpermisos]')); return; }
     if (el.closest('[data-contcrear]')) { crearListaContratos(el.closest('[data-contcrear]')); return; }
     if (el.closest('[data-contnuevo]')) { contEdit = 'nuevo'; render(); return; }
     if (el.closest('[data-conteditar]')) { contEdit = Number(el.closest('[data-conteditar]').dataset.conteditar); render(); window.scrollTo(0, 0); return; }

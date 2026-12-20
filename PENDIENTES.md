@@ -129,6 +129,7 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
 - **14/12/2026 · Incidentes 2026-12-14 · 2**: filtrar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas,
   informes). **Pendiente del usuario:** subir la copia.
 - **20/12/2026 · Incidentes, VSA, Pérdidas, CECONSEG y Cesión 2026-12-20 · 1**: diseño «sala de control», como MESEINS (solo aspecto). **Pendiente del usuario:** subir las cinco copias.
+- **20/12/2026 · MESEINS 2026-12-20 · 3**: empresa adjudicataria editable (lista en Ajustes), acuerdo marco también por las SUIGE y campo de personas «Responsables del contrato» (editan su contrato; los del marco, también sus basados). **Pendiente del usuario:** subir la copia; en Contratos, pulsar «Crearlas» (columna RESPCONTRATO), elegir los responsables de cada contrato y pulsar «👥 Dar permiso de escritura…»; en Accesos › Preparación, pulsar «🛡 Que nadie pueda borrar» (si las SUIGE tienen «Colaborar» en el sitio, siguen pudiendo borrar en las demás listas y bibliotecas del sitio que hereden: revisarlo en SharePoint o con Custodia).
 - **20/12/2026 · MESEINS 2026-12-20 · 2**: diseño «sala de control» y menú de bloques en una fila arriba, con su color. **Pendiente del usuario:** subir la copia.
 - **18/12/2026 · MESEINS 2026-12-18 · 5**: el económico rehecho como «la hucha»: partidas de la SUIGE, reparto y traspasos
   entre bolsas de las unidades con MESEINS, gasto automático (averías asumidas y necesidades autorizadas: comprometido →

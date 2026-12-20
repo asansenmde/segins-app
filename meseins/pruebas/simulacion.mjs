@@ -25,6 +25,7 @@ const GENTE = {
   22: { Id: 22, Title: 'RESPONSABLE INCIDENTES SUR', EMail: 'rsur@et.mde.es', Name: 'i:0#.w|et\\rsur' }
 };
 const OCULTOS = new Set(), CLAVE = [], NEGADO = [];
+const ROLSB = {};
 const GRUPOS = { SEGURIDAD_SUIGESUR: [20], SEGURIDAD_SUIGENOR: [21], SEGURIDAD_IGE: [30], MESEINS_UNIDADES: [10, 11, 12, 13] };
 const quien = id => GENTE[id] || { Id: id, Title: 'USUARIO ' + id, EMail: 'u' + id + '@et.mde.es', Name: 'i:0#.w|et\\u' + id };
 const persona = id => id ? { Id: id, Title: quien(id).Title, EMail: quien(id).EMail } : null;
@@ -60,6 +61,7 @@ function cumple(it, f) {
 function expandir(it) {
   const o = { ...it };
   ['Author', 'Editor', 'ResponsableDeLaInformacion', 'Solicitante', 'ResueltoPor'].forEach(k => { if (it[k + 'Id']) o[k] = persona(it[k + 'Id']); });
+  if (it.RESPCONTRATOId) o.RESPCONTRATO = (it.RESPCONTRATOId.results || it.RESPCONTRATOId).map(id => persona(id));
   if (it.ResponsablesId) o.Responsables = (it.ResponsablesId.results || it.ResponsablesId).map(id => ({ ...persona(id), Name: quien(id).Name }));
   return o;
 }
@@ -93,10 +95,12 @@ async function abrir(b, yoId, opc) {
         todosCorreos.push({ asunto: pr.Subject, cuerpo: pr.Body }); correos.push({ to: pr.To.results, cc: (pr.CC || { results: [] }).results, asunto: pr.Subject, cuerpo: pr.Body }); return J({});
       }
       if (resto === 'web/ensureuser') { const pe = Object.values(GENTE).find(x => x.EMail === String(c.logonName).toLowerCase() || x.Name === c.logonName); return pe ? J({ Id: pe.Id, Title: pe.Title, Email: pe.EMail, LoginName: pe.Name }) : ERR(404, 'no'); }
+      if (resto === 'web/roledefinitions') { if (!admin) return ERR(403, 'Acceso denegado.'); ROLSB.creado = { Id: 1073741930, Name: c.Name, Low: c.BasePermissions.Low }; return J(ROLSB.creado, 201); }
       if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); L[c.Title] = nuevaLista(c.Title, []); return J({ Title: c.Title }, 201); }
       if (lm) {
         if (!Lx) return NO();
         const br = sub.match(/^\/breakroleinheritance\(copyRoleAssignments=(true|false)/); if (br) { Lx.unica = true; if (br[1] === 'false') { Lx.propios = true; Lx.roles = []; } return J({}); }
+        const rr = sub.match(/^\/roleassignments\/removeroleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (rr) { Lx.roles = (Lx.roles || []).filter(([x, y]) => !(x === +rr[1] && y === +rr[2])); return J({}); }
         const ra = sub.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (ra) { (Lx.roles = Lx.roles || []).push([+ra[1], +ra[2]]); return J({}); }
         const av = sub.match(/^\/DefaultView\/ViewFields\/addviewfield\('([^']+)'\)$/); if (av) { (Lx.vista = Lx.vista || []).push(av[1]); return J({}); }
         if (/\/fields\/createfieldasxml$/.test(sub)) { if (!admin) return ERR(403, 'Acceso denegado.'); const x = c.parameters.SchemaXml, nm = x.match(/Name="([^"]+)"/)[1]; Lx.campos.push({ InternalName: /^[A-Za-z]{1,3}\d+$/.test(nm) ? '_x' + nm.charCodeAt(0).toString(16).padStart(4, '0') + '_' + nm.slice(1) : nm, TypeAsString: x.match(/Type="([^"]+)"/)[1] }); return J({}); }
@@ -129,7 +133,7 @@ async function abrir(b, yoId, opc) {
       if (!Lx) return NO();
       if (sub === '/DefaultView/ViewFields') return J({ Items: acc.includes('verbose') ? { results: Lx.vista || [] } : (Lx.vista || []) });
       if (sub.startsWith('/fields')) return J(Lx.campos.map(f => ({ InternalName: f.InternalName, Title: f.InternalName, TypeAsString: f.TypeAsString, Choices: [] })));
-      if (sub.startsWith('/roleassignments')) return J([]);
+      if (sub.startsWith('/roleassignments')) return J((Lx.roles || []).map(([pid, rid]) => ({ PrincipalId: pid, Member: { Id: pid }, RoleDefinitionBindings: [{ Id: rid, RoleTypeKind: rid === 1073741827 ? 3 : rid === 1073741829 ? 5 : 0 }] })));
       const ad = sub.match(/^\/items\((\d+)\)\/AttachmentFiles/); if (ad) return J(((Lx.adj || {})[ad[1]] || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/x/Attachments/' + ad[1] + '/' + n })));
       const mi = sub.match(/^\/items\((\d+)\)/);
       if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return NO('Item does not exist.'); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: { __metadata: { etag: '"' + it.Modified + '"' }, ...expandir(it) } }) }); }
@@ -144,6 +148,7 @@ async function abrir(b, yoId, opc) {
       return J({ ...Lx.info, HasUniqueRoleAssignments: !!Lx.unica, EffectiveBasePermissions: perm, RootFolder: { ServerRelativeUrl: WEB + '/Lists/' + Lx.titulo } });
     }
     if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib', Title: 'Documentos compartidos', Hidden: false, BaseTemplate: 101 });
+    if (resto.startsWith('web/roledefinitions/getbyname')) return ROLSB.creado ? J(ROLSB.creado) : ERR(404, 'No existe.');
     if (resto.startsWith('web/roledefinitions')) return J({ Id: 1073741827 });
     if (resto.startsWith('SP.UserProfiles')) return J({ DisplayName: quien(yoId).Title, UserProfileProperties: [] });
     if (resto.startsWith('web')) return J({ Url: O + WEB, Title: 'Colaborativo' });
@@ -187,13 +192,13 @@ async function escenario(verbose) {
   ok(LC && LC.campos.some(f => f.InternalName === 'HRESPUESTA') && LC.campos.some(f => f.InternalName === 'CORREOEMPRESA'), tag + 'crea la lista de contratos con sus columnas', LC && LC.campos.length);
   await p.click('[data-contnuevo]'); await p.waitForTimeout(400);
   await p.selectOption('#fCont [name=TIPOCONTRATO]', 'ACUERDO MARCO'); await p.fill('#fCont [name=Title]', 'Acuerdo marco MESEINS ET'); await p.fill('#fCont [name=EXPEDIENTE]', 'AM-2026/01');
-  await p.selectOption('#fCont [name=EMPRESA]', 'SECURITAS'); await p.fill('#fCont [name=INICIO]', '2026-01-01'); await p.fill('#fCont [name=FIN]', '2027-12-31');
+  await p.fill('#fCont [name=EMPRESA]', 'SECURITAS'); await p.fill('#fCont [name=INICIO]', '2026-01-01'); await p.fill('#fCont [name=FIN]', '2027-12-31');
   await p.fill('#fCont [name=HRESPUESTA]', '8'); await p.fill('#fCont [name=HSOLUCION]', '48'); await p.fill('#fCont [name=HRESPCRITICA]', '4'); await p.fill('#fCont [name=HSOLCRITICA]', '24');
   await p.fill('#fCont [name=IMPORTEHORA]', '50'); await p.fill('#fCont [name=CORREOEMPRESA]', 'tecnico@empresa.es'); await p.fill('#fCont [name=PENALIZACIONES]', 'Cláusula 12: 50 € por hora de retraso.');
   await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
   await p.click('[data-contnuevo]'); await p.waitForTimeout(400);
   await p.selectOption('#fCont [name=TIPOCONTRATO]', 'CONTRATO BASADO'); await p.fill('#fCont [name=Title]', 'Basado SUIGESUR'); await p.fill('#fCont [name=EXPEDIENTE]', 'CB-SUR-2026');
-  await p.selectOption('#fCont [name=EMPRESA]', 'SECURITAS'); await elige(p, '#fCont [name=MARCOID]', 'Acuerdo marco MESEINS ET · SECURITAS'); await p.selectOption('#fCont [name=SUIGES]', 'SUIGESUR');
+  await p.fill('#fCont [name=EMPRESA]', 'SECURITAS'); await elige(p, '#fCont [name=MARCOID]', 'Acuerdo marco MESEINS ET · SECURITAS'); await p.selectOption('#fCont [name=SUIGES]', 'SUIGESUR');
   await p.fill('#fCont [name=INICIO]', '2026-01-01'); await p.fill('#fCont [name=FIN]', '2027-12-31');
   await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
   const cs = contratosL();
@@ -669,6 +674,36 @@ async function escenario(verbose) {
   await p.click('#nuevo'); await p.waitForTimeout(1500);
   const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x)));
   ok(m3o.length === 1 && m3o[0] === 'ACUARTELAMIENTO X', tag + 'el parte solo se puede dar en su unidad', m3o.join(','));
+  await cerrarDlg(p); ok(!(await p.$('#tabs a[data-v="contratos"]')), tag + 'la unidad no ve los contratos si no es su responsable');
+  await c.close();
+  // Responsables del contrato (campo de personas): edita el marco y sus basados aunque sea de unidad
+  const LCo = lista('MESEINS CONTRATOS'), mco = LCo.items.find(x => x.TIPOCONTRATO === 'ACUERDO MARCO'); mco.RESPCONTRATOId = { results: [12] };
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'contratos'); await p.waitForTimeout(800); await p.click('[data-contpermisos]'); await p.waitForTimeout(2000);
+  const rC = (LCo.roles || []).map(x => x[0]);
+  { const LPx = lista('MESEINS PARTES'), antes = [LPx.unica, LPx.propios, LPx.roles]; LPx.unica = true; LPx.roles = [[100, 1073741827], [30, 1073741827], [1, 1073741829]];
+    await tab(p, 'accesos'); await p.waitForTimeout(1500); await p.click('[data-quitarborrar]'); await p.waitForTimeout(3000);
+    ok(JSON.stringify(LPx.roles.slice().sort()) === JSON.stringify([[1, 1073741829], [100, 1073741930], [30, 1073741930]]), tag + 'Accesos: «Que nadie pueda borrar» cambia Colaborar por «Colaborar sin eliminar» (el Control total no cambia)', JSON.stringify(LPx.roles));
+    [LPx.unica, LPx.propios, LPx.roles] = antes; }
+  ok(ROLSB.creado && ROLSB.creado.Low === '1011030631' && (LCo.roles || []).every(x => x[1] === 1073741930), tag + 'crea el nivel «Colaborar sin eliminar» (sin borrar elementos ni versiones) y lo usa al dar permiso', JSON.stringify(ROLSB.creado));
+  ok(LCo.unica && !LCo.propios && rC.includes(12) && rC.includes(100) && rC.includes(102), tag + 'Contratos: da «Colaborar sin eliminar» a las SUIGE, IGE y a los responsables (manteniendo los permisos del sitio)', JSON.stringify(LCo.roles));
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
+  await tab(p, 'contratos'); await p.waitForTimeout(800);
+  ok(/Contratos de mantenimiento/.test(await texto(p)) && (await p.$$('[data-conteditar]')).length === 2, tag + 'el responsable del acuerdo marco ve los contratos y edita el marco y su basado', (await p.$$('[data-conteditar]')).length);
+  await p.click('[data-conteditar="' + mco.Id + '"]'); await p.waitForTimeout(400); await p.fill('#fCont [name=EMPRESA]', 'ADJUDICATARIA NUEVA SL'); await p.click('[data-contguardar]'); await p.waitForTimeout(1500);
+  ok(mco.EMPRESA === 'ADJUDICATARIA NUEVA SL', tag + 'el responsable cambia la empresa adjudicataria escribiéndola a mano', mco.EMPRESA);
+  ok(errs.length === 0, tag + 'sin errores de página (responsable del contrato)', errs.join(' | '));
+  await c.close(); delete mco.RESPCONTRATOId; mco.EMPRESA = 'SECURITAS';
+  // Una SUIGE cualquiera puede dar de alta y mantener el acuerdo marco (no el basado de otra SUIGE)
+  ({ b: c, p, errs } = await abrir(b, 21, { verbose }));
+  await tab(p, 'contratos'); await p.waitForTimeout(800);
+  const edN = await p.$$eval('[data-conteditar]', x => x.map(e => +e.dataset.conteditar));
+  ok(edN.length === 1 && edN[0] === mco.Id, tag + 'SUIGENOR edita el acuerdo marco y no el basado de SUIGESUR', JSON.stringify(edN));
+  await p.click('[data-contnuevo]'); await p.waitForTimeout(400);
+  const tiposN = await p.$$eval('#fCont [name=TIPOCONTRATO] option', o => o.map(x => x.value).filter(Boolean)), dlN = await p.$$eval('#dlEmp option', o => o.map(x => x.value));
+  ok(tiposN.includes('ACUERDO MARCO') && tiposN.includes('CONTRATO BASADO') && dlN.includes('SECURITAS'), tag + 'la SUIGE puede dar de alta un acuerdo marco; la empresa se escribe o se elige de la lista', tiposN.join(',') + ' · ' + dlN.join(','));
+  ok(errs.length === 0, tag + 'sin errores de página (SUIGE y acuerdo marco)', errs.join(' | '));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 13, { verbose }));
   await p.click('#nuevo'); await p.waitForTimeout(1500);
@@ -684,10 +719,10 @@ async function escenario(verbose) {
   await tab(p, 'ajustes'); await p.waitForTimeout(800);
   ok(/Pasar a histórico/.test(await texto(p)), tag + 'Ajustes: «Pasar a histórico»');
   ok(/Configuración de MESEINS/.test(await texto(p)) && await p.$eval('#cComputo', x => x.value) === 'naturales', tag + 'Ajustes: configuración de MESEINS (por defecto, horas naturales)');
-  await p.selectOption('#cComputo', 'laborables'); await p.selectOption('#cPenal', 'mayor'); await p.fill('#cFestivos', '08/12/2026'); await p.fill('#cRepN', '4');
+  await p.selectOption('#cComputo', 'laborables'); await p.selectOption('#cPenal', 'mayor'); await p.fill('#cFestivos', '08/12/2026'); await p.fill('#cRepN', '4'); await p.fill('#cEmpresas', 'EULEN\nSECURITAS\nEMPRESA ADJUDICATARIA 2027');
   await p.click('[data-cfgguardar]'); await p.waitForTimeout(1500);
   const desc = LP.info.Description || '', cj = JSON.parse((desc.match(/\[CONFIG MESEINS\](\{.*?\})\[\/CONFIG\]/) || [0, '{}'])[1]);
-  ok(cj.computo === 'laborables' && cj.penal === 'mayor' && cj.repN === 4 && /08\/12\/2026/.test(cj.festivos), tag + 'guarda la configuración para todos en Colabora (descripción de la lista)', desc);
+  ok(cj.computo === 'laborables' && cj.penal === 'mayor' && cj.repN === 4 && /08\/12\/2026/.test(cj.festivos) && /ADJUDICATARIA 2027/.test(cj.empresas), tag + 'guarda la configuración (y la lista de empresas) para todos en Colabora (descripción de la lista)', desc);
   await c.close(); ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   ok(/horas de días laborables/.test(await (async () => { await tab(p, 'estadisticas'); return texto(p); })()), tag + 'los demás usuarios la aplican al cargar (estadísticas en horas de días laborables)');
   await c.close(); ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true })); await tab(p, 'ajustes'); await p.waitForTimeout(800);
