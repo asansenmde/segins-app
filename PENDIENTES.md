@@ -128,7 +128,6 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
   explica que es el del área de responsabilidad aunque el primer nivel no sea IGE. **Pendiente del usuario:** subir las seis copias.
 - **14/12/2026 · Incidentes 2026-12-14 · 2**: filtrar y agrupar por mando de primer nivel (primera pestaña, consulta, estadísticas,
   informes). **Pendiente del usuario:** subir la copia.
-- **20/12/2026 · Incidentes, VSA, Pérdidas, CECONSEG y Cesión 2026-12-20 · 1**: diseño «sala de control», como MESEINS (solo aspecto). **Pendiente del usuario:** subir las cinco copias.
 - **20/12/2026 · MESEINS 2026-12-20 · 1**: diseño «sala de control» (solo aspecto). **Pendiente del usuario:** subir la copia (incluye la · 5) y decir si se lleva el diseño al resto de aplicaciones.
 - **18/12/2026 · MESEINS 2026-12-18 · 5**: el económico rehecho como «la hucha»: partidas de la SUIGE, reparto y traspasos
   entre bolsas de las unidades con MESEINS, gasto automático (averías asumidas y necesidades autorizadas: comprometido →

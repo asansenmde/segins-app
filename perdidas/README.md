@@ -157,11 +157,3 @@ sitio. No deja repetir una unidad que ya exista en ese mando. Si Colabora no da 
   SUIGECAN o JIGE). Debajo, un texto explica que es el del área de responsabilidad de la BAE, aunque su primer nivel no sea IGE.
 - **Unidad:** una de ese mando.
 - Si la lista M2N no tiene ninguno reconocible, se ofrecen todos.
-
-## 2026-12-20 · 1: diseño «sala de control» (como MESEINS)
-
-Solo cambia el aspecto; la lógica y las listas son las mismas.
-- Rótulos, navegación y cifras en Barlow Semi Condensed (licencia SIL Open Font License), incrustada en el HTML.
-- La navegación pasa a una barra compacta; rojo, ámbar y verde quedan solo para estados.
-- Franja de situación con cifras grandes; tarjetas planas sin degradados; tablas con cifras alineadas.
-- Encabezados sin mayúsculas forzadas; foco visible con el teclado y respeto a «reducir movimiento».
