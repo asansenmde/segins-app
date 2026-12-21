@@ -488,3 +488,17 @@ Cambios tras revisar los diagramas de procesos con el usuario.
   - IGE la acepta o la rechaza (con motivo). Aceptada, entra en la bolsa de esa unidad.
   - El RC sigue apuntándose al aceptar el presupuesto.
   - Se quita el objetivo de OK por trimestre.
+
+## 2026-12-21 · 2: activación de la plataforma y borrado por el administrador
+
+- **Pendiente de activación:** mientras no se active, solo la ven el administrador (Control total), IGE y DIACU.
+  - Los demás ven «MESEINS está pendiente de activación: se pondrá en marcha una vez se formalice el nuevo acuerdo
+    marco», con la fecha prevista si se ha puesto.
+  - Quien no tiene acceso puede solicitarlo, y las solicitudes se aprueban en Accesos como siempre.
+- **Ajustes › «▶ Activar la plataforma»:** la tarjeta va la primera de Ajustes. Lleva la fecha prevista (opcional) y el
+  botón para volver a dejarla pendiente. Se guarda en la configuración (`activa`, `fechaAct`, `activadaEl`, `activadaPor`).
+  Sin activar, viene así por defecto.
+- **El administrador ve todo:** antes, con Control total solo se veía lo propio, salvo estando también en IGE.
+- **Borrar:** en la ficha del parte (ya estaba) y ahora también en la de la necesidad, «🗑 Eliminar». Va a la papelera de
+  reciclaje y antes queda anotado en el historial quién lo mandó. Solo lo ve quien puede eliminar en la lista. Con
+  «Colaborar sin eliminar», eso es solo Control total.

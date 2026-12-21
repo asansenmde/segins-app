@@ -6529,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-21 · 1';
+  var VERSION = '2026-12-21 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6985,6 +6985,7 @@ var Cipher = {
     }).then(function (its) {
       if (!its) return;
       var ls = its.map(aParte);
+      if (!activa() && !veoSinActivar()) { if (!tieneAcceso() && !ls.some(esMio)) pantallaAcceso('', true); else pantallaPendienteAct(); return; }
       if (!tieneAcceso() && !ls.some(esMio)) { pantallaAcceso(''); return; }
       $('#nuevo').hidden = false;
       items = soloTramitado() ? ls.filter(parteTramitado) : ls;
@@ -7005,7 +7006,7 @@ var Cipher = {
     });
   }
   // Alcance: DIACU e IGE (grupo SEGURIDAD_IGE) ven todo; cada SUIGE, los de su mando de 2.º nivel; el resto, los suyos
-  var verTodo = function () { return esDiacu || esIge; };
+  var verTodo = function () { return esAdmin || esDiacu || esIge; };
   // 18/12/2026: IGE (y DIACU), como responsable final, ve de todas las SUIGE solo lo que la SUIGE ya ha tramitado
   // (respondido, reclamado, valorado, validado, cerrado o elevado); lo que aún está en la unidad o esperando a la SUIGE es
   // de la SUIGE. Los estadillos mensuales sí los ve todos (control de entregas). Quien es también SUIGE o administrador, todo.
@@ -7517,7 +7518,7 @@ var Cipher = {
     var gv = grupoDe(pref.vista);
     $('#nuevo').textContent = gv === 'nec' ? '＋ Nueva necesidad' : '＋ Nuevo parte';
     if (!cargadoEn) return;
-    $('#vista').innerHTML = (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
+    $('#vista').innerHTML = (!activa() ? '<div class="aviso small">⏳ Plataforma <b>pendiente de activación</b>: solo la ven el administrador, IGE y DIACU; el resto solo puede solicitar el acceso.' + (esAdmin ? ' Se activa en Ajustes.' : '') + '</div>' : '') + (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
       (BANDA[gv] || '') + ({ panel: vistaPanel, necesidades: vistaNecesidades, necprio: vistaNecPrio, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, materiales: vistaMateriales, economico: vistaEconomico, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
     if ($('#contResp')) { var cr = contEdit && contEdit !== 'nuevo' ? contratoDe(contEdit) : null; contRespCampo = campoPersonas($('#contResp'), cr ? cr.resps : []); }
     if ($('#respPersonas')) { var fr = filaResp(respEdit); respCampo = campoPersonas($('#respPersonas'), fr ? fr.personas : []); if (!usuariosSitio) cargarUsuarios(); }
@@ -8572,7 +8573,7 @@ var Cipher = {
         ['Ejecución', [n.fIniEjec ? 'inicio ' + fHora(n.fIniEjec) : '', n.fPrevista ? 'fin previsto ' + fHora(n.fPrevista) : '', n.fFin ? 'fin ' + fHora(n.fFin) : ''].filter(Boolean).join(' · ')], ['Conformidad de la unidad', n.conformidad],
         ['Días hasta la respuesta', n.fResp ? String(diasNec(n)) : '']].map(fila).join('') +
       [['Observaciones de la SUIGE', n.obsSuige], ['Motivo de la elevación', n.motivoElev], ['Observaciones de IGE', n.obsIge], ['Observaciones de DIACU', n.obsDiacu], ['Seguimiento de la ejecución', n.obsEjec]].map(txtF).join('') +
-      '<div id="nHist"></div>' + panelNec(n) + (n.fFin && nfase(n) === 10 ? htmlSuperv(n, pSupNec(n), 'data-nacc="supervisar"', necSupervisar(n)) : '') + panelComNec(n) + '</div></div></div>';
+      '<div id="nHist"></div>' + panelNec(n) + (n.fFin && nfase(n) === 10 ? htmlSuperv(n, pSupNec(n), 'data-nacc="supervisar"', necSupervisar(n)) : '') + panelComNec(n) + panelBorrarNec(n) + '</div></div></div>';
     dlg.scrollTop = 0;
     leerNec(n.id).then(function (x) { var h = $('#nHist'); if (h && necDlg === n.id && x.datos.ObservacionesDelExpediente) h.innerHTML = '<div class="campo"><b>Historial</b><div class="texto small">' + aHtml(texto(x.datos.ObservacionesDelExpediente)) + '</div></div>'; n.hist = x.datos.ObservacionesDelExpediente; }).catch(function () {});
     todas(urlNec() + '/items(' + n.id + ')/AttachmentFiles?$select=FileName,ServerRelativeUrl').then(function (l) {
@@ -8593,6 +8594,22 @@ var Cipher = {
       }).join('') + (nfase(n) === 3 ? '<tr><td>En espera de crédito</td><td>' + esc(d(n.fResp)) + '</td><td class="muted">sin plazo</td><td>—</td><td>' + diasEnt(n.fResp) + '</td><td>—</td><td></td></tr>' : '') + '</table></div>' +
       '<p class="small muted" style="margin:2px 0 8px">Plazos de Ajustes: respuesta de la SUIGE ' + plazoN('necDias') + ' días, IGE ' + plazoN('necDiasIge') + ', inicio de la ejecución ' + plazoN('necDiasIni') + ' tras autorizar y ejecución ' + plazoN('necDiasEjec') +
       '; si la SUIGE marca la planificación (inicio y fin previstos), mandan esas fechas.</p>';
+  }
+  var puedeBorrarNec = function () { var p = necInfo && necInfo.EffectiveBasePermissions; return !!p && ((Number(p.Low) || 0) & 0x8) !== 0; };
+  var borrandoNec = null;
+  function panelBorrarNec(n) {
+    if (!puedeBorrarNec()) return '';
+    return '<div class="panel borrar"><h3>Eliminar la necesidad</h3><p class="small muted">Lo ves porque puedes eliminar elementos de esta lista en Colabora. Va a la papelera de reciclaje de Colabora (se puede restaurar desde allí) y queda anotado en su historial.</p>' +
+      (borrandoNec === n.id ? '<div class="confirma"><b>N-' + n.id + ': ¿seguro que quieres eliminarla?</b><br>Desaparecerá de la página para todos.<div class="acciones"><button class="peligro" data-nborrarok="' + n.id + '">🗑 Sí, eliminarla</button><button data-nborrarno="1">Cancelar</button></div></div>' :
+        '<div class="acciones"><button class="peligro" data-nborrar="' + n.id + '">🗑 Eliminar esta necesidad</button></div>') + '<div id="nBorrarMsg"></div></div>';
+  }
+  function eliminarNec(n, boton) {
+    if (!puedeBorrarNec()) return;
+    boton.disabled = true;
+    anotarYPapelera(urlNec(), n.id, necInfo.ListItemEntityTypeFullName, 'ENVIADA A LA PAPELERA DE RECICLAJE POR ' + yo.Title).then(function () {
+      necs = necs.filter(function (x) { return x.id !== n.id; }); borrandoNec = null; necDlg = null;
+      $('#dlg').close(); render(); toast('N-' + n.id + ' eliminada: está en la papelera de reciclaje de Colabora');
+    }).catch(function (e) { boton.disabled = false; var m = $('#nBorrarMsg'); if (m) m.innerHTML = '<div class="error">No se pudo eliminar: ' + esc(e.message || String(e)) + '</div>'; });
   }
   function panelNec(n) {
     var h = '', obs = function (id, et, v) { return '<label class="lbl">' + et + '</label><textarea id="' + id + '">' + esc(v || '') + '</textarea>'; }, f = nfase(n);
@@ -9040,7 +9057,7 @@ var Cipher = {
   };
   var _vaPartes = vistaAjustes;
   vistaAjustes = function () {
-    return _vaPartes() + '<div class="card"><h3 style="margin-top:0">🧾 Necesidades: plazos y catálogos <span class="small muted">· para todos</span></h3>' +
+    return vistaActivacion() + _vaPartes() + '<div class="card"><h3 style="margin-top:0">🧾 Necesidades: plazos y catálogos <span class="small muted">· para todos</span></h3>' +
       '<p class="small">' + (!necInfo ? '✕ Falta la lista «' + esc(NEC_LISTA) + '». <button class="prim" data-neccrear="1">Crearla</button>' : necFaltan.length ? '✕ Faltan ' + necFaltan.length + ' columnas. <button class="prim" data-neccrear="1">Crearlas</button>' : '✔ Lista «' + esc(NEC_LISTA) + '» con todas sus columnas.') + '</p><div id="necMsg"></div>' +
       '<p class="small muted" style="margin:6px 0 0">Plazos en días naturales desde la petición (fecha de salida del mensaje) o desde el paso anterior. Si la SUIGE marca la planificación al autorizar, mandan sus fechas.</p>' +
       '<div class="grid"><div><label class="lbl">Respuesta de la SUIGE</label><input type="number" min="1" id="cNecDias" value="' + plazoN('necDias') + '"></div>' +
@@ -9070,6 +9087,9 @@ var Cipher = {
     if (el.closest('[data-necinf]')) { informeNec(); return; }
     if (el.closest('[data-neccsv]')) { csvNec(); return; }
     if ((x = el.closest('[data-necguardar]')) && esAdmin) { guardarCatNec(x); return; }
+    if ((x = el.closest('[data-nborrar]'))) { borrandoNec = Number(x.dataset.nborrar); abrirNec(borrandoNec); return; }
+    if ((x = el.closest('[data-nborrarno]'))) { var nb = necDlg; borrandoNec = null; abrirNec(nb); return; }
+    if ((x = el.closest('[data-nborrarok]'))) { var nd = necs.find(function (y) { return y.id === Number(x.dataset.nborrarok); }); if (nd) eliminarNec(nd, x); return; }
     if ((x = el.closest('[data-nacc]'))) { var na = necs.find(function (n) { return n.id === necDlg; }); if (na) accionNec(na, x.dataset.nacc, x); return; }
     if ((x = el.closest('[data-nfase]'))) { nf.fase = x.dataset.nfase; render(); return; }
     if ((x = el.closest('[data-nid]')) && !el.closest('dialog')) { abrirNec(Number(x.dataset.nid)); return; }
@@ -9806,10 +9826,19 @@ var Cipher = {
       (borrando === t.id ? '<div class="confirma"><b>Nº ' + t.id + ': ¿seguro que quieres eliminarlo?</b><br>Desaparecerá de la página para todos.<div class="acciones"><button class="peligro" data-borrarok="' + t.id + '">🗑 Sí, eliminarlo</button><button data-borrarno="1">Cancelar</button></div></div>' :
         '<div class="acciones"><button class="peligro" data-borrar="' + t.id + '">🗑 Eliminar este registro</button></div>') + '<div id="borrarMsg"></div></div>';
   }
+  // Antes de mandarlo a la papelera se anota en su historial quién y cuándo (así consta si se restaura)
+  function anotarYPapelera(base, id, tipo, nota) {
+    return fetch(base + '/items(' + id + ')?$select=Id,ObservacionesDelExpediente', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { d = d.d || d; var c = { __metadata: { type: tipo }, ObservacionesDelExpediente: (d.ObservacionesDelExpediente ? d.ObservacionesDelExpediente + '\n' : '') + anotacion(nota) };
+        return enviarSP(base + '/items(' + id + ')', c, 'No tienes permiso para modificar este registro', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': (d.__metadata && d.__metadata.etag) || '*' }); })
+      .catch(function () { /* si no se puede anotar, se borra igual */ })
+      .then(function () { return enviarSP(base + '/items(' + id + ')/recycle()', {}, 'No tienes permiso para eliminar este registro'); });
+  }
   function eliminarRegistro(t, boton) {
     if (!puedeBorrar()) return;
     boton.disabled = true;
-    enviarSP(urlLista() + '/items(' + t.id + ')/recycle()', {}, 'No tienes permiso para eliminar este registro').then(function () {
+    anotarYPapelera(urlLista(), t.id, listaInfo.ListItemEntityTypeFullName, 'ENVIADO A LA PAPELERA DE RECICLAJE POR ' + yo.Title).then(function () {
       items = items.filter(function (x) { return x.id !== t.id; }); borrando = null;
       $('#dlg').close(); dlgId = null;
       resultadoTramite = { cls: 'okmsg', html: '✓ Nº ' + t.id + ' eliminado: está en la papelera de reciclaje de Colabora, desde donde se puede restaurar.' };
@@ -10741,13 +10770,43 @@ var Cipher = {
     }).catch(function () { perfil = {}; return perfil; });
   }
   var msgSolAcc = '';   // resultado del aviso por correo de la última solicitud de acceso enviada
-  function pantallaAcceso(motivo) {
+  // ---------- Activación de la plataforma (21/12/2026) ----------
+  // Hasta que el administrador la activa en Ajustes, solo la ven el administrador, IGE y DIACU; los demás ven que está
+  // pendiente de activación (nuevo acuerdo marco) y solo pueden solicitar el acceso.
+  var activa = function () { return cfg.activa === true; };
+  var veoSinActivar = function () { return esAdmin || esIge || esDiacu; };
+  var txtPendAct = function () { return '⏳ <b>MESEINS está pendiente de activación</b>: se pondrá en marcha una vez se formalice el nuevo acuerdo marco' + (cfg.fechaAct ? ' (fecha prevista: ' + esc(fCorta(cfg.fechaAct)) + ')' : '') + '. Mientras tanto solo se puede solicitar el acceso.'; };
+  function pantallaPendienteAct() {
+    cargadoEn = null; $('#nuevo').hidden = true; $('#tabs').innerHTML = '';
+    $('#estadoCarga').textContent = 'Pendiente de activación';
+    $('#vista').innerHTML = '<div class="card" style="border-left:5px solid var(--warn,#c78a00)"><h3 style="margin-top:0">⏳ Plataforma pendiente de activación</h3><p>' + txtPendAct().replace(' Mientras tanto solo se puede solicitar el acceso.', '') + '</p>' +
+      '<p class="small">Ya tienes acceso: cuando se active podrás usarla con normalidad. No hace falta que hagas nada.</p><p class="small muted">Sesión: <b>' + esc(yo.Title) + '</b> · versión ' + esc(VERSION) + '</p></div>';
+  }
+  function guardarActivacion(boton, on) {
+    var fe = $('#cFechaAct') ? $('#cFechaAct').value : '';
+    if (on && !window.confirm('Se activará MESEINS para todos los usuarios con acceso. ¿Seguir?')) return;
+    var nuevo = Object.assign({}, cfg, on ? { activa: true, activadaEl: new Date().toISOString(), activadaPor: yo.Title } : { activa: false, fechaAct: fe || '' });
+    var base = String(listaInfo.Description || '').replace(MARCA_CFG, '').trim(), desc = (base ? base + '\n' : '') + '[CONFIG MESEINS]' + JSON.stringify(nuevo) + '[/CONFIG]';
+    boton.disabled = true;
+    enviarSP(urlLista(), { __metadata: { type: 'SP.List' }, Description: desc }, 'No tienes permiso para cambiar la lista', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      .then(function () { listaInfo.Description = desc; cfg = nuevo; toast(on ? '✓ Plataforma activada para todos' : (fe ? 'Fecha prevista guardada; sigue sin activar' : 'Plataforma desactivada')); render(); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo guardar: ' + (e.message || e)); });
+  }
+  function vistaActivacion() {
+    return '<div class="card" style="border-left:5px solid ' + (activa() ? 'var(--ok,#2e7d32)' : 'var(--warn,#c78a00)') + '"><h3 style="margin-top:0">' + (activa() ? '🟢 Plataforma activa' : '⏳ Plataforma pendiente de activación') + '</h3>' +
+      (activa() ? '<p class="small">Activada' + (cfg.activadaEl ? ' el ' + esc(fhTxt(cfg.activadaEl)) : '') + (cfg.activadaPor ? ' por ' + esc(cfg.activadaPor) : '') + '. La usan todos los que tienen acceso.</p>' +
+        '<div class="acciones"><button data-desactivar="1">⏸ Volver a dejarla pendiente de activación</button></div>' :
+        '<p class="small">Ahora solo la ven el administrador, IGE y DIACU. Los demás ven «pendiente de activación una vez se formalice el nuevo acuerdo marco» y solo pueden solicitar el acceso (las solicitudes se aprueban en Accesos como siempre).</p>' +
+        '<div class="grid"><div><label class="lbl">Fecha prevista (la ven los usuarios; opcional)</label><input type="date" id="cFechaAct" value="' + esc(cfg.fechaAct || '') + '"></div></div>' +
+        '<div class="acciones"><button data-fechaact="1">💾 Guardar la fecha prevista</button><button class="verde" data-activar="1">▶ Activar la plataforma</button></div>') + '</div>';
+  }
+  function pantallaAcceso(motivo, pendAct) {
     cargadoEn = null; $('#nuevo').hidden = true; $('#tabs').innerHTML = '';
     $('#estadoCarga').textContent = 'Sin acceso';
     $('#vista').innerHTML = '<div class="card"><p class="muted">Comprobando tus solicitudes…</p></div>';
     Promise.all([misSolicitudes().catch(function (e) { return { error: e }; }), leerPerfil(), cargarAux().catch(function () { return { m1: [], m2: [], m3: [], faltan: [] }; })]).then(function (r) {
       var sols = r[0], P = r[1], A = r[2];
-      var cab = '<div class="card" style="border-left:5px solid var(--bad)"><h3 style="margin-top:0">🔒 No tienes acceso a «MESEINS»</h3>' +
+      var cab = (pendAct ? '<div class="aviso">' + txtPendAct() + '</div>' : '') + '<div class="card" style="border-left:5px solid var(--bad)"><h3 style="margin-top:0">🔒 No tienes acceso a «MESEINS»</h3>' +
         '<p class="small">Esta aplicación es para las unidades con medios electrónicos de seguridad, los Negociados de Seguridad de las SUIGE, DIACU e IGE. ' + (motivo ? esc(motivo) + ' ' : '') +
         'Si la necesitas, solicita el acceso: se revisará y recibirás un correo con la respuesta.</p>' +
         '<p class="small muted">Sesión: <b>' + esc(yo.Title) + '</b>' + (yo.Email ? ' · ' + esc(yo.Email) : '') + '</p></div>';
@@ -11628,6 +11687,9 @@ var Cipher = {
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }
     if (el.closest('#nuevo')) { if (cargadoEn) { if (grupoDe(pref.vista) === 'nec') formNec(null); else formulario(null); } return; }
+    if (el.closest('[data-activar]')) { guardarActivacion(el.closest('[data-activar]'), true); return; }
+    if (el.closest('[data-desactivar]')) { guardarActivacion(el.closest('[data-desactivar]'), false); return; }
+    if (el.closest('[data-fechaact]')) { guardarActivacion(el.closest('[data-fechaact]'), false); return; }
     if (el.closest('[data-solacep]')) { decidirSol(Number(el.closest('[data-solacep]').dataset.solacep), true, el.closest('[data-solacep]')); return; }
     if (el.closest('[data-solrech]')) { decidirSol(Number(el.closest('[data-solrech]').dataset.solrech), false, el.closest('[data-solrech]')); return; }
     if (el.closest('[data-quitarborrar]')) { quitarBorrar(el.closest('[data-quitarborrar]')); return; }

@@ -232,6 +232,26 @@ async function escenario(verbose) {
   // Los plazos de enterado y la copia se rellenan ahora en el acuerdo marco
   LC.items[0].HENTERADO = 2; LC.items[0].CORREOSCOPIA = 'jefe.contrato@et.mde.es';
 
+  // 1c. Plataforma pendiente de activación: solo la ven el administrador, IGE y DIACU; el resto solo solicita el acceso
+  ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
+  ok(/pendiente de activación/.test(await texto(p)) && /nuevo acuerdo marco/.test(await texto(p)) && await p.$eval('#nuevo', x => x.hidden) && !(await p.$('#tabs a')), tag + 'sin activar: la unidad ve «pendiente de activación» y no puede usarla');
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 40, { verbose }));
+  ok(/pendiente de activación/.test(await texto(p)) && /Solicitar acceso/.test(await texto(p)), tag + 'sin activar: quien no tiene acceso puede solicitarlo (y ve el aviso)');
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  ok(!!(await p.$('#tabs a')) && /solo la ven el administrador, IGE y DIACU/.test(await texto(p)), tag + 'sin activar: IGE la ve (con el aviso de que está sin activar)');
+  await c.close();
+  ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  await tab(p, 'ajustes'); await p.waitForTimeout(800);
+  ok(/Plataforma pendiente de activación/.test(await texto(p)), tag + 'Ajustes: tarjeta de activación');
+  await p.fill('#cFechaAct', '2027-01-15'); await p.click('[data-fechaact]'); await p.waitForTimeout(1500);
+  ok(/"fechaAct":"2027-01-15"/.test(LP.info.Description || '') && !/"activa":true/.test(LP.info.Description || ''), tag + 'guarda la fecha prevista sin activar');
+  await p.click('[data-activar]'); await p.waitForTimeout(1500);
+  ok(/"activa":true/.test(LP.info.Description || '') && /Plataforma activa/.test(await texto(p)), tag + '«▶ Activar la plataforma» la activa para todos');
+  ok(errs.length === 0, tag + 'sin errores de página (activación)', errs.join(' | '));
+  await c.close();
+
   // 2. La unidad da un parte de avería crítica (aviso hace 30 h, plazo de solución crítica 24 h)
   // 03/12/2026: un «administrador local» con Diseño en Colabora (gestiona listas, sin Control total) es un usuario de unidad más
   ({ b: c, p, errs } = await abrir(b, 10, { verbose, disenio: true }));
@@ -595,6 +615,15 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (supervisión)', errs.join(' | '));
   await c.close();
 
+  // 6e0. El administrador puede mandar una necesidad a la papelera (queda anotado en su historial)
+  { const LN = lista('MESEINS NECESIDADES'), base = LN.items[0], nb = { ...base, Id: 99, ESTADO: 'CERRADA', TITULONEC: 'Necesidad de prueba para borrar', ObservacionesDelExpediente: 'alta' }; LN.items.push(nb);
+    ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+    await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300);
+    await p.click('[data-nid="99"]'); await p.waitForTimeout(1200);
+    await p.click('[data-nborrar="99"]'); await p.waitForTimeout(1200); await p.click('[data-nborrarok="99"]'); await p.waitForTimeout(2500);
+    ok(!LN.items.some(x => x.Id === 99) && /ENVIADA A LA PAPELERA DE RECICLAJE POR ADMINISTRADOR/.test(String(nb.ObservacionesDelExpediente || '')), tag + 'el administrador manda una necesidad a la papelera (anotado en su historial)', String(nb.ObservacionesDelExpediente));
+    ok(errs.length === 0, tag + 'sin errores de página (borrar necesidad)', errs.join(' | '));
+    await c.close(); }
   // 6e. Unidades con MESEINS y la hucha: partidas, reparto, gastos automáticos y a mano, factura y OK
   ({ b: c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
   await tab(p, 'ajustes'); await p.waitForTimeout(800);
@@ -761,6 +790,7 @@ async function escenario(verbose) {
   ok(/Entran 3 registros/.test(await texto(p)), tag + 'histórico: también se pueden pasar las necesidades cerradas (3)', (await p.textContent('#histCaja')).slice(0, 200));
   ok(errs.length === 0, tag + 'sin errores de página (histórico)', errs.join(' | '));
   await c.close();
+  // El administrador puede mandar una necesidad a la papelera (queda anotado en su historial)
 
   // 9. Ningún correo lleva el nombre de otra aplicación
   ok(!todosCorreos.some(m => /CESI[OÓ]N|INCIDENTE DE SEGURIDAD|SINTSEG/i.test(m.asunto + ' ' + m.cuerpo)), tag + 'ningún correo lleva el nombre de otra aplicación', todosCorreos.map(m => m.asunto).join(' | '));
