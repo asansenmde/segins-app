@@ -508,3 +508,19 @@ Cambios tras revisar los diagramas de procesos con el usuario.
 - En Accesos, la línea «Permiso para guardar» solo contaba los niveles de SharePoint (Colaborar, Editar, Diseño, Control
   total). Los grupos que ya tenían «Colaborar sin eliminar» salían con ✕ aunque podían guardar. Ahora ese nivel cuenta.
 - Después de «🛡 Que nadie pueda borrar», Accesos se vuelve a leer y muestra el estado real.
+
+## 2026-12-21 · 4: bloque «Gestión del AM», bolsas y previsión de gasto
+
+- **Menú:** Contratos y Materiales y precios pasan a un bloque propio, **📜 Gestión del AM** (morado).
+- **Título:** «Medios electrónicos de seguridad · partes, plazos y contratos — Aplicación desarrollada por el Cte. Alfredo
+  Sánchez Sender de SUIGESUR».
+- **Asignar las bolsas:** encima de la tabla de bolsas hay cuatro botones: «🏦 ＋ Partida recibida», «➗ ＋ Repartir a una
+  unidad», «⇄ Traspaso» y «📨 Pedir crédito a IGE». Cada unidad tiene además «＋ Asignar», que abre el reparto a esa
+  unidad.
+- **📈 Previsión y realidad:** la SUIGE anota lo que prevé gastar.
+  - Cada previsión lleva la bolsa (la de una unidad o la de la SUIGE), un concepto y el trimestre, o todo el año a partes
+    iguales. Los conceptos son correctivo (averías), necesidades (inversión), preventivo, cursos, material y otros.
+  - Se compara con lo real (comprometido, facturado y pagado) por trimestre. Para cada concepto se ve la desviación y el
+    porcentaje ejecutado, y hay barras del acumulado previsto frente al real.
+  - En rojo sale lo que pasa de la previsión en más de un 5 % y lo que no estaba previsto.
+  - Las previsiones son movimientos «PREVISION» de la hucha y no mueven dinero.

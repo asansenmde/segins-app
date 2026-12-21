@@ -401,7 +401,7 @@ async function escenario(verbose) {
   // Los dos procedimientos, separados y con su color; la primera pantalla agrupa (por mes, por unidad…) en vez de listar
   await tab(p, 'panel'); await p.waitForTimeout(500);
   const gInc = await p.$$eval('.gtabs.inc a', a => a.map(x => x.dataset.v)), gNec = await p.$$eval('.gtabs.nec a', a => a.map(x => x.dataset.v));
-  { const gb = await p.$$eval('#tabs [data-gsel]', b => b.map(x => x.dataset.gsel)); ok(gb.join() === 'inc,nec,com' || gb.join() === 'inc,nec,eco,com', tag + 'menú: los bloques en una fila arriba (' + gb.join(', ') + ')');
+  { const gb = await p.$$eval('#tabs [data-gsel]', b => b.map(x => x.dataset.gsel)); ok(['inc,am,nec,com', 'inc,am,nec,eco,com', 'inc,nec,com'].includes(gb.join()), tag + 'menú: los bloques en una fila arriba (' + gb.join(', ') + ')');
     await p.click('#tabs [data-gsel="nec"]'); await p.waitForTimeout(400);
     ok(await p.$eval('#tabs [data-gsel="nec"]', x => x.classList.contains('on')) && await p.isVisible('#tabs a[data-v="necesidades"]') && !(await p.isVisible('#tabs a[data-v="panel"]')), tag + 'al pulsar un bloque, debajo solo salen sus pestañas');
     await p.click('#tabs [data-gsel="inc"]'); await p.waitForTimeout(400); }
@@ -522,6 +522,8 @@ async function escenario(verbose) {
   await cerrarDlg(p); await tab(p, 'necprio'); await p.waitForTimeout(500);
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1300 }); await p.screenshot({ path: process.env.FOTOS + 'priorizar.png' }); await tab(p, 'necesidades'); await p.screenshot({ path: process.env.FOTOS + 'necesidades.png' }); await tab(p, 'necprio'); }
   ok(!!(await p.$('#prioCaja #tPrio')) && !!(await p.$('.banda.nec')), tag + 'pestaña «Priorizar y empresa» en el bloque de NECESIDADES');
+  { const g = await p.evaluate(() => { const a = document.querySelector('#tabs a[data-v="contratos"]'); return a && a.closest('.gtabs').dataset.g; }); ok(g === 'am' && !!(await p.$('#tabs [data-gsel="am"]')), tag + 'Contratos y Materiales van en el bloque «Gestión del AM»', g); }
+  ok(/Aplicación desarrollada por el Cte\. Alfredo Sánchez Sender de SUIGESUR/.test(await p.textContent('header')), tag + 'el título dice «Aplicación desarrollada por el Cte. Alfredo Sánchez Sender de SUIGESUR»');
   ok(errs.length === 0, tag + 'sin errores de página (comunicación de necesidades)', errs.join(' | '));
   await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   await p.selectOption('#nvEmp', 'SECURITAS'); await p.fill('#nvPrev', new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)); await p.click('[data-nacc=iniciar]'); await p.waitForTimeout(2500);
@@ -686,6 +688,17 @@ async function escenario(verbose) {
   const solC = LE.items.find(x => x.TIPOMOV === 'SOLICITUD');
   ok(solC && solC.ESTADOSOL === 'PENDIENTE' && solC.CONCEPTOPRES === '650' && solC.DESTINO3N === 1 && /1\.050,00/.test(await filaB('ACUARTELAMIENTO X')), tag + 'la SUIGE solicita crédito del concepto 650 para la unidad (pendiente de IGE, aún no cuenta)', JSON.stringify([solC && solC.ESTADOSOL, solC && solC.CONCEPTOPRES, solC && solC.DESTINO3N, await filaB('ACUARTELAMIENTO X')]));
   ok(!(await p.$('[data-solacep]')), tag + 'la SUIGE no puede aceptar su propia solicitud');
+  // Asignar bolsas desde la tabla y previsión frente a realidad
+  ok(!!(await p.$('[data-crednuevo="PARTIDA"]')) && !!(await p.$('[data-crednuevo="REPARTO"]')), tag + 'la tabla de bolsas tiene «＋ Partida recibida» y «＋ Repartir a una unidad»');
+  await p.click('[data-crednuevo^="REPARTO|1|"]'); await p.waitForTimeout(600);
+  ok(await p.$eval('#mvTipo', x => x.value) === 'REPARTO' && await p.$eval('#mvDest', x => x.value) === '1', tag + '«＋ Asignar» en la fila de la unidad abre el reparto a esa unidad');
+  await p.click('[data-credcancelar]'); await p.waitForTimeout(400);
+  await p.evaluate(() => { const d = document.querySelector('#pvB').closest('details'); if (d) d.open = true; });
+  await p.selectOption('#pvB', 'SUIGESUR|1'); await p.selectOption('#pvC', 'MANTENIMIENTO CORRECTIVO (AVERÍAS)'); await p.selectOption('#pvT', 'todo'); await p.fill('#pvI', '4000');
+  await p.click('[data-pvguardar]'); await p.waitForTimeout(3000);
+  { const pvs = LE.items.filter(x => x.TIPOMOV === 'PREVISION'); const fr = (await p.locator('tr', { hasText: 'Mantenimiento correctivo (averías)' }).first().textContent()).replace(/\s+/g, ' ');
+    ok(pvs.length === 4 && pvs.every(x => x.IMPORTE === 1000 && x.ORIGEN3N === 1) && /4\.000,00/.test(fr) && /650,00/.test(fr), tag + 'previsión de 4.000 € en correctivo repartida en 4 trimestres frente a lo real (650 € de la avería)', fr);
+    ok(/1\.050,00/.test(await filaB('ACUARTELAMIENTO X')), tag + 'la previsión no mueve dinero de las bolsas'); }
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.screenshot({ path: process.env.FOTOS + 'economico.png', fullPage: true }); }
   ok(errs.length === 0, tag + 'sin errores de página (hucha)', errs.join(' | '));
   await c.close();
