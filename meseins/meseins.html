@@ -6529,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-20 · 3';
+  var VERSION = '2026-12-21 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6565,6 +6565,7 @@ var Cipher = {
   var ACCIONES = ['SOLUCIONADA', 'ARREGLO', 'SUSTITUCIÓN', 'TRASPASO', 'PERIÓDICA', 'SOLUCIÓN PROVISIONAL', 'OTRO'];
   var CONFORMIDADES = ['CONFORME', 'CONFORME CON RESERVAS', 'NO CONFORME'];
   var VALORACIONES = ['CONFORME', 'CUMPLE CON RETRASO', 'INCUMPLIMIENTO', 'RECHAZADO'];
+  var PENAL_DEC = ['SE PENALIZA', 'SE PENALIZA CON OTRO IMPORTE', 'NO SE PENALIZA'];
   var ACT_IGE = ['REQUERIMIENTO AL ADJUDICATARIO DEL ACUERDO MARCO', 'PROPUESTA DE PENALIZACIÓN', 'RESUELTO SIN MÁS ACTUACIONES'];
   var EMPRESAS = ['EULEN', 'SECURITAS', 'PROSEGUR', 'TYCO', 'INGLOBA', 'OTRA'];
   var MEDIOS_AVISO = ['TELÉFONO', 'CORREO ELECTRÓNICO', 'PLATAFORMA DE LA EMPRESA', 'PRESENCIAL', 'OTRO'];
@@ -6662,6 +6663,8 @@ var Cipher = {
     ['FECHAELEVADO', 'DateTime', 'Elevado a IGE el'], ['MOTIVOELEVADO', 'Note', 'Motivo de la elevación'], ['INFORMEIGE', 'Text', 'Actuación IGE'], ['OBSIGE', 'Note', 'Observaciones IGE'],
     ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
     ['PENALIZACION', 'Text', 'Propuesta de penalización'], ['IMPORTEPENAL', 'Number', 'Importe propuesto (€)'], ['FECHACIERRE', 'DateTime', 'Cerrado el'],
+    // 21/12/2026: la SUIGE propone la penalización e IGE decide
+    ['PENALDECISION', 'Text', 'Decisión de IGE sobre la penalización'], ['IMPORTEPENALFIN', 'Number', 'Importe que decide IGE (€)'], ['FECHAPENALDEC', 'DateTime', 'IGE decidió la penalización el'], ['OBSPENALDEC', 'Note', 'IGE: motivo de la decisión'],
     // 17/12/2026: lo que estima la unidad (opcional); el presupuesto de la empresa y los precios del anexo van en listas solo de las SUIGE
     ['MATERIALORIENT', 'Note', 'Material que estima la unidad'], ['PRECIOORIENT', 'Number', 'Precio orientativo de la unidad (€)'],
     // 18/12/2026: supervisión de la SUIGE cuando la empresa ha reparado
@@ -6770,6 +6773,7 @@ var Cipher = {
       nivel: Number(it.NIVELRECL) || 0, fRecl: it.FECHARECL || '', reclamaciones: it.RECLAMACIONES || '', respEmpresa: it.RESPUESTAEMPRESA || '', fRespEmp: it.FECHARESPEMPRESA || '',
       fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', infIge: it.INFORMEIGE || '', obsIge: it.OBSIGE || '', infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '',
       penal: it.PENALIZACION || '', importe: numero(it.IMPORTEPENAL), fCierre: it.FECHACIERRE || '',
+      penalDec: it.PENALDECISION || '', importeFin: numero(it.IMPORTEPENALFIN), fPenalDec: it.FECHAPENALDEC || '', obsPenalDec: it.OBSPENALDEC || '',
       creado: it.Created, modificado: it.Modified, adjuntos: !!it.Attachments, regAct: '',
       resp: persona(it.ResponsableDeLaInformacion), autor: persona(it.Author), editor: it.Editor && it.Editor.Title
     };
@@ -6877,7 +6881,6 @@ var Cipher = {
       num('cHLeve', 'Avería LEVE: solucionar en (horas; 168 = 7 días)', horasGrav('LEVE')) +
       '<div><label class="lbl">Supervisión de la SUIGE en las averías reparadas</label><select id="cSupAver">' + o([['graves', 'Muy graves y graves'], ['todas', 'Todas'], ['ninguna', 'Ninguna']], cfg.supAver || 'graves') + '</select></div>' +
       '<div><label class="lbl">Supervisión de las necesidades instaladas</label><select id="cSupNec">' + o([['1', 'Todas'], ['0', 'No se exige']], cfg.supNec === false ? '0' : '1') + '</select></div>' +
-      '<div><label class="lbl">Objetivo pagado (OK), % al final de cada trimestre</label><input id="cObjOK" value="' + esc(objetivos('ok').join(' / ')) + '"></div>' +
       num('cAmbar', 'Aviso «a punto de vencer» al (% del plazo)', cfg.ambar) + num('cReclamar', 'Volver a reclamar si la empresa no contesta en (horas)', cfg.reclamarH) +
       num('cRepN', 'Avería que se repite: nº de averías', cfg.repN) + num('cRepDias', '… del mismo sistema en (días)', cfg.repDias) +
       '<div><label class="lbl">Estadillo mensual «sin novedad»</label><select id="cEstadillo">' + o([['1', 'Obligatorio para las unidades con contrato'], ['0', 'No se exige']], cfg.estadillo ? '1' : '0') + '</select></div>' +
@@ -7082,7 +7085,11 @@ var Cipher = {
   var pUnidad = function (t) { return fase(t) === 1 && (esMio(t) || deMiUnidad(t) || esGestor || esMiSuige(t)); };
   var pSuigeVal = function (t) { return fase(t) === 3 && esMiSuige(t); };
   var pReclamar = function (t) { var f = fase(t); return ((f === 1 || f === 3) && (esMiSuige(t) || esGestor)) || (f === 5 && esIge); };
-  var pElevar = function (t) { var f = fase(t); return (f === 1 || f === 3) && (esMiSuige(t) || esGestor); };
+  // 21/12/2026: IGE es analista del acuerdo marco: ya no se le eleva el parte (lo elevado antes se termina igual); se le informa.
+  var pElevar = function () { return false; };
+  var pInformarIge = function (t) { var f = fase(t); return f >= 1 && f <= 10 && f !== 5 && (esMiSuige(t) || esGestor); };
+  var penalPendiente = function (t) { return fase(t) === 10 && t.penal === 'SI' && !t.penalDec; };
+  var pPenalIge = function (t) { return penalPendiente(t) && esIge; };
   var pDevolver = function (t) { var f = fase(t); return (f === 1 || f === 3) && esMiSuige(t); };
   var pIge = function (t) { return fase(t) === 5 && esIge; };
   var pDiacu = function (t) { return fase(t) === 5 && esDiacu; };
@@ -7100,13 +7107,13 @@ var Cipher = {
       validar: items.filter(pSuigeVal), reclamar: items.filter(function (t) { return porReclamar(t) && (esMiSuige(t) || esGestor); }),
       comunicar: items.filter(function (t) { return abierto(t) && fase(t) !== 5 && !t.fAviso && (esMio(t) || esMiSuige(t)); }),
       enterado: items.filter(function (t) { return abierto(t) && t.fAviso && !t.fEnterado && horasEntre(t.fAviso) > (sla(t).hE != null ? sla(t).hE : 4) && (esMio(t) || esMiSuige(t)); }),
-      ige: items.filter(pIge) };
+      ige: items.filter(function (t) { return pIge(t) || pPenalIge(t); }) };
   };
   var nPend = function () { var p = pendientes(), s = {}; Object.keys(p).forEach(function (k) { p[k].forEach(function (t) { s[t.id] = 1; }); }); return Object.keys(s).length; };
   var faseTxt = function (t) {
     var f = fase(t);
     if (f === 0 && t.estado === ES.DV) return 'Devuelto a la unidad para corregir';
-    if (f === 10) return 'Cerrado' + (t.valSuige ? ' · ' + t.valSuige.toLowerCase() : '') + (t.penal === 'SI' ? ' · con penalización propuesta' : '');
+    if (f === 10) return 'Cerrado' + (t.valSuige ? ' · ' + t.valSuige.toLowerCase() : '') + (t.penal === 'SI' ? (t.penalDec ? ' · penalización: ' + t.penalDec.toLowerCase() : ' · penalización propuesta (decide IGE)') : '');
     return FASE_TXT[f] + ((f === 3) && t.suige ? ' (' + t.suige + ')' : '');
   };
   var COL_FASE = { 0: 0, 1: 1, 3: 3, 5: 4, 10: 5, 11: 2 };
@@ -7242,7 +7249,7 @@ var Cipher = {
       bloque('Abiertos: anotar la llegada del técnico y la reparación', p.unidad, '', p.unidad.length) +
       bloque('SUIGE (' + misSuiges.join(', ') + '): fuera de plazo sin reclamar · reclamar a la empresa', p.reclamar, 'Ningún parte de tus contratos está fuera de plazo sin reclamar.', misSuiges.length || esGestor) +
       bloque('SUIGE: validar la reparación y cerrar', p.validar, 'Nada pendiente de validar.', misSuiges.length) +
-      bloque('IGE: partes elevados (acuerdo marco)', p.ige, 'Nada elevado.', esIge) +
+      bloque('IGE: partes elevados (versiones anteriores) y penalizaciones propuestas por decidir', p.ige, 'Nada pendiente.', esIge) +
       bloque('DIACU (informada): partes elevados a IGE', items.filter(pDiacu), 'Nada elevado.', esDiacu && !esIge);
   }
   function filtrar() {
@@ -7929,9 +7936,11 @@ var Cipher = {
     ['ORIGEN3N', 'Number', 'Bolsa de origen (nº en M3N; vacío = la SUIGE)'], ['ORIGENNOMBRE', 'Text', 'Bolsa de origen'], ['DESTINO3N', 'Number', 'Bolsa de destino (nº en M3N; vacío = la SUIGE)'], ['DESTINONOMBRE', 'Text', 'Bolsa de destino'],
     ['IMPORTE', 'Number', 'Importe (€)'], ['REFERENCIA', 'Text', 'Referencia (nº de partida, documento…)'], ['CONCEPTOGASTO', 'Text', 'Concepto del gasto'],
     ['PARTEID', 'Number', 'Parte de avería (nº)'], ['NECESIDADID', 'Number', 'Necesidad (nº)'], ['NUMFACTURA', 'Text', 'Nº de factura'], ['FECHAFACT', 'DateTime', 'Fecha de la factura'],
-    ['REFOK', 'Text', 'Nº del OK'], ['FECHAOK', 'DateTime', 'Fecha del OK'], ['OBSMOV', 'Note', 'Observaciones'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
+    ['REFOK', 'Text', 'Nº del OK'], ['FECHAOK', 'DateTime', 'Fecha del OK'], ['OBSMOV', 'Note', 'Observaciones'],
+    ['CONCEPTOPRES', 'Text', 'Concepto presupuestario (650 / 660)'], ['ESTADOSOL', 'Text', 'Solicitud de crédito: estado'], ['RESPSOL', 'Note', 'Solicitud de crédito: respuesta de IGE'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
   var COLS_UMES = [['MANDO3N', 'Number', 'Unidad (nº en M3N)'], ['SUIGES', 'Text', 'SUIGE']];
-  var TIPOS_MOV = [['PARTIDA', 'Partida recibida (entra en la SUIGE)'], ['REPARTO', 'Reparto de la SUIGE a una unidad'], ['TRASPASO', 'Traspaso entre bolsas'], ['GASTO', 'Gasto a mano (cursos, preventivo…)'], ['FACTURA', 'Factura de una avería o necesidad']];
+  var TIPOS_MOV = [['PARTIDA', 'Partida recibida (entra en la SUIGE)'], ['REPARTO', 'Reparto de la SUIGE a una unidad'], ['TRASPASO', 'Traspaso entre bolsas'], ['GASTO', 'Gasto a mano (cursos, preventivo…)'], ['FACTURA', 'Factura de una avería o necesidad'], ['SOLICITUD', 'Solicitud de crédito a IGE (concepto 650 o 660) para una unidad']];
+  var CONCEPTOS_PRES = ['650', '660'], EST_SOL = ['PENDIENTE', 'ACEPTADA', 'RECHAZADA'];
   var CONCEPTOS_GASTO = ['MANTENIMIENTO PREVENTIVO', 'MANTENIMIENTO CORRECTIVO', 'CURSOS', 'MATERIAL', 'OTROS'];
   var EST_ECO = [['SIN EJECUTAR', '🔴', 'f6'], ['COMPROMETIDO (RC)', '🟡', 'f1'], ['FACTURADO', '🔵', 'f4'], ['PAGADO (OK)', '🟢', 'f5']];
   LP_.cred = { nombre: ECO_LISTA, cols: COLS_ECO, info: null, faltan: [], items: [], leido: false, err: '', conIge: true };
@@ -7940,7 +7949,7 @@ var Cipher = {
   function aMov(it) {
     return { id: it.Id, tipo: it.TIPOMOV || '', anio: numero(it.ANIO), fecha: it.FECHAMOV || it.Created || '', suige: it.SUIGES || '', concepto: it.Title || '',
       oId: numero(it.ORIGEN3N), oNom: it.ORIGENNOMBRE || '', dId: numero(it.DESTINO3N), dNom: it.DESTINONOMBRE || '', importe: numero(it.IMPORTE) || 0, ref: it.REFERENCIA || '', cGasto: it.CONCEPTOGASTO || '',
-      parteId: numero(it.PARTEID), necId: numero(it.NECESIDADID), factura: it.NUMFACTURA || '', fFact: it.FECHAFACT || '', refOk: it.REFOK || '', fOk: it.FECHAOK || '', obs: it.OBSMOV || '', modificado: it.Modified };
+      parteId: numero(it.PARTEID), necId: numero(it.NECESIDADID), factura: it.NUMFACTURA || '', fFact: it.FECHAFACT || '', refOk: it.REFOK || '', fOk: it.FECHAOK || '', obs: it.OBSMOV || '', cPres: it.CONCEPTOPRES || '', estSol: it.ESTADOSOL || '', respSol: it.RESPSOL || '', modificado: it.Modified };
   }
   function aUmes(it) { return { id: it.Id, uniId: numero(it.MANDO3N), nombre: it.Title || '', suige: it.SUIGES || '' }; }
   // Unidades con MESEINS: si la lista tiene unidades, solo esas dan partes y necesidades y tienen bolsa
@@ -7981,6 +7990,7 @@ var Cipher = {
     LP_.umes.items.forEach(function (u) { if (visible(u.suige)) bolsa(u.suige, u.uniId, u.nombre); });
     LP_.cred.items.filter(function (m) { return m.anio === A && visible(m.suige); }).forEach(function (m) {
       if (m.tipo === 'PARTIDA') bolsa(m.suige).entra += m.importe;
+      else if (m.tipo === 'SOLICITUD' && m.estSol === 'ACEPTADA') bolsa(m.suige, m.dId, m.dNom).entra += m.importe;
       else if (m.tipo === 'REPARTO' || m.tipo === 'TRASPASO') { bolsa(m.suige, m.tipo === 'REPARTO' ? null : m.oId, m.oNom).sale += m.importe; bolsa(m.suige, m.dId, m.dNom).entra += m.importe; }
     });
     gastosEco(A).filter(function (x) { return visible(x.suige); }).forEach(function (x) {
@@ -8028,18 +8038,19 @@ var Cipher = {
       '<div id="credMsg">' + (ef.msg || '') + '</div></div>';
     if (!L.info) return h;
     var anios = {}; anios[new Date().getFullYear()] = 1; L.items.forEach(function (m) { if (m.anio) anios[m.anio] = 1; });
-    var bs = bolsasEco(A, ef.suige), tot = bs.reduce(function (s, b) { s.entra += b.uniId ? 0 : b.entra; s.coste += b.coste; s.comp += b.comp; s.fact += b.fact; s.pag += b.pag; return s; }, { entra: 0, coste: 0, comp: 0, fact: 0, pag: 0 });
+    var bs = bolsasEco(A, ef.suige), tot = bs.reduce(function (s, b) { s.entra += 0; s.coste += b.coste; s.comp += b.comp; s.fact += b.fact; s.pag += b.pag; return s; }, { entra: 0, coste: 0, comp: 0, fact: 0, pag: 0 });
     var partidas = L.items.filter(function (m) { return m.tipo === 'PARTIDA' && m.anio === A && (!ef.suige || m.suige === ef.suige) && (esAdmin || esIge || verTodo() || misSuiges.indexOf(m.suige) >= 0); });
     // Lo que entra de verdad son las partidas (los traspasos y repartos solo mueven dinero entre bolsas)
-    tot.entra = partidas.reduce(function (s0, m) { return s0 + m.importe; }, 0);
+    var solAcep = L.items.filter(function (m) { return m.tipo === 'SOLICITUD' && m.estSol === 'ACEPTADA' && m.anio === A && (!ef.suige || m.suige === ef.suige) && (esAdmin || esIge || verTodo() || misSuiges.indexOf(m.suige) >= 0); });
+    tot.entra = partidas.concat(solAcep).reduce(function (s0, m) { return s0 + m.importe; }, 0);
     var disp = tot.entra - tot.coste, oOk = objetivoA('ok', A), pOk = pctN(tot.pag, tot.entra), pEj = pctN(tot.coste, tot.entra);
     h += '<div class="card"><div class="grid"><div><label class="lbl">Año</label>' + sel('eAnio', Object.keys(anios).sort(), String(A), String(new Date().getFullYear())) + '</div><div><label class="lbl">SUIGE</label>' + sel('eSuige', SUIGES, ef.suige, 'Todas') + '</div>' +
       '<div><label class="lbl">Situación del gasto</label>' + sel('eEstado', EST_ECO.slice(1).map(function (x, i) { return [String(i + 1), x[1] + ' ' + x[0]]; }), ef.estado, 'Todas') + '</div>' +
       '<div><label class="lbl">Buscar</label><input id="eq" type="search" value="' + esc(ef.q) + '" placeholder="Concepto, unidad, factura, N-…"></div></div></div>' +
-      '<div class="mini"><div><span class="ic az">🏦</span><div><b>' + eur2(tot.entra) + ' €</b><span>Partidas ' + A + ' (' + partidas.length + ')</span></div></div>' +
+      '<div class="mini"><div><span class="ic az">🏦</span><div><b>' + eur2(tot.entra) + ' €</b><span>Partidas ' + A + ' (' + partidas.length + ')' + (solAcep.length ? ' y créditos concedidos (' + solAcep.length + ')' : '') + '</span></div></div>' +
       '<div><span class="ic a">🟡</span><div><b>' + eur2(tot.comp) + ' €</b><span>Comprometido (RC) sin factura</span></div></div>' +
       '<div><span class="ic az">🔵</span><div><b>' + eur2(tot.fact) + ' €</b><span>Facturado, pendiente del OK</span></div></div>' +
-      '<div><span class="ic v">🟢</span><div><b>' + eur2(tot.pag) + ' €</b><span>Pagado (OK) · ' + pctTxt(pOk) + ' · objetivo hoy ' + oOk + ' % <span class="badge ' + semaf(pOk, oOk) + '">' + (pOk >= oOk ? 'cumple' : 'por debajo') + '</span></span></div></div>' +
+      '<div><span class="ic v">🟢</span><div><b>' + eur2(tot.pag) + ' €</b><span>Pagado (OK) · ' + pctTxt(pOk) + ' de lo recibido</span></div></div>' +
       '<div><span class="ic ' + (disp < 0 ? 'r' : 'v') + '">🔴</span><div><b>' + eur2(disp) + ' €</b><span>Sin ejecutar (disponible) · ejecutado ' + pctTxt(pEj) + '</span></div></div></div>';
     // Bolsas
     h += '<div class="card"><h3 style="margin-top:0">👛 Bolsas ' + A + '</h3><div class="tabla"><table class="t small"><tr><th>SUIGE</th><th>Bolsa</th><th class="n">Asignado €</th><th class="n">🟡 Comprometido €</th><th class="n">🔵 Facturado €</th><th class="n">🟢 Pagado OK €</th><th class="n">🔴 Disponible €</th><th>Avance</th></tr>' +
@@ -8048,6 +8059,16 @@ var Cipher = {
           '<td class="n">' + eur2(b.asignado) + '</td><td class="n">' + eur2(b.comp) + '</td><td class="n">' + eur2(b.fact) + '</td><td class="n">' + eur2(b.pag) + '</td><td class="n"><b class="' + (b.disp < 0 ? 'txt-bad' : '') + '">' + eur2(b.disp) + '</b>' + (b.disp < 0 ? ' ⚠' : '') + '</td><td>' + barraEco(b) + '</td></tr>';
       }).join('') : '<tr><td colspan="8" class="muted">Sin bolsas este año: anota una partida.</td></tr>') + '</table></div>' +
       '<p class="small muted" style="margin:4px 0 0">Asignado = partidas (en la bolsa de la SUIGE) o repartos y traspasos recibidos (en la de cada unidad), menos lo que sale de ella. Disponible = asignado − lo comprometido, facturado y pagado. En rojo, las bolsas que se pasan.</p></div>';
+    // Solicitudes de crédito (650 / 660): la SUIGE pide para una unidad, con su motivo; IGE acepta o rechaza
+    var sols = L.items.filter(function (m) { return m.tipo === 'SOLICITUD' && m.anio === A && (!ef.suige || m.suige === ef.suige) && (esAdmin || esIge || verTodo() || misSuiges.indexOf(m.suige) >= 0); })
+      .sort(function (a, b) { return (a.estSol === 'PENDIENTE' ? 0 : 1) - (b.estSol === 'PENDIENTE' ? 0 : 1) || String(b.fecha).localeCompare(String(a.fecha)); });
+    var decideIge = esIge || esAdmin;
+    h += '<div class="card"><h3 style="margin-top:0">📨 Solicitudes de crédito ' + A + ' <span class="small muted">· la SUIGE pide crédito del concepto 650 o 660 para una unidad; IGE lo acepta o lo rechaza</span></h3>' +
+      (sols.length ? '<div class="tabla"><table class="t small"><tr><th>Estado</th><th>SUIGE</th><th>Unidad</th><th>Concepto</th><th>Para qué y motivación</th><th class="n">Importe €</th><th>Respuesta de IGE</th><th></th></tr>' + sols.map(function (m) {
+        var pend = m.estSol === 'PENDIENTE' || !m.estSol;
+        return '<tr><td><span class="badge ' + (pend ? 'f1' : m.estSol === 'ACEPTADA' ? 'f5' : 'f6') + '">' + esc(m.estSol || 'PENDIENTE') + '</span></td><td>' + esc(m.suige) + '</td><td>' + esc(m.dNom) + '</td><td>' + esc(m.cPres) + '</td><td>' + esc(m.concepto) + (m.obs ? '<div class="muted">' + esc(texto(m.obs)) + '</div>' : '') + '</td><td class="n">' + eur2(m.importe) + '</td><td>' + esc(texto(m.respSol)) + '</td><td>' +
+          (pend && decideIge ? '<input id="solR' + m.id + '" placeholder="Respuesta (opcional)" style="min-width:9em"> <button class="small verde" data-solacep="' + m.id + '">✔ Aceptar</button> <button class="small rojo" data-solrech="' + m.id + '">✖ Rechazar</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>' : '<p class="small muted">Sin solicitudes. La SUIGE la registra con «＋ Movimiento» › Solicitud de crédito.</p>') + '</div>';
     // Gastos
     var q = sinTildes(ef.q), gs = gastosEco(A).filter(function (x) { return (!ef.suige || x.suige === ef.suige) && (!ef.estado || String(x.estado) === ef.estado) && (!q || sinTildes([x.concepto, x.unidad, x.suige].concat(x.facturas.map(function (m) { return m.factura + ' ' + m.refOk; })).join(' ')).indexOf(q) >= 0); })
       .sort(function (a, b) { return a.estado - b.estado || String(b.fecha).localeCompare(String(a.fecha)); });
@@ -8090,9 +8111,10 @@ var Cipher = {
     if (tp === 'REPARTO') h += '<div><label class="lbl req">A la unidad</label>' + bolsaSel('mvDest', ed.dId, false) + '</div>' + tx('mvConc', 'Concepto', ed.concepto, 'Reparto de la 1.ª partida');
     if (tp === 'TRASPASO') h += '<div><label class="lbl">De la bolsa</label>' + bolsaSel('mvOrig', ed.oId, true) + '</div><div><label class="lbl">A la bolsa</label>' + bolsaSel('mvDest', ed.dId, true) + '</div>' + tx('mvConc', 'Motivo / concepto', ed.concepto, 'Cursos, preventivo…');
     if (tp === 'GASTO') h += '<div><label class="lbl">Bolsa que paga</label>' + bolsaSel('mvOrig', ed.oId, true) + '</div><div><label class="lbl">Concepto del gasto</label><select id="mvCG">' + opsHtml(CONCEPTOS_GASTO, ed.cGasto) + '</select></div>' + tx('mvConc', 'Descripción', ed.concepto, 'Curso de operadores…');
+    if (tp === 'SOLICITUD') h += '<div><label class="lbl req">Para la unidad</label>' + bolsaSel('mvDest', ed.dId, false) + '</div><div><label class="lbl req">Concepto</label><select id="mvCP">' + opsHtml(CONCEPTOS_PRES, ed.cPres, 'Elegir…') + '</select></div>' + tx('mvConc', 'Para qué', ed.concepto, 'Sustitución del CCTV perimetral');
     if (tp === 'FACTURA') h += '<div style="grid-column:span 2"><label class="lbl req">De la avería o necesidad</label><select id="mvVinc">' + opsHtml(opsVinc, vinc, 'Seleccionar…') + '</select></div>' + tx('mvConc', 'Descripción', ed.concepto, 'Factura de la reparación');
     if (tp === 'GASTO' || tp === 'FACTURA') h += '</div><div class="grid">' + tx('mvFact', 'Nº de factura', ed.factura) + fe('mvFFact', 'Fecha de la factura', ed.fFact) + tx('mvRefOk', 'Nº del OK', ed.refOk, 'vacío si aún no hay OK') + fe('mvFOk', 'Fecha del OK', ed.fOk);
-    return h + '</div><label class="lbl">Observaciones</label><textarea id="mvObs">' + esc(texto(ed.obs || '')) + '</textarea>' +
+    return h + '</div><label class="lbl">' + (tp === 'SOLICITUD' ? 'Motivación (obligatoria)' : 'Observaciones') + '</label><textarea id="mvObs">' + esc(texto(ed.obs || '')) + '</textarea>' +
       '<div class="acciones"><button data-credcancelar="1">Cancelar</button><button class="prim" data-credguardar="1">💾 Guardar</button></div></div>';
   }
   // Lee el formulario como está (para cambiar de tipo o de SUIGE sin perder lo escrito)
@@ -8101,7 +8123,7 @@ var Cipher = {
     var vin = v('mvVinc'), un = function (id) { var x = Number(v(id)) || null; var u = x ? LP_.umes.items.find(function (y) { return y.uniId === x; }) : null; return [x, u ? u.nombre : '']; };
     var o = un('mvOrig'), d = un('mvDest');
     return Object.assign({}, prev, { tipo: v('mvTipo') || prev.tipo, suige: v('mvSuige'), fecha: aISO(v('mvFecha')) || prev.fecha, importe: num(v('mvImp')), concepto: v('mvConc') || prev.concepto || '', ref: v('mvRef') || (v('mvTipo') === 'PARTIDA' ? '' : prev.ref || ''),
-      oId: $('#mvOrig') ? o[0] : null, oNom: $('#mvOrig') ? o[1] : '', dId: $('#mvDest') ? d[0] : null, dNom: $('#mvDest') ? d[1] : '', cGasto: v('mvCG'),
+      oId: $('#mvOrig') ? o[0] : null, oNom: $('#mvOrig') ? o[1] : '', dId: $('#mvDest') ? d[0] : null, dNom: $('#mvDest') ? d[1] : '', cGasto: v('mvCG'), cPres: v('mvCP') || prev.cPres || '',
       parteId: /^p/.test(vin) ? Number(vin.slice(1)) : $('#mvVinc') ? null : prev.parteId, necId: /^n/.test(vin) ? Number(vin.slice(1)) : $('#mvVinc') ? null : prev.necId,
       factura: v('mvFact'), fFact: aISO(v('mvFFact')), refOk: v('mvRefOk'), fOk: aISO(v('mvFOk')), obs: v('mvObs') });
   }
@@ -8112,6 +8134,8 @@ var Cipher = {
     if (x.tipo === 'REPARTO' && !x.dId) return err('Elige la unidad que recibe el reparto.');
     if (x.tipo === 'TRASPASO' && (x.oId || null) === (x.dId || null)) return err('El traspaso tiene que ir de una bolsa a otra distinta.');
     if (x.tipo === 'FACTURA' && !x.parteId && !x.necId) return err('Elige la avería o la necesidad de la factura.');
+    if (x.tipo === 'SOLICITUD' && (!x.dId || !x.cPres || !x.obs)) return err('En la solicitud de crédito indica la unidad, el concepto (650 o 660) y la motivación.');
+    if (x.tipo === 'SOLICITUD' && !x.id) x.estSol = 'PENDIENTE';
     if (x.fOk && !x.factura && x.tipo === 'FACTURA') return err('Para dar el OK anota el nº de factura.');
     if (x.tipo === 'FACTURA') {
       var t = x.parteId ? items.find(function (y) { return y.id === x.parteId; }) : null, n = x.necId ? necs.find(function (y) { return y.id === x.necId; }) : null;
@@ -8122,7 +8146,7 @@ var Cipher = {
     if (x.refOk && !x.fOk) x.fOk = new Date().toISOString();
     var c = { __metadata: { type: LP_.cred.info.ListItemEntityTypeFullName }, Title: x.concepto, TIPOMOV: x.tipo, ANIO: anioDe(x.fecha) || anioEco(), FECHAMOV: x.fecha || new Date().toISOString(), SUIGES: x.suige,
       ORIGEN3N: x.oId || null, ORIGENNOMBRE: x.oNom || '', DESTINO3N: x.dId || null, DESTINONOMBRE: x.dNom || '', IMPORTE: x.importe, REFERENCIA: x.ref || '', CONCEPTOGASTO: x.cGasto || '',
-      PARTEID: x.parteId || null, NECESIDADID: x.necId || null, NUMFACTURA: x.factura || '', FECHAFACT: x.fFact || null, REFOK: x.refOk || '', FECHAOK: x.fOk || null, OBSMOV: x.obs || '', ModificadoPorTEXTO: yo.Title };
+      PARTEID: x.parteId || null, NECESIDADID: x.necId || null, NUMFACTURA: x.factura || '', FECHAFACT: x.fFact || null, REFOK: x.refOk || '', FECHAOK: x.fOk || null, OBSMOV: x.obs || '', CONCEPTOPRES: x.cPres || '', ESTADOSOL: x.tipo === 'SOLICITUD' ? x.estSol || 'PENDIENTE' : '', ModificadoPorTEXTO: yo.Title };
     LP_.cred.faltan.forEach(function (k) { delete c[k[0]]; });
     var nota = (x.id ? 'MODIFICADO' : 'ALTA') + ' · ' + x.tipo + ' · ' + eur2(x.importe) + ' €' + (x.fOk ? ' · OK' : x.factura ? ' · facturado' : '');
     guardarMovCuerpo(x.id, c, nota, boton).then(function () { ef.edit = null; ef.msg = '<div class="okmsg">✓ Movimiento guardado: ' + esc(x.tipo.toLowerCase()) + ' de ' + eur2(x.importe) + ' €.</div>'; render(); })
@@ -8134,6 +8158,15 @@ var Cipher = {
       d = d.d || d; c.ObservacionesDelExpediente = (d.ObservacionesDelExpediente ? d.ObservacionesDelExpediente + '\n' : '') + anotacion(nota);
       return enviarSP(u + '/items(' + id + ')', c, 'No tienes permiso para cambiar la hucha', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': (d.__metadata && d.__metadata.etag) || '*' });
     }) : enviarSP(u + '/items', Object.assign({ ObservacionesDelExpediente: anotacion(nota) }, c), 'No tienes permiso para anotar en la hucha')).then(function () { return cargarListaP('cred'); });
+  }
+  function decidirSol(id, acepta, boton) {
+    var m = LP_.cred.items.find(function (y) { return y.id === id; }); if (!m || !(esIge || esAdmin)) return;
+    var resp = ($('#solR' + id) && $('#solR' + id).value.trim()) || '';
+    if (!acepta && !resp) { ef.msg = '<div class="error">Para rechazar la solicitud escribe el motivo en «Respuesta».</div>'; render(); return; }
+    var c = { __metadata: { type: LP_.cred.info.ListItemEntityTypeFullName }, ESTADOSOL: acepta ? 'ACEPTADA' : 'RECHAZADA', RESPSOL: (resp ? resp + ' · ' : '') + yo.Title + ' · ' + fCorta(hoy()), ModificadoPorTEXTO: yo.Title };
+    guardarMovCuerpo(id, c, 'SOLICITUD DE CRÉDITO ' + (acepta ? 'ACEPTADA' : 'RECHAZADA') + ' POR IGE' + (resp ? ': ' + resp : ''), boton).then(function () {
+      ef.msg = '<div class="okmsg">✓ Solicitud ' + (acepta ? 'aceptada: el crédito entra en la bolsa de ' + esc(m.dNom) : 'rechazada') + '.</div>'; render();
+    }).catch(function (e) { if (boton) boton.disabled = false; ef.msg = '<div class="error">No se pudo guardar: ' + esc(e.message || e) + '</div>'; render(); });
   }
   // OK de una factura (desde la tabla de gastos)
   function darOk(id, boton) {
@@ -8156,7 +8189,7 @@ var Cipher = {
   function informeCred() {
     var A = anioEco(), bs = bolsasEco(A, ef.suige), gs = gastosEco(A).filter(function (x) { return !ef.suige || x.suige === ef.suige; });
     var tPart = LP_.cred.items.filter(function (m) { return m.tipo === 'PARTIDA' && m.anio === A && (!ef.suige || m.suige === ef.suige) && (esAdmin || esIge || verTodo() || misSuiges.indexOf(m.suige) >= 0); }).reduce(function (s, m) { return s + m.importe; }, 0), tCos = bs.reduce(function (s, b) { return s + b.coste; }, 0), tPag = bs.reduce(function (s, b) { return s + b.pag; }, 0);
-    var cuerpo = ESTILO_INF + '<div class="inf"><p class="nota">Año ' + A + (ef.suige ? ' · ' + esc(ef.suige) : '') + ' · partidas ' + eur2(tPart) + ' € · ejecutado (comprometido, facturado y pagado) ' + eur2(tCos) + ' € (' + pctTxt(pctN(tCos, tPart)) + ') · pagado (OK) ' + eur2(tPag) + ' € (' + pctTxt(pctN(tPag, tPart)) + '; objetivo a hoy ' + objetivoA('ok', A) + ' %) · disponible ' + eur2(tPart - tCos) + ' €.</p>' +
+    var cuerpo = ESTILO_INF + '<div class="inf"><p class="nota">Año ' + A + (ef.suige ? ' · ' + esc(ef.suige) : '') + ' · partidas ' + eur2(tPart) + ' € · ejecutado (comprometido, facturado y pagado) ' + eur2(tCos) + ' € (' + pctTxt(pctN(tCos, tPart)) + ') · pagado (OK) ' + eur2(tPag) + ' € (' + pctTxt(pctN(tPag, tPart)) + ') · disponible ' + eur2(tPart - tCos) + ' €.</p>' +
       '<h3>1. Bolsas</h3><table><tr><th>SUIGE</th><th>Bolsa</th><th>Asignado €</th><th>Comprometido €</th><th>Facturado €</th><th>Pagado OK €</th><th>Disponible €</th></tr>' +
       bs.map(function (b) { return '<tr><td>' + esc(b.suige) + '</td><td>' + esc(nomBolsa(b)) + '</td><td class="n">' + eur2(b.asignado) + '</td><td class="n">' + eur2(b.comp) + '</td><td class="n">' + eur2(b.fact) + '</td><td class="n">' + eur2(b.pag) + '</td><td class="n">' + eur2(b.disp) + '</td></tr>'; }).join('') + '</table>' +
       '<h3>2. Gastos</h3><table><tr><th>Situación</th><th>SUIGE</th><th>Bolsa</th><th>Concepto</th><th>Comprometido €</th><th>Facturado €</th><th>Facturas</th></tr>' +
@@ -8232,9 +8265,9 @@ var Cipher = {
   // pendiente de crédito, no autorizada por créditos o no corresponde, con un motivo del catálogo de Ajustes); si supera su
   // crédito o su competencia la eleva a IGE (DIACU informada). Las autorizadas se siguen hasta su ejecución y la conformidad.
   var NEC_LISTA = 'MESEINS NECESIDADES';
-  var NES = { BO: 'BORRADOR', DV: 'DEVUELTA A LA UNIDAD', SO: 'SOLICITADA', EL: 'ELEVADA A IGE', PC: 'PENDIENTE DE CREDITO', AU: 'AUTORIZADA', EJ: 'EN EJECUCION', CE: 'CERRADA' };
-  var NFASE = {}; NFASE[NES.SO] = 1; NFASE[NES.EL] = 2; NFASE[NES.PC] = 3; NFASE[NES.AU] = 4; NFASE[NES.EJ] = 5; NFASE[NES.CE] = 10;
-  var NFASE_TXT = { 0: 'Borrador (sin enviar)', 1: 'En la SUIGE: valorar y responder', 2: 'Elevada a IGE', 3: 'Pendiente de crédito', 4: 'Autorizada: pendiente de ejecutar', 5: 'En ejecución', 10: 'Cerrada' };
+  var NES = { BO: 'BORRADOR', DV: 'DEVUELTA A LA UNIDAD', SO: 'SOLICITADA', EL: 'ELEVADA A IGE', PC: 'PENDIENTE DE CREDITO', AU: 'AUTORIZADA', EJ: 'EN EJECUCION', ED: 'EJECUTADA', CE: 'CERRADA' };
+  var NFASE = {}; NFASE[NES.SO] = 1; NFASE[NES.EL] = 2; NFASE[NES.PC] = 3; NFASE[NES.AU] = 4; NFASE[NES.EJ] = 5; NFASE[NES.ED] = 6; NFASE[NES.CE] = 10;
+  var NFASE_TXT = { 0: 'Borrador (sin enviar)', 1: 'En la SUIGE: valorar y responder', 2: 'Elevada a IGE', 3: 'Pendiente de crédito', 4: 'Autorizada: pendiente de ejecutar', 5: 'En ejecución', 6: 'Ejecutada: la SUIGE da la conformidad', 10: 'Cerrada' };
   var NRESOL = ['AUTORIZADA', 'AUTORIZADA PARCIALMENTE / CON CONDICIONES', 'PENDIENTE DE CRÉDITO', 'NO AUTORIZADA POR CRÉDITOS', 'NO CORRESPONDE'];
   var CANALES = ['MENSAJERÍA CLASIFICADA', 'SMD / REGISTRO OFICIAL', 'CORREO OFICIAL EN PAPEL', 'OTRO'];
   var COLS_NEC = [['ESTADO', 'Text', 'Estado'], ['MANDO1N', 'Number', 'Mando de 1.er nivel (nº)'], ['MANDO2N', 'Number', 'Mando de 2.º nivel (nº)'], ['MANDO3N', 'Number', 'Unidad (nº en M3N)'],
@@ -8247,7 +8280,7 @@ var Cipher = {
     ['REFRESPUESTA', 'Text', 'Referencia de la respuesta por vía confidencial'], ['FECHARESPUESTA', 'DateTime', 'Respondida el'],
     ['FECHAELEVADO', 'DateTime', 'Elevada a IGE el'], ['MOTIVOELEVADO', 'Note', 'Motivo de la elevación'], ['RESOLUCIONIGE', 'Text', 'Resolución de IGE'], ['OBSIGE', 'Note', 'Observaciones de IGE'],
     ['INFORMEDIACU', 'Text', 'Informe DIACU'], ['OBSDIACU', 'Note', 'Observaciones DIACU'],
-    ['EMPRESA', 'Text', 'Empresa que la ejecuta'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['IMPORTEAUT', 'Number', 'Importe autorizado (€)'],
+    ['EMPRESA', 'Text', 'Empresa que la ejecuta'], ['CONTRATOID', 'Number', 'Contrato (nº en MESEINS CONTRATOS)'], ['IMPORTEAUT', 'Number', 'Importe autorizado (€)'], ['PARTEAUT', 'Note', 'Autorizada parcialmente: qué parte se autoriza'], ['EJECUTADANOTA', 'Note', 'La unidad informa de la ejecución'],
     ['FECHAINICIOEJEC', 'DateTime', 'Inicio de la ejecución'], ['FECHAPREVISTA', 'DateTime', 'Fin previsto'], ['FECHAFIN', 'DateTime', 'Fin de la ejecución'], ['CONFORMIDAD', 'Text', 'Conformidad de la unidad'],
     ['OBSEJECUCION', 'Note', 'Seguimiento de la ejecución'], ['FECHACIERRE', 'DateTime', 'Cerrada el'],
     ['SUPERVISION', 'Text', 'Supervisión de la SUIGE'], ['FECHASUPERV', 'DateTime', 'Supervisada el'], ['SUPERVISOR', 'Text', 'Supervisada por'], ['OBSSUPERV', 'Note', 'Supervisión: observaciones'], ['FECHAINIPREV', 'DateTime', 'Inicio previsto (planificación)'], ['FECHAPRIMRESP', 'DateTime', 'Primera respuesta'], ['ORDENPRIO', 'Number', 'Orden de prioridad'], ['COMUNICADAEMP', 'DateTime', 'Comunicada a la empresa'], ['REFAUTORIZACION', 'Text', 'Referencia de la autorización'], ['COMUNICACIONES', 'Note', 'Comunicaciones con la empresa'], ['ObservacionesDelExpediente', 'Note', 'Historial'], ['ModificadoPorTEXTO', 'Text', 'Modificado por']];
@@ -8259,7 +8292,7 @@ var Cipher = {
       titulo: it.TITULONEC || it.Title || '', medio: it.MEDIO || '', ubicacion: it.UBICACION || '', cantidad: it.CANTIDAD || '', prioUni: it.PRIORIDADUNIDAD || '', justif: it.JUSTIFICACION || '', importeEst: numero(it.IMPORTEEST),
       refConf: it.REFCONFIDENCIAL || '', fSalida: it.FECHASALIDA || '', canal: it.CANAL || '', prio: it.PRIORIDADSUIGE || '', resolucion: it.RESOLUCION || '', motivo: it.MOTIVORES || '', obsSuige: it.OBSSUIGE || '',
       refResp: it.REFRESPUESTA || '', fResp: it.FECHARESPUESTA || '', fElevado: it.FECHAELEVADO || '', motivoElev: it.MOTIVOELEVADO || '', resIge: it.RESOLUCIONIGE || '', obsIge: it.OBSIGE || '',
-      infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '', empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), importeAut: numero(it.IMPORTEAUT),
+      infDiacu: it.INFORMEDIACU || '', obsDiacu: it.OBSDIACU || '', parteAut: it.PARTEAUT || '', ejecNota: it.EJECUTADANOTA || '', empresa: it.EMPRESA || '', contratoId: numero(it.CONTRATOID), importeAut: numero(it.IMPORTEAUT),
       fIniEjec: it.FECHAINICIOEJEC || '', fPrevista: it.FECHAPREVISTA || '', fIniPrev: it.FECHAINIPREV || '', superv: it.SUPERVISION || '', fSuperv: it.FECHASUPERV || '', supervisor: it.SUPERVISOR || '', obsSuperv: it.OBSSUPERV || '',  fPrimResp: it.FECHAPRIMRESP || '', fFin: it.FECHAFIN || '', conformidad: it.CONFORMIDAD || '', obsEjec: it.OBSEJECUCION || '', fCierre: it.FECHACIERRE || '', orden: numero(it.ORDENPRIO), fComEmp: it.COMUNICADAEMP || '', refAut: it.REFAUTORIZACION || '', comunicaciones: it.COMUNICACIONES || '',
       creado: it.Created, modificado: it.Modified, adjuntos: !!it.Attachments, resp: persona(it.ResponsableDeLaInformacion), autor: persona(it.Author), editor: it.Editor && it.Editor.Title, suigesCampo: it.SUIGES || '' };
     n.suige = normSuige(n.cadena[1]) || normSuige(n.suigesCampo); n.unidad = n.cadena[2] || '';
@@ -8288,7 +8321,7 @@ var Cipher = {
   var necMia = function (n) { return soy(n.resp) || soy(n.autor); };
   var necMiSuige = function (n) { return !!n.suige && misSuiges.indexOf(n.suige) >= 0; };
   var nTxt = function (n) { var f = nfase(n); if (f === 0 && n.estado === NES.DV) return 'Devuelta a la unidad para corregir'; if (f === 10) return 'Cerrada' + (n.resolucion ? ' · ' + n.resolucion.toLowerCase() : ''); return NFASE_TXT[f] + (f === 1 && n.suige ? ' (' + n.suige + ')' : ''); };
-  var nColor = { 0: 'f0', 1: 'f1', 2: 'f4', 3: 'f3', 4: 'f2', 5: 'f3', 10: 'f5' };
+  var nColor = { 0: 'f0', 1: 'f1', 2: 'f4', 3: 'f3', 4: 'f2', 5: 'f3', 6: 'f1', 10: 'f5' };
   var badgeNec = function (n) { var f = nfase(n); return '<span class="badge ' + (f === 0 && n.estado === NES.DV ? 'f6' : nColor[f]) + '">' + esc(nTxt(n)) + '</span>'; };
   var colResN = function (r) { return /^AUTORIZADA$/.test(r) ? 'f5' : /PARCIAL/.test(r) ? 'f1' : /PENDIENTE/.test(r) ? 'f3' : r ? 'f6' : 'f0'; };
   // Plazos de las necesidades (17/12/2026). El control empieza en la fecha de la petición: la de salida del mensaje por vía
@@ -8332,10 +8365,14 @@ var Cipher = {
   var pNSuige = function (n) { var f = nfase(n); return (f === 1 || f === 3) && (necMiSuige(n) || esGestor); };
   var pNIge = function (n) { return nfase(n) === 2 && esIge; };
   var pNDiacu = function (n) { return nfase(n) === 2 && esDiacu; };
-  var pNEjec = function (n) { var f = nfase(n); return (f === 4 || f === 5) && (necMiSuige(n) || esGestor || (f === 5 && necMia(n))); };
+  var pNEjec = function (n) { var f = nfase(n); return (f === 4 || f === 5) && (necMiSuige(n) || esGestor || (f === 5 && (necMia(n) || necDeMiUnidad(n)))); };
+  var necDeMiUnidad = function (n) { return !!uuInfo && misUnidades.some(function (u) { return u.id === n.mandoIds[2]; }); };
+  // 21/12/2026: la unidad informa de que la empresa lo ha ejecutado; la conformidad la da la SUIGE (supervisión u otros medios)
+  var pNConf = function (n) { return nfase(n) === 6 && (necMiSuige(n) || esGestor); };
+  var pNInfIge = function (n) { var f = nfase(n); return f >= 1 && f <= 10 && f !== 2 && (necMiSuige(n) || esGestor); };
   var pNBorrador = function (n) { return nfase(n) === 0 && (necMia(n) || esGestor); };
   var pNReabrir = function (n) { return nfase(n) === 10 && (necMiSuige(n) || esIge || esGestor); };
-  var nPendNec = function () { return necs.filter(function (n) { return (nfase(n) === 0 && necMia(n)) || pNSuige(n) || pNIge(n) || (nfase(n) === 5 && necMia(n) && !n.fFin) || (nfase(n) === 4 && necMiSuige(n)); }).length; };
+  var nPendNec = function () { return necs.filter(function (n) { return (nfase(n) === 0 && necMia(n)) || pNSuige(n) || pNIge(n) || (nfase(n) === 5 && necMia(n) && !n.fFin) || (nfase(n) === 4 && necMiSuige(n)) || pNConf(n); }).length; };
   function tarjetaNec(n, extra) {
     return '<div class="card inc' + (n.estado === NES.DV || necIncumple(n) ? ' alta' : '') + '" data-nid="' + n.id + '"><div class="tit">N-' + n.id + ' · ' + esc(n.unidad || 'Unidad') + ' · ' + esc(n.titulo || 'Necesidad') + '</div><div class="meta">' +
       badgeNec(n) + (n.suige ? '<span class="badge rol">' + esc(n.suige) + '</span>' : '') + (n.prio || n.prioUni ? '<span class="badge ' + (/^1/.test(n.prio || n.prioUni) ? 'f6' : 'f0') + '">' + esc(n.prio ? 'Prioridad ' + n.prio : 'Pide ' + n.prioUni) + '</span>' : '') +
@@ -8369,7 +8406,7 @@ var Cipher = {
       '<div data-nfase="10"><span class="ic v">✅</span><div><b>' + c(function (n) { return nfase(n) === 10; }) + '</b><span>Cerradas · ' + aut.length + ' autorizadas</span></div></div>' +
       '<div data-nfase="incumple"><span class="ic r">⚠</span><div><b>' + c(necIncumple) + '</b><span>Con plazo incumplido' + (c(necIncumple) ? ' · ' + necs.reduce(function (t, n) { return t + necRetraso(n); }, 0) + ' días en total' : '') + '</span></div></div></div>' +
       '<div class="card"><div class="grid"><div><label class="lbl">Buscar en todos los campos</label><input id="nq" type="search" value="' + esc(nf.q) + '" placeholder="Unidad, N-nº, medio, referencia, motivo…"></div>' +
-      '<div><label class="lbl">Situación</label>' + sel('nFase', [['abiertas', 'Abiertas'], ['incumple', '⚠ Con plazo incumplido'], ['supervisar', '👁 Instaladas pendientes de supervisar']].concat([0, 1, 2, 3, 4, 5, 10].map(function (x) { return [String(x), NFASE_TXT[x]]; })), nf.fase, 'Todas') + '</div>' +
+      '<div><label class="lbl">Situación</label>' + sel('nFase', [['abiertas', 'Abiertas'], ['incumple', '⚠ Con plazo incumplido'], ['supervisar', '👁 Instaladas pendientes de supervisar']].concat([0, 1, 2, 3, 4, 5, 6, 10].map(function (x) { return [String(x), NFASE_TXT[x]]; })), nf.fase, 'Todas') + '</div>' +
       '<div><label class="lbl">SUIGE</label>' + sel('nSuige', SUIGES, nf.suige, 'Todas') + '</div><div><label class="lbl">Resolución</label>' + sel('nResol', NRESOL.concat(['(sin resolver)']), nf.resol, 'Todas') + '</div>' +
       '<div><label class="lbl">Año</label>' + sel('nAnio', anioOps, nf.anio, 'Todos') + '</div><div><label class="lbl">Agrupar por</label>' + sel('nAgr', AGR_NEC, nf.agr, 'Sin agrupar (lista)') + '</div><div><label class="lbl">Orden</label>' + sel('nOrden', [['prio', 'Por prioridad asignada']], nf.orden, 'Más recientes primero') + '</div></div></div>' +
       '<div class="sec"><span>Necesidades' + (nf.agr ? ' agrupadas' : '') + '</span><span>' + ls.length + '</span></div>' + (nf.agr ? htmlGrupos(agrupar(ls, claveNec[nf.agr] || claveNec.mes, nf.agr === 'mes'), colsNec, function (n) { return tarjetaNec(n); }, true) :
@@ -8490,7 +8527,10 @@ var Cipher = {
       elevada: { a: dest.ige, cc: dest.suige, mas: [dest.diacu], unidad: true, asunto: 'MESEINS · NECESIDAD ELEVADA A IGE · ' + ref, intro: 'LA ' + (n.suige || 'SUIGE') + ' ELEVA LA NECESIDAD A IGE PARA SU RESOLUCIÓN. DIACU RECIBE COPIA PARA SU INFORMACIÓN.' },
       resIge: { a: dest.suige, cc: dest.diacu, unidad: true, asunto: 'MESEINS · IGE RESUELVE LA NECESIDAD: ' + (n.resIge || '') + ' · ' + ref, intro: 'IGE HA RESUELTO LA NECESIDAD ELEVADA: ' + (n.resIge || '') + (n.motivo ? ' (' + n.motivo + ')' : '') + '.' },
       ejecucion: { a: [], cc: dest.suige, unidad: true, asunto: 'MESEINS · NECESIDAD EN EJECUCIÓN · ' + ref, intro: 'LA NECESIDAD AUTORIZADA ESTÁ EN EJECUCIÓN' + (n.empresa ? ' POR ' + n.empresa : '') + (n.fPrevista ? '. FIN PREVISTO: ' + fhTxt(n.fPrevista) : '') + '. AL TERMINAR, LA UNIDAD DEBE DAR SU CONFORMIDAD.' },
-      finalizada: { a: dest.suige, cc: [], asunto: 'MESEINS · NECESIDAD EJECUTADA Y CERRADA · ' + ref, intro: 'LA UNIDAD HA DADO SU CONFORMIDAD (' + (n.conformidad || '') + '). LA NECESIDAD QUEDA CERRADA.' },
+      ejecutada: { a: dest.suige, cc: [], asunto: 'MESEINS · NECESIDAD EJECUTADA: DAR LA CONFORMIDAD · ' + ref, intro: 'LA UNIDAD INFORMA DE QUE LA EMPRESA HA EJECUTADO LA NECESIDAD. LA SUIGE DEBE DAR LA CONFORMIDAD (SUPERVISIÓN U OTROS MEDIOS).' },
+      noConforme: { a: [], cc: dest.suige, unidad: true, asunto: 'MESEINS · NECESIDAD NO CONFORME: SIGUE EN EJECUCIÓN · ' + ref, intro: 'LA SUIGE NO DA LA CONFORMIDAD A LA EJECUCIÓN. LA NECESIDAD VUELVE A «EN EJECUCIÓN».' },
+      infIge: { a: dest.ige, cc: dest.diacu, asunto: 'MESEINS · INFORMACIÓN A IGE · NECESIDAD · ' + ref, intro: 'LA ' + (n.suige || 'SUIGE') + ' INFORMA A IGE (ANALISTA). LA NECESIDAD SIGUE EN LA SUIGE.' },
+      finalizada: { a: [], cc: dest.suige, unidad: true, asunto: 'MESEINS · NECESIDAD EJECUTADA Y CERRADA (CONFORMIDAD DE LA SUIGE) · ' + ref, intro: 'LA SUIGE HA DADO SU CONFORMIDAD (' + (n.conformidad || '') + '). LA NECESIDAD QUEDA CERRADA.' },
       devuelta: { a: [], cc: [], unidad: true, asunto: 'MESEINS · NECESIDAD DEVUELTA PARA CORREGIR · ' + ref, intro: 'LA SUIGE HA DEVUELTO LA NECESIDAD A LA UNIDAD. CORRÍJALA Y VUELVA A ENVIARLA.' },
       diacuNota: { a: dest.ige, cc: [], asunto: 'MESEINS · INFORME DE DIACU · ' + ref, intro: 'DIACU HA AÑADIDO SU INFORME A LA NECESIDAD ELEVADA.' },
       reabierta: { a: dest.suige, cc: [], unidad: true, asunto: 'MESEINS · NECESIDAD REABIERTA · ' + ref, intro: 'LA NECESIDAD SE HA REABIERTO.' }
@@ -8562,14 +8602,24 @@ var Cipher = {
       '<div><label class="lbl">Resolución</label><select id="nvRes">' + opsHtml(NRESOL, f === 3 ? '' : n.resolucion) + '</select></div>' +
       '<div><label class="lbl">Motivo (obligatorio si no se autoriza del todo)</label><select id="nvMot">' + opsHtml(motivosNec(), n.motivo) + '</select></div>' +
       '<div><label class="lbl">Importe autorizado (€)</label><input type="number" id="nvImp" value="' + esc(n.importeAut || n.importeEst || '') + '"></div>' +
+      '<div style="grid-column:1/-1"><label class="lbl">Si se autoriza parcialmente: qué parte del proyecto se autoriza (y qué no)</label><textarea id="nvParte" style="min-height:3em">' + esc(texto(n.parteAut)) + '</textarea></div>' +
       '<div><label class="lbl">Referencia de la respuesta por vía confidencial</label><input id="nvRefResp" value="' + esc(n.refResp) + '"></div>' +
       '<div><label class="lbl">Planificación: inicio previsto (si se autoriza)</label><input type="date" id="nvIniPrev" value="' + esc(fechaSP(n.fIniPrev)) + '"></div>' +
       '<div><label class="lbl">Planificación: fin previsto</label><input type="date" id="nvFinPrev" value="' + esc(fechaSP(n.fPrevista)) + '"></div></div>' +
       '<p class="small muted" style="margin:2px 0">Sin planificación, el plazo para empezar es de ' + plazoN('necDiasIni') + ' días desde la autorización y el de ejecución de ' + plazoN('necDiasEjec') + ' días desde el inicio (Ajustes).</p>' +
       obs('nvObs', 'Observaciones (sin datos clasificados)', texto(n.obsSuige)) + '<div class="acciones"><button class="verde" data-nacc="responder">Responder a la unidad</button>' +
       '<button class="rojo" data-nacc="nocorresponde" title="Se cierra y se avisa a la unidad; motivo del catálogo u observación obligatoria">✖ Rechazar: no corresponde</button></div>' +
-      '<details><summary class="small" style="cursor:pointer"><b>Elevar a IGE</b> (supera el crédito o la competencia de la SUIGE) · <b>devolver a la unidad</b></summary>' + obs('nvElev', 'Motivo de la elevación o de la devolución') +
-      '<div class="acciones"><button class="rojo" data-nacc="elevar">🏛️ Elevar a IGE</button><button class="ambar" data-nacc="devolver">↩ Devolver a la unidad</button></div></details></div>';
+      '<details><summary class="small" style="cursor:pointer"><b>Devolver a la unidad</b> para corregir</summary>' + obs('nvElev', 'Motivo de la devolución') +
+      '<div class="acciones"><button class="ambar" data-nacc="devolver">↩ Devolver a la unidad</button></div></details></div>';
+    if (pNInfIge(n)) h += '<details class="panel"><summary class="small" style="cursor:pointer"><b>ℹ Informar a IGE</b> (analista: recibe la información, la necesidad sigue en la SUIGE)' + (n.fElevado ? ' · última: ' + esc(fCorta(fechaSP(n.fElevado))) : '') + '</summary>' + obs('nvInfIge', 'Qué se informa') +
+      '<div class="acciones"><button data-nacc="informarIge">ℹ Informar a IGE</button></div></details>';
+    if (n.parteAut) h += '<div class="campo"><b>Autorizada parcialmente: parte autorizada</b><div class="texto">' + aHtml(texto(n.parteAut)) + '</div><div class="small muted">Lo no autorizado puede pedirse de nuevo como necesidad nueva.</div></div>';
+    if (n.ejecNota && f >= 6) h += '<div class="campo"><b>La unidad informa de la ejecución</b><div class="texto">' + aHtml(texto(n.ejecNota)) + '</div></div>';
+    if (pNConf(n)) h += '<div class="panel turno"><h3>Conformidad de la SUIGE (' + esc(n.suige) + ')</h3><p class="small">La unidad informa de que la empresa la ha ejecutado' + (n.fFin ? ' el ' + esc(fhTxt(n.fFin)) : '') + '. Revisa el parte firmado en «Documentos» y da la conformidad.</p><div class="grid">' +
+      '<div><label class="lbl">Conformidad</label><select id="nvConfS">' + opsHtml(CONFORMIDADES, '', 'Elegir…') + '</select></div>' +
+      '<div><label class="lbl">Cómo se ha comprobado</label><select id="nvMedio">' + opsHtml(SUPERVISIONES, '', 'Elegir…') + '</select></div>' +
+      '<div><label class="lbl">Fecha</label><input type="date" id="nvFConf" value="' + esc(hoy()) + '"></div></div>' + obs('nvObsConf', 'Observaciones (lo comprobado, deficiencias…)') +
+      '<div class="acciones"><button class="verde" data-nacc="conformidad">✔ Dar la conformidad y cerrar</button></div><p class="small muted">«No conforme» la devuelve a «en ejecución».</p></div>';
     if (pNIge(n)) h += '<div class="panel turno"><h3>IGE: resolver la necesidad elevada</h3>' + (n.motivoElev ? '<div class="campo"><b>Motivo de la elevación</b><div class="texto">' + aHtml(texto(n.motivoElev)) + '</div></div>' : '') + '<div class="grid">' +
       '<div><label class="lbl">Resolución</label><select id="nvResIge">' + opsHtml(NRESOL, n.resIge) + '</select></div><div><label class="lbl">Motivo</label><select id="nvMotIge">' + opsHtml(motivosNec(), n.motivo) + '</select></div>' +
       '<div><label class="lbl">Importe autorizado (€)</label><input type="number" id="nvImpIge" value="' + esc(n.importeAut || n.importeEst || '') + '"></div><div><label class="lbl">Referencia de la respuesta por vía confidencial</label><input id="nvRefIge" value="' + esc(n.refResp) + '"></div>' +
@@ -8580,17 +8630,17 @@ var Cipher = {
     if (pNEjec(n)) h += '<div class="panel turno"><h3>' + (f === 4 ? 'Autorizada: iniciar la ejecución' : 'En ejecución: seguimiento y fin') + '</h3><div class="grid">' +
       (f === 4 ? '<div><label class="lbl">Empresa</label><select id="nvEmp">' + opsHtml(empresasCat(n.empresa), n.empresa) + '</select></div><div><label class="lbl">Contrato</label><select id="nvCont">' + opsHtml(contratos.map(function (k) { return [String(k.id), nombreCont(k)]; }), n.contratoId ? String(n.contratoId) : '', '(ninguno)') + '</select></div>' +
         '<div><label class="lbl">Inicio de la ejecución</label><input type="datetime-local" id="nvIni" value="' + esc(fhLocal(new Date().toISOString())) + '"></div><div><label class="lbl">Fin previsto</label><input type="date" id="nvPrev" value="' + esc(fechaSP(n.fPrevista)) + '"></div>' :
-        '<div><label class="lbl">Instalada / terminada el</label><input type="datetime-local" id="nvFin"></div><div><label class="lbl">Conformidad de la unidad</label><select id="nvConf">' + opsHtml(CONFORMIDADES, n.conformidad) + '</select></div>') + '</div>' +
-      obs('nvEjec', f === 4 ? 'Observaciones' : 'Seguimiento (sin datos clasificados)') + '<div class="acciones">' + (f === 4 ? '<button class="verde" data-nacc="iniciar">▶ Iniciar la ejecución (aviso a la unidad)</button>' : '<button data-nacc="seguimiento">💾 Anotar el seguimiento</button><button class="verde" data-nacc="finalizar">✔ La empresa lo ha instalado: cerrar con la conformidad</button>') + '</div></div>';
+        '<div><label class="lbl">Ejecutada por la empresa el</label><input type="datetime-local" id="nvFin"></div><div><label class="lbl">Parte de trabajo firmado, acta… (adjuntar)</label><input type="file" id="nvFirmado" multiple></div>') + '</div>' +
+      obs('nvEjec', f === 4 ? 'Observaciones' : 'Seguimiento (sin datos clasificados)') + '<div class="acciones">' + (f === 4 ? '<button class="verde" data-nacc="iniciar">▶ Iniciar la ejecución (aviso a la unidad)</button>' : '<button data-nacc="seguimiento">💾 Anotar el seguimiento</button><button class="verde" data-nacc="finalizar">✔ La empresa lo ha ejecutado: informar a la SUIGE</button>') + '</div></div>';
     if (pNReabrir(n)) h += '<div class="panel"><h3>Cerrada</h3><label class="lbl">Motivo para reabrir</label><textarea id="nvReabrir"></textarea><div class="acciones"><button data-nacc="reabrir">↺ Reabrir</button></div></div>';
     if (!h) h = '<div class="panel"><h3>Situación</h3><p class="small">' + esc(nTxt(n)) + '.</p></div>';
     return h + '<div id="nAccMsg"></div>';
   }
   function accionNec(n, a, boton) {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, msg = function (cls, t) { var el = $('#nAccMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + t + '</div>'; };
-    var P = { supervisar: pSupNec, responder: pNSuige, nocorresponde: pNSuige, elevar: pNSuige, devolver: pNSuige, resolverIge: pNIge, diacu: pNDiacu, iniciar: pNEjec, seguimiento: pNEjec, finalizar: pNEjec, reabrir: pNReabrir };
+    var P = { supervisar: pSupNec, responder: pNSuige, nocorresponde: pNSuige, elevar: function () { return false; }, informarIge: pNInfIge, conformidad: pNConf, devolver: pNSuige, resolverIge: pNIge, diacu: pNDiacu, iniciar: pNEjec, seguimiento: pNEjec, finalizar: pNEjec, reabrir: pNReabrir };
     if (!P[a] || !P[a](n)) return msg('error', 'No te corresponde esta acción en la situación actual.');
-    var c = {}, nota = '', correo = null, txt = '', ok = '', ahora = new Date().toISOString();
+    var c = {}, nota = '', correo = null, txt = '', ok = '', ahora = new Date().toISOString(), archivos = [];
     var estadoDe = function (r) { return /^AUTORIZADA/.test(r) ? NES.AU : /PENDIENTE/.test(r) ? NES.PC : NES.CE; };
     if (a === 'supervisar') {
       var sp = datosSup(); if (!sp) return msg('error', 'Elige cómo se ha supervisado.');
@@ -8604,12 +8654,23 @@ var Cipher = {
       var r = v('nvRes'); if (!r) return msg('error', 'Elige la resolución.');
       if (v('nvIniPrev') && v('nvFinPrev') && v('nvFinPrev') < v('nvIniPrev')) return msg('error', 'El fin previsto es anterior al inicio previsto.');
       if (r !== 'AUTORIZADA' && !v('nvMot')) return msg('error', 'Elige el motivo (catálogo de Ajustes).');
+      if (/PARCIAL/.test(r) && !v('nvParte')) return msg('error', 'Indica qué parte del proyecto se autoriza.');
       txt = v('nvObs');
-      Object.assign(c, { PRIORIDADSUIGE: v('nvPrio'), RESOLUCION: r, MOTIVORES: r === 'AUTORIZADA' ? '' : v('nvMot'), OBSSUIGE: txt, REFRESPUESTA: v('nvRefResp'), FECHARESPUESTA: ahora, IMPORTEAUT: v('nvImp') ? Number(v('nvImp')) : null, ESTADO: estadoDe(r) });
+      Object.assign(c, { PRIORIDADSUIGE: v('nvPrio'), RESOLUCION: r, MOTIVORES: r === 'AUTORIZADA' ? '' : v('nvMot'), OBSSUIGE: txt, REFRESPUESTA: v('nvRefResp'), FECHARESPUESTA: ahora, IMPORTEAUT: v('nvImp') ? Number(v('nvImp')) : null, PARTEAUT: /PARCIAL/.test(r) ? v('nvParte') : '', ESTADO: estadoDe(r) });
       if (/^AUTORIZADA/.test(r)) Object.assign(c, { FECHAINIPREV: aISO(v('nvIniPrev')), FECHAPREVISTA: aISO(v('nvFinPrev')) });
       if (!n.fPrimResp) c.FECHAPRIMRESP = ahora;
       if (c.ESTADO === NES.CE) c.FECHACIERRE = ahora;
       correo = 'respuesta'; nota = 'RESPUESTA DE ' + n.suige + ': ' + r + (c.MOTIVORES ? ' (' + c.MOTIVORES + ')' : '') + ' · prioridad ' + (v('nvPrio') || '—'); ok = 'Respuesta enviada a la unidad: ' + r.toLowerCase() + '.';
+    } else if (a === 'informarIge') {
+      txt = v('nvInfIge'); if (!txt) return msg('error', 'Escribe qué informas a IGE.');
+      Object.assign(c, { FECHAELEVADO: ahora, MOTIVOELEVADO: (n.motivoElev ? n.motivoElev + '\n' : '') + fHora(new Date()) + ' · ' + txt.replace(/\n+/g, ' ') }); correo = 'infIge'; nota = 'INFORMADA A IGE POR ' + n.suige + ': ' + txt; ok = 'IGE y DIACU informadas; la necesidad sigue en la SUIGE.';
+    } else if (a === 'conformidad') {
+      if (!v('nvConfS') || !v('nvMedio')) return msg('error', 'Elige la conformidad y cómo se ha comprobado.');
+      txt = v('nvObsConf'); var noConf = v('nvConfS') === 'NO CONFORME';
+      if (noConf && !txt) return msg('error', 'Explica en observaciones por qué no es conforme.');
+      Object.assign(c, { CONFORMIDAD: v('nvConfS'), SUPERVISION: v('nvMedio'), FECHASUPERV: aISO(v('nvFConf')) || ahora, SUPERVISOR: yo.Title, OBSSUPERV: txt, ESTADO: noConf ? NES.EJ : NES.CE, FECHACIERRE: noConf ? null : ahora });
+      correo = noConf ? 'noConforme' : 'finalizada'; nota = 'CONFORMIDAD DE ' + n.suige + ': ' + v('nvConfS') + ' · ' + v('nvMedio') + (txt ? ' · ' + txt : '') + (noConf ? ' · VUELVE A EN EJECUCIÓN' : ' · NECESIDAD CERRADA');
+      ok = noConf ? 'No conforme: vuelve a «en ejecución» y se avisa a la unidad.' : 'Conformidad registrada: necesidad cerrada.';
     } else if (a === 'elevar' || a === 'devolver') {
       txt = v('nvElev'); if (!txt) return msg('error', 'Escribe el motivo.');
       if (a === 'elevar') { Object.assign(c, { ESTADO: NES.EL, FECHAELEVADO: ahora, MOTIVOELEVADO: txt, PRIORIDADSUIGE: v('nvPrio') || n.prio }); correo = 'elevada'; nota = 'ELEVADA A IGE POR ' + n.suige + ': ' + txt; ok = 'Elevada a IGE; DIACU informada.'; }
@@ -8635,9 +8696,10 @@ var Cipher = {
       txt = v('nvEjec'); if (!txt) return msg('error', 'Escribe el seguimiento.');
       c.OBSEJECUCION = (n.obsEjec ? n.obsEjec + '\n' : '') + fHora(ahora) + ' · ' + yo.Title + ' · ' + txt; nota = 'Seguimiento de la ejecución: ' + txt; ok = 'Seguimiento anotado.';
     } else if (a === 'finalizar') {
-      if (!v('nvFin') || !v('nvConf')) return msg('error', 'Indica cuándo terminó y la conformidad de la unidad.');
-      txt = v('nvEjec'); Object.assign(c, { FECHAFIN: aISO(v('nvFin')), CONFORMIDAD: v('nvConf'), ESTADO: NES.CE, FECHACIERRE: ahora, OBSEJECUCION: (n.obsEjec ? n.obsEjec + '\n' : '') + (txt ? fHora(ahora) + ' · ' + txt : '') });
-      correo = 'finalizada'; nota = 'INSTALADA POR LA EMPRESA · ' + v('nvConf') + ' · NECESIDAD CERRADA (pendiente de la supervisión de la SUIGE)'; ok = 'Ejecutada y cerrada.';
+      if (!v('nvFin')) return msg('error', 'Indica cuándo la ejecutó la empresa.');
+      archivos = $('#nvFirmado') ? Array.prototype.slice.call($('#nvFirmado').files || []) : [];
+      txt = v('nvEjec'); Object.assign(c, { FECHAFIN: aISO(v('nvFin')), ESTADO: NES.ED, EJECUTADANOTA: txt, OBSEJECUCION: (n.obsEjec ? n.obsEjec + '\n' : '') + (txt ? fHora(ahora) + ' · ' + txt : '') });
+      correo = 'ejecutada'; nota = 'EJECUTADA POR LA EMPRESA (informa ' + yo.Title + ')' + (archivos.length ? ' · adjunta ' + archivos.map(function (f) { return f.name; }).join(', ') : '') + ' · PENDIENTE DE LA CONFORMIDAD DE ' + (n.suige || 'LA SUIGE'); ok = 'Ejecución informada: la SUIGE dará la conformidad.';
     } else if (a === 'reabrir') {
       txt = v('nvReabrir'); if (!txt) return msg('error', 'Escribe el motivo.');
       Object.assign(c, { ESTADO: /^AUTORIZADA/.test(n.resolucion) ? (n.fIniEjec ? NES.EJ : NES.AU) : NES.SO, FECHACIERRE: null }); correo = 'reabierta'; nota = 'REABIERTA: ' + txt; ok = 'Reabierta.';
@@ -8648,7 +8710,7 @@ var Cipher = {
       var cuerpo = Object.assign({ __metadata: { type: necInfo.ListItemEntityTypeFullName }, ObservacionesDelExpediente: (x.datos.ObservacionesDelExpediente ? x.datos.ObservacionesDelExpediente + '\n' : '') + anotacion(nota), ModificadoPorTEXTO: yo.Title }, c);
       necFaltan.forEach(function (k) { delete cuerpo[k[0]]; });
       return enviarSP(urlNec() + '/items(' + n.id + ')', cuerpo, 'No tienes permiso para modificar esta necesidad', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': x.etag });
-    }).then(function () {
+    }).then(function () { return archivos.length ? subirAdjNec(n.id, archivos) : null; }).then(function () {
       var nueva = Object.assign({}, n, aNec(Object.assign({ Id: n.id, Created: n.creado, ResponsableDeLaInformacion: n.resp ? { Id: n.resp.Id, Title: n.resp.Title, EMail: n.resp.Email } : null, Author: n.autor ? { Id: n.autor.Id, Title: n.autor.Title, EMail: n.autor.Email } : null }, necItem(n), c)));
       return (correo && pref.correo ? avisoNec(correo, nueva, txt).then(enviarCorreo) : Promise.resolve(null)).then(function (r) {
         return anotarAvisoNec(n.id, r).then(cargarNecesidades).then(function () { render(); abrirNec(n.id, '<div class="' + claseCorreo(r) + '">✓ ' + esc(ok) + msgCorreo(r) + '</div>'); });
@@ -8659,20 +8721,20 @@ var Cipher = {
     return { ESTADO: n.estadoRaw, MANDO1N: n.mandoIds[0], MANDO2N: n.mandoIds[1], MANDO3N: n.mandoIds[2], NOMBRE1N: n.cadena[0], NOMBRE2N: n.cadena[1], NOMBRE3N: n.cadena[2], SUIGES: n.suigesCampo, ANIO: n.anio, MESCORRESPONDIENTE: n.mes,
       ResponsableDelParte: n.respParte, TITULONEC: n.titulo, MEDIO: n.medio, UBICACION: n.ubicacion, CANTIDAD: n.cantidad, PRIORIDADUNIDAD: n.prioUni, JUSTIFICACION: n.justif, IMPORTEEST: n.importeEst, REFCONFIDENCIAL: n.refConf,
       FECHASALIDA: n.fSalida, CANAL: n.canal, PRIORIDADSUIGE: n.prio, RESOLUCION: n.resolucion, MOTIVORES: n.motivo, OBSSUIGE: n.obsSuige, REFRESPUESTA: n.refResp, FECHARESPUESTA: n.fResp, FECHAELEVADO: n.fElevado,
-      MOTIVOELEVADO: n.motivoElev, RESOLUCIONIGE: n.resIge, OBSIGE: n.obsIge, INFORMEDIACU: n.infDiacu, OBSDIACU: n.obsDiacu, EMPRESA: n.empresa, CONTRATOID: n.contratoId, IMPORTEAUT: n.importeAut,
+      MOTIVOELEVADO: n.motivoElev, RESOLUCIONIGE: n.resIge, OBSIGE: n.obsIge, INFORMEDIACU: n.infDiacu, OBSDIACU: n.obsDiacu, EMPRESA: n.empresa, CONTRATOID: n.contratoId, IMPORTEAUT: n.importeAut, PARTEAUT: n.parteAut, EJECUTADANOTA: n.ejecNota,
       FECHAINICIOEJEC: n.fIniEjec, FECHAPREVISTA: n.fPrevista, FECHAFIN: n.fFin, CONFORMIDAD: n.conformidad, OBSEJECUCION: n.obsEjec, FECHACIERRE: n.fCierre, ORDENPRIO: n.orden, COMUNICADAEMP: n.fComEmp, REFAUTORIZACION: n.refAut, COMUNICACIONES: n.comunicaciones };
   }
   // --- Priorización propia y comunicación a la empresa (02/12/2026) ---
   // La SUIGE (las suyas), IGE y el gestor fijan la prioridad y el orden de las necesidades con independencia de la que pidió
   // la unidad. Las autorizadas se comunican a la empresa en un PDF con la autorización, por orden de prioridad, firmado con
   // AutoFirma (recuadros «Autoriza» y «Enterado: por la empresa»); queda adjunto en cada necesidad y anotado en su historial.
-  var pNPrio = function (n) { var f = nfase(n); return f >= 1 && f <= 5 && (esGestor || esIge || necMiSuige(n)); };
-  var pNEmp = function (n) { var f = nfase(n); return (f === 4 || f === 5) && /^AUTORIZADA/.test(n.resolucion) && (esGestor || esIge || necMiSuige(n)); };
+  var pNPrio = function (n) { var f = nfase(n); return f >= 1 && f <= 5 && (esGestor || necMiSuige(n)); };
+  var pNEmp = function (n) { var f = nfase(n); return (f === 4 || f === 5) && /^AUTORIZADA/.test(n.resolucion) && (esGestor || necMiSuige(n)); };
   var prioIdx = function (p) { var i = prioridadesNec().indexOf(p || ''); return i < 0 ? 99 : i; };
   var ordenNec = function (a, b) { return prioIdx(a.prio) - prioIdx(b.prio) || (a.orden || 9999) - (b.orden || 9999) || a.id - b.id; };
 
   // Comunicación con la empresa en las necesidades (siempre, lo que se quiera), con su cronología
-  var pNCom = function (n) { return nfase(n) >= 1 && (esGestor || esIge || necMiSuige(n)); };
+  var pNCom = function (n) { return nfase(n) >= 1 && (esGestor || necMiSuige(n)); };
   function panelComNec(n) {
     if (!pNCom(n) && !n.comunicaciones) return '';
     var h = '<div class="panel"><h3>📡 Comunicación con la empresa' + (n.empresa ? ' (' + esc(n.empresa) + ')' : '') + '</h3>' +
@@ -8971,7 +9033,8 @@ var Cipher = {
     return _vpPartes() + b('Necesidades: mis borradores y devueltas', necs.filter(function (n) { return nfase(n) === 0 && necMia(n); }), true) +
       b('Necesidades: valorar y responder (SUIGE)', necs.filter(pNSuige), misSuiges.length || esGestor) + b('Necesidades elevadas a IGE', necs.filter(pNIge), esIge) +
       b('Necesidades autorizadas: iniciar o seguir la ejecución', necs.filter(function (n) { return nfase(n) === 4 && (necMiSuige(n) || esGestor); }), true) +
-      b('Necesidades en ejecución: dar la conformidad y marcarlas como INSTALADAS cuando la empresa termine', necs.filter(function (n) { return nfase(n) === 5 && (necMia(n) || necMiSuige(n)); }), true) +
+      b('Necesidades en ejecución: informar cuando la empresa la haya ejecutado (con el parte firmado)', necs.filter(function (n) { return nfase(n) === 5 && (necMia(n) || necDeMiUnidad(n) || necMiSuige(n)); }), true) +
+      b('SUIGE: necesidades ejecutadas, dar la conformidad (supervisión u otros medios)', necs.filter(pNConf), misSuiges.length || esGestor) +
       b('SUIGE: necesidades instaladas pendientes de supervisar (in situ o documentalmente)', necs.filter(function (n) { return necSupervisar(n) && (necMiSuige(n) || esGestor); }), misSuiges.length || esGestor) +
       (function () { var l = items.filter(function (t) { return parteSupervisar(t) && (esMiSuige(t) || esGestor); }); return (misSuiges.length || esGestor) && l.length ? '<div class="sec"><span>SUIGE: averías reparadas pendientes de supervisar</span><span>' + l.length + '</span></div>' + l.map(function (t) { return tarjeta(t, marcaEspera(t)); }).join('') : ''; })();
   };
@@ -9199,7 +9262,7 @@ var Cipher = {
       abierto: { a: dest.suige, cc: [], asunto: 'MESEINS · ' + urg + 'PARTE ABIERTO · ' + ref, intro: 'LA UNIDAD HA DADO UN PARTE DE MESEINS Y HA AVISADO A LA EMPRESA. LA APLICACIÓN MIDE LOS TIEMPOS CONTRA EL CONTRATO; LA SUIGE VALIDARÁ LA REPARACIÓN.' },
       reparado: { a: dest.suige, cc: [], asunto: 'MESEINS · REPARACIÓN REGISTRADA: VALIDAR · ' + ref, intro: 'LA UNIDAD HA REGISTRADO LA REPARACIÓN. LA SUIGE DEBE VALIDARLA Y CERRAR EL PARTE (O RECLAMAR A LA EMPRESA).' },
       devuelto: { a: [], cc: [], unidad: true, asunto: 'MESEINS · PARTE DEVUELTO PARA CORREGIR · ' + ref, intro: 'LA SUIGE HA DEVUELTO EL PARTE A LA UNIDAD. CORRÍJALO SEGÚN EL MOTIVO INDICADO Y VUELVA A ENVIARLO.' },
-      cerrado: { a: [], cc: t.penal === 'SI' ? dest.ige : [], unidad: true, asunto: 'MESEINS · PARTE CERRADO (' + (t.valSuige || '') + ') · ' + ref, intro: 'LA SUIGE HA VALIDADO Y CERRADO EL PARTE: ' + (t.valSuige || '') + (t.penal === 'SI' ? '. PROPONE PENALIZAR A LA EMPRESA.' : '.') },
+      cerrado: { a: [], cc: t.penal === 'SI' ? dest.ige : [], unidad: true, asunto: 'MESEINS · PARTE CERRADO (' + (t.valSuige || '') + ')' + (t.penal === 'SI' ? ' · PENALIZACIÓN PROPUESTA: DECIDE IGE' : '') + ' · ' + ref, intro: 'LA SUIGE HA VALIDADO Y CERRADO EL PARTE: ' + (t.valSuige || '') + (t.penal === 'SI' ? '. PROPONE PENALIZAR A LA EMPRESA.' : '.') },
       reclamacion: { a: [], cc: dest.suige, mas: t.nivel >= 3 ? [dest.ige, dest.diacu] : [], unidad: true, asunto: 'MESEINS · ' + nivelTxt + ' A ' + (t.empresa || 'LA EMPRESA') + ' · ' + ref,
         intro: 'SE HA ENVIADO A LA EMPRESA UN ' + nivelTxt + ' POR ESTE PARTE. LA UNIDAD DEBE ANOTAR EN LA APLICACIÓN CUÁNDO ACUDE EL TÉCNICO Y CUÁNDO QUEDA REPARADO.' },
       respuesta: { a: dest.suige, cc: [], asunto: 'MESEINS · RESPUESTA DE ' + (t.empresa || 'LA EMPRESA') + ' · ' + ref, intro: 'SE HA REGISTRADO LA RESPUESTA DE LA EMPRESA A LA RECLAMACIÓN.' },
@@ -9207,6 +9270,8 @@ var Cipher = {
       igeDevuelto: { a: dest.suige, cc: dest.diacu, asunto: 'MESEINS · IGE DEVUELVE EL PARTE A LA SUIGE · ' + ref, intro: 'IGE HA ACTUADO Y DEVUELVE EL PARTE A LA SUIGE PARA QUE CONTINÚE SU SEGUIMIENTO.' },
       igeCerrado: { a: dest.suige, cc: dest.diacu, unidad: true, asunto: 'MESEINS · CERRADO POR IGE (' + (t.infIge || '') + ') · ' + ref, intro: 'IGE HA CERRADO EL PARTE ELEVADO: ' + (t.infIge || '') + '.' },
       diacuNota: { a: dest.ige, cc: [], asunto: 'MESEINS · INFORME DE DIACU · ' + ref, intro: 'DIACU HA AÑADIDO SU INFORME AL PARTE ELEVADO.' },
+      infIge: { a: dest.ige, cc: dest.diacu, asunto: 'MESEINS · INFORMACIÓN A IGE (ACUERDO MARCO) · ' + ref, intro: 'LA ' + (t.suige || 'SUIGE') + ' INFORMA A IGE, COMO ANALISTA DEL ACUERDO MARCO. EL PARTE SIGUE EN LA SUIGE.' },
+      penalDec: { a: dest.suige, cc: dest.diacu, asunto: 'MESEINS · IGE DECIDE LA PENALIZACIÓN: ' + (t.penalDec || '') + ' · ' + ref, intro: 'IGE HA DECIDIDO SOBRE LA PENALIZACIÓN PROPUESTA POR LA SUIGE: ' + (t.penalDec || '') + (t.importeFin != null ? ' (' + eur(t.importeFin) + ' €)' : '') + '.' },
       reabrir: { a: dest.suige, cc: [], unidad: true, asunto: 'MESEINS · PARTE REABIERTO · ' + ref, intro: 'EL PARTE SE HA REABIERTO.' },
       recordar: { a: [], cc: [], asunto: 'RECORDATORIO MESEINS: parte pendiente · ' + ref, intro: 'RECORDATORIO: ESTE PARTE SIGUE PENDIENTE (' + faseTxt(t).toUpperCase() + ').' }
     }[tipo];
@@ -10238,19 +10303,27 @@ var Cipher = {
         (t.nivel ? '<div class="grid" style="margin-top:8px"><div><label class="lbl">Respuesta recibida el</label><input type="datetime-local" id="vFRespEmp"></div></div>' + obs('vRespEmp', 'Qué responde la empresa') +
           '<div class="acciones"><button data-acc="respEmpresa">Registrar la respuesta de la empresa</button></div>' : '') + '</div>';
     }
+    if (pInformarIge(t)) h += '<div class="panel"><h3>ℹ Informar a IGE (analista del acuerdo marco)</h3><p class="small muted">IGE y DIACU reciben la información; el parte sigue en la SUIGE.' + (t.fElevado ? ' Última información a IGE: ' + esc(fhTxt(t.fElevado)) + '.' : '') + '</p>' +
+      obs('vInfIge', 'Qué se informa (obligatorio)', t.nivel ? 'La empresa no ha atendido ' + (t.nivel === 1 ? 'la reclamación' : 'los requerimientos') + ' (último: ' + NIVELES[Math.min(3, t.nivel)].toLowerCase() + ' del ' + fhTxt(t.fRecl) + ').' : '') +
+      '<div class="acciones"><button data-acc="informarIge">ℹ Informar a IGE</button></div></div>';
     if (pElevar(t)) h += '<div class="panel"><h3>🏛️ Elevar a IGE (acuerdo marco)</h3><p class="small muted">Si la empresa no atiende las reclamaciones, IGE actúa como responsable del acuerdo marco. DIACU recibe copia para su información.</p>' +
       obs('vElevar', 'Motivo (obligatorio)', t.nivel ? 'La empresa no ha atendido ' + (t.nivel === 1 ? 'la reclamación' : 'los requerimientos') + ' (último: ' + NIVELES[Math.min(3, t.nivel)].toLowerCase() + ' del ' + fhTxt(t.fRecl) + ').' : '') +
       '<div class="acciones"><button class="rojo" data-acc="elevar">🏛️ Elevar a IGE</button></div></div>';
     if (pSuigeVal(t)) h += '<div class="panel turno"><h3>Validar la reparación y cerrar (' + esc(t.suige) + ')</h3>' +
       '<p class="small">Respuesta ' + fmtH(s.tR) + (s.hR != null ? ' de ' + fmtH(s.hR) : '') + ' · solución ' + fmtH(s.tS) + (s.hS != null ? ' de ' + fmtH(s.hS) : '') + ' · ' + (s.aplica ? SEMAFORO[s.estado][0] + ' ' + SEMAFORO[s.estado][1].toLowerCase() : 'sin plazos') + (s.penal ? ' · penalización estimada ' + eur(s.penal) + ' €' : '') + '</p>' +
       '<label class="lbl">Valoración (obligatoria)</label><select id="vVal">' + opsHtml(VALORACIONES, s.estado === 'rojo' ? 'CUMPLE CON RETRASO' : 'CONFORME') + '</select>' + obs('vObsSuige', 'Observaciones de la SUIGE') +
-      '<label class="check"><input type="checkbox" id="vPenal"' + (s.estado === 'rojo' && s.penal ? ' checked' : '') + '> Proponer penalización a la empresa</label><div class="grid"><div><label class="lbl">Importe propuesto (€)</label><input type="number" id="vImporte" value="' + (s.penal || '') + '"></div></div>' +
+      '<label class="check"><input type="checkbox" id="vPenal"' + (s.estado === 'rojo' && s.penal ? ' checked' : '') + '> Proponer penalización a la empresa (la decide IGE)</label><div class="grid"><div><label class="lbl">Importe propuesto (€)</label><input type="number" id="vImporte" value="' + (s.penal || '') + '"></div></div>' +
       '<div class="acciones"><button class="verde" data-acc="suigeCerrar">✔ Validar y cerrar</button></div></div>';
     if (pDevolver(t)) h += '<div class="panel"><h3>¿Hay que corregirlo?</h3><label class="lbl">Motivo (obligatorio; se envía a la unidad)</label><textarea id="vRechazo"></textarea><div class="acciones"><button class="ambar" data-acc="suigeDevolver">↩ Devolver a la unidad para corregir</button></div></div>';
     if (pIge(t)) h += '<div class="panel turno"><h3>IGE · acuerdo marco</h3>' + (t.motivoElev ? '<div class="campo"><b>Motivo de la elevación</b><div class="texto">' + aHtml(texto(t.motivoElev)) + '</div></div>' : '') +
       '<label class="lbl">Actuación de IGE</label><select id="vIgeAct">' + opsHtml(ACT_IGE, t.infIge) + '</select>' + obs('oIge', 'Observaciones de IGE', texto(t.obsIge)) +
       '<label class="check"><input type="checkbox" id="vPenalIge"' + (t.penal === 'SI' ? ' checked' : '') + '> Propuesta de penalización</label><div class="grid"><div><label class="lbl">Importe (€)</label><input type="number" id="vImporteIge" value="' + (t.importe || s.penal || '') + '"></div></div>' +
       '<div class="acciones"><button class="verde" data-acc="igeCerrar">✔ Cerrar el parte</button><button class="ambar" data-acc="igeDevolver">↩ Devolver a la SUIGE para su seguimiento</button></div></div>';
+    if (t.penal === 'SI') h += '<div class="campo"><b>Penalización</b><div>Propuesta por la SUIGE' + (t.importe ? ': ' + eur(t.importe) + ' €' : '') + ' · ' +
+      (t.penalDec ? 'IGE: <b>' + esc(t.penalDec) + '</b>' + (t.importeFin != null ? ' (' + eur(t.importeFin) + ' €)' : '') + (t.fPenalDec ? ' el ' + esc(fhTxt(t.fPenalDec)) : '') + (t.obsPenalDec ? ' · ' + esc(texto(t.obsPenalDec)) : '') : '<span class="badge f1">pendiente de la decisión de IGE</span>') + '</div></div>';
+    if (pPenalIge(t)) h += '<div class="panel turno"><h3>IGE: decidir la penalización propuesta</h3><p class="small">' + esc(t.suige || 'La SUIGE') + ' propone penalizar a ' + esc(t.empresa || 'la empresa') + (t.importe ? ' con ' + eur(t.importe) + ' €' : '') + '.' + (t.obsSuige ? ' Motivo: ' + esc(texto(t.obsSuige)) : '') + '</p><div class="grid">' +
+      '<div><label class="lbl">Decisión</label><select id="vPenDec">' + opsHtml(PENAL_DEC, '', 'Elegir…') + '</select></div><div><label class="lbl">Importe (€)</label><input type="number" id="vPenImp" value="' + (t.importe || '') + '"></div></div>' +
+      obs('vPenObs', 'Motivo de la decisión') + '<div class="acciones"><button class="verde" data-acc="penalIge">💾 Registrar la decisión (aviso a la SUIGE)</button></div></div>';
     if (pDiacu(t)) h += '<div class="panel"><h3>DIACU: informe (opcional)</h3><p class="small muted">DIACU está informada de lo que se eleva; su informe llega a IGE.</p>' + selOps('vDiacu', ['DE ACUERDO CON LA ELEVACIÓN', 'CON OBSERVACIONES'], 'Informe') + obs('oDiacu', 'Observaciones de DIACU', texto(t.obsDiacu)) +
       '<div class="acciones"><button data-acc="diacuNota">Añadir el informe de DIACU (aviso a IGE)</button></div></div>';
     if (pReabrir(t)) h += '<div class="panel"><h3>Parte cerrado</h3><label class="lbl">Motivo para reabrir</label><textarea id="vReabrir"></textarea><div class="acciones"><button data-acc="reabrir">↺ Reabrir</button></div></div>';
@@ -10264,7 +10337,7 @@ var Cipher = {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, chk = function (id) { var el = $('#' + id); return !!(el && el.checked); };
     var c = {}, nota = null, correo = null, txt = '', ok = '', ficheros = [];
     var exige = function (x, m) { if (!x) { msgAcc('error', m); throw 0; } };
-    var PERMITIDO = { comEmpresa: function (x) { return pComunicar(x) || pComLibre(x); }, comLibre: pComLibre, unidadActualizar: pUnidad, unidadReparado: pUnidad, reclamar: pReclamar, respEmpresa: pReclamar, elevar: pElevar, suigeCerrar: pSuigeVal, suigeDevolver: pDevolver,
+    var PERMITIDO = { comEmpresa: function (x) { return pComunicar(x) || pComLibre(x); }, comLibre: pComLibre, unidadActualizar: pUnidad, unidadReparado: pUnidad, reclamar: pReclamar, respEmpresa: pReclamar, elevar: pElevar, informarIge: pInformarIge, penalIge: pPenalIge, suigeCerrar: pSuigeVal, suigeDevolver: pDevolver,
       igeCerrar: pIge, igeDevolver: pIge, diacuNota: pDiacu, reabrir: pReabrir, anotar: function (x) { return puedeAnotar(x) || esMio(x); }, recordar: function (x) { return puedeAnotar(x) || esMio(x); } };
     if (!PERMITIDO[a] || !PERMITIDO[a](t)) { msgAcc('error', 'No te corresponde esta acción en la fase actual del parte.'); return; }
     var ficherosDe = function (id) { var el = $('#' + id); return el ? Array.prototype.slice.call(el.files || []) : []; };
@@ -10316,6 +10389,14 @@ var Cipher = {
       } else if (a === 'elevar') {
         txt = v('vElevar'); exige(txt, 'Escribe el motivo de la elevación.');
         Object.assign(c, { ESTADO: ES.EL, FECHAELEVADO: ahora, MOTIVOELEVADO: txt }); correo = 'elevado'; nota = 'ELEVADO A IGE (ACUERDO MARCO) POR ' + (t.suige || 'LA SUIGE') + ': ' + txt; ok = 'Elevado a IGE; DIACU informada.';
+      } else if (a === 'informarIge') {
+        txt = v('vInfIge'); exige(txt, 'Escribe qué informas a IGE.');
+        Object.assign(c, { FECHAELEVADO: ahora, MOTIVOELEVADO: (t.motivoElev ? t.motivoElev + '\n' : '') + fHora(new Date()) + ' · ' + txt.replace(/\n+/g, ' ') }); correo = 'infIge'; nota = 'INFORMADO A IGE POR ' + (t.suige || 'LA SUIGE') + ': ' + txt; ok = 'IGE y DIACU informadas; el parte sigue en la SUIGE.';
+      } else if (a === 'penalIge') {
+        exige(v('vPenDec'), 'Elige la decisión.'); txt = v('vPenObs');
+        exige(v('vPenDec') !== 'SE PENALIZA CON OTRO IMPORTE' || v('vPenImp'), 'Escribe el importe que decide IGE.');
+        Object.assign(c, { PENALDECISION: v('vPenDec'), IMPORTEPENALFIN: v('vPenDec') === 'NO SE PENALIZA' ? 0 : v('vPenImp') ? Number(v('vPenImp')) : t.importe, FECHAPENALDEC: ahora, OBSPENALDEC: txt });
+        correo = 'penalDec'; nota = 'IGE DECIDE LA PENALIZACIÓN: ' + v('vPenDec') + (c.IMPORTEPENALFIN ? ' · ' + eur(c.IMPORTEPENALFIN) + ' €' : '') + (txt ? ' · ' + txt : ''); ok = 'Decisión de la penalización registrada; la SUIGE queda avisada.';
       } else if (a === 'suigeCerrar') {
         exige(v('vVal'), 'Elige la valoración.'); txt = v('vObsSuige');
         exige(!chk('vPenal') || txt, 'Si propones penalización, explica el motivo en las observaciones.');
@@ -11547,6 +11628,8 @@ var Cipher = {
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }
     if (el.closest('#nuevo')) { if (cargadoEn) { if (grupoDe(pref.vista) === 'nec') formNec(null); else formulario(null); } return; }
+    if (el.closest('[data-solacep]')) { decidirSol(Number(el.closest('[data-solacep]').dataset.solacep), true, el.closest('[data-solacep]')); return; }
+    if (el.closest('[data-solrech]')) { decidirSol(Number(el.closest('[data-solrech]').dataset.solrech), false, el.closest('[data-solrech]')); return; }
     if (el.closest('[data-quitarborrar]')) { quitarBorrar(el.closest('[data-quitarborrar]')); return; }
     if (el.closest('[data-contpermisos]')) { darPermisosCont(el.closest('[data-contpermisos]')); return; }
     if (el.closest('[data-contcrear]')) { crearListaContratos(el.closest('[data-contcrear]')); return; }

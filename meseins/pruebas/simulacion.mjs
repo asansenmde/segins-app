@@ -313,9 +313,11 @@ async function escenario(verbose) {
   const pdf = await descarga(p, () => p.click('[data-oficio="2"]'));
   const pdfTxt = pdf.toString('latin1');
   ok(/^%PDF-1\.4/.test(pdfTxt) && /\/Info \d+ 0 R/.test(pdfTxt) && /REQUERIMIENTO FORMAL A SECURITAS/.test(pdfTxt) && /RECLAMACIONES ANTERIORES/.test(pdfTxt), tag + 'oficio en PDF (con /Info indirecto para AutoFirma, hechos y reclamaciones anteriores)', pdfTxt.slice(0, 80));
-  correos.length = 0; await p.fill('#vElevar', 'La empresa no atiende los requerimientos.'); await p.click('[data-acc=elevar]'); await p.waitForTimeout(2500);
-  const el = correos.find(m => /ELEVADO A IGE/.test(m.asunto)) || { to: [], cc: [] }, elTodos = el.to.concat(el.cc).join(' ');
-  ok(p1().ESTADO === 'ELEVADO A IGE' && /ige1/.test(elTodos) && /diacu1/.test(elTodos) && /jefex/.test(elTodos), tag + 'elevado a IGE (acuerdo marco) con DIACU_MESEINS informada y la unidad', elTodos);
+  ok(!(await p.$('[data-acc=elevar]')), tag + 'ya no se eleva a IGE (es analista del acuerdo marco)');
+  correos.length = 0; await p.fill('#vInfIge', 'La empresa no atiende los requerimientos.'); await p.click('[data-acc=informarIge]'); await p.waitForTimeout(2500);
+  const el = correos.find(m => /INFORMACIÓN A IGE/.test(m.asunto)) || { to: [], cc: [] }, elTodos = el.to.concat(el.cc).join(' ');
+  ok(p1().ESTADO === 'ABIERTO' && !!p1().FECHAELEVADO && /ige1/.test(elTodos) && /diacu1/.test(elTodos), tag + '«Informar a IGE»: IGE y DIACU reciben la información y el parte sigue en la SUIGE', elTodos);
+  p1().ESTADO = 'ELEVADO A IGE'; // lo elevado en versiones anteriores se sigue pudiendo terminar
   ok(errs.length === 0, tag + 'sin errores de página (SUIGE)', errs.join(' | '));
   await c.close();
 
@@ -363,6 +365,7 @@ async function escenario(verbose) {
   await p.fill('#vObsSuige', 'Reparado con 29 h; el contrato exige 24 h en avería crítica.'); correos.length = 0;
   await p.click('[data-acc=suigeCerrar]'); await p.waitForTimeout(2500);
   const ce = correos.find(m => /PARTE CERRADO/.test(m.asunto)) || { to: [], cc: [] };
+  ok(/DECIDE IGE/.test(ce.asunto) && !p1().PENALDECISION, tag + 'la penalización queda propuesta y la decide IGE', ce.asunto);
   ok(p1().ESTADO === 'CERRADO' && p1().PENALIZACION === 'SI' && p1().IMPORTEPENAL > 0 && p1().VALORACIONSUIGE === 'CUMPLE CON RETRASO' && /jefex/.test(ce.to.join(' ')) && /ige1/.test(ce.to.concat(ce.cc).join(' ')), tag + 'cerrado con penalización propuesta; avisa a la unidad e IGE', JSON.stringify([p1().ESTADO, p1().IMPORTEPENAL, ce.asunto]));
   // La comunicación con la empresa se mantiene siempre: también con el parte cerrado, lo que se quiera comunicar
   ok(!!(await p.$('#vLibTxt')), tag + 'parte cerrado: se puede seguir escribiendo a la empresa');
@@ -389,6 +392,17 @@ async function escenario(verbose) {
   ok(gUni.includes('ACUARTELAMIENTO X'), tag + 'y por unidad (BAE)', gUni.join(','));
   await p.selectOption('#panAgr', 'mes'); await p.waitForTimeout(300);
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1500 }); await p.screenshot({ path: process.env.FOTOS + 'panel-agrupado.png' }); }
+  await c.close();
+
+  // 6a. IGE decide la penalización propuesta por la SUIGE
+  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
+  await tab(p, 'pendientes'); ok(/penalizaciones propuestas por decidir/.test(await texto(p)), tag + 'IGE ve en Pendientes las penalizaciones por decidir');
+  await abrirSol(p, 1); await p.selectOption('#vPenDec', 'SE PENALIZA CON OTRO IMPORTE'); await p.fill('#vPenImp', ''); await p.click('[data-acc=penalIge]'); await p.waitForTimeout(500);
+  ok(/Escribe el importe/.test(await p.textContent('#accMsg')), tag + 'otro importe exige escribirlo');
+  await p.fill('#vPenImp', '500'); await p.fill('#vPenObs', 'Retraso parcialmente justificado'); correos.length = 0; await p.click('[data-acc=penalIge]'); await p.waitForTimeout(2500);
+  { const pd = correos.find(m => /IGE DECIDE LA PENALIZACIÓN/.test(m.asunto)) || { to: [] };
+    ok(p1().PENALDECISION === 'SE PENALIZA CON OTRO IMPORTE' && p1().IMPORTEPENALFIN === 500 && !!p1().FECHAPENALDEC && /rsur|sur/i.test(pd.to.join(' ')), tag + 'IGE decide la penalización (500 €) y avisa a la SUIGE', JSON.stringify(pd.to)); }
+  ok(errs.length === 0, tag + 'sin errores de página (penalización)', errs.join(' | '));
   await c.close();
 
   // 6b. NECESIDADES: la unidad pide (sin datos clasificados, con la referencia del mensaje confidencial)
@@ -437,10 +451,11 @@ async function escenario(verbose) {
   await p.click('[data-nacc=responder]'); await p.waitForTimeout(2500);
   ok(nec()[0].ESTADO === 'CERRADA' && nec()[0].RESOLUCION === 'NO AUTORIZADA POR CRÉDITOS' && nec()[0].MOTIVORES === 'Sin crédito en el ejercicio' && nec()[0].PRIORIDADSUIGE === '3 · MEDIA' && correos.some(m => /RESPUESTA A LA NECESIDAD/.test(m.asunto) && m.to.includes('i:0#.w|et\\jefex')), tag + 'la SUIGE responde: no autorizada por créditos (motivo, prioridad y referencia de respuesta); avisa a la unidad');
   await cerrarDlg(p); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
-  await p.evaluate(() => document.querySelector('#dlg details').open = true); await p.fill('#nvElev', 'Supera el crédito de la SUIGE'); correos.length = 0;
-  await p.click('[data-nacc=elevar]'); await p.waitForTimeout(2500);
-  const ne = correos.find(m => /NECESIDAD ELEVADA A IGE/.test(m.asunto)) || { to: [], cc: [] };
-  ok(nec()[1].ESTADO === 'ELEVADA A IGE' && /ige1/.test(ne.to.join(' ')) && /diacu1/.test(ne.to.concat(ne.cc).join(' ')), tag + 'eleva la otra a IGE con DIACU informada', JSON.stringify(ne));
+  ok(!(await p.$('[data-nacc=elevar]')), tag + 'necesidades: ya no se elevan a IGE');
+  await p.evaluate(() => document.querySelectorAll('#dlg details').forEach(d => d.open = true)); await p.fill('#nvInfIge', 'Supera lo previsto para el año'); correos.length = 0;
+  await p.click('[data-nacc=informarIge]'); await p.waitForTimeout(2500);
+  const ne = correos.find(m => /INFORMACIÓN A IGE · NECESIDAD/.test(m.asunto)) || { to: [], cc: [] };
+  ok(nec()[1].ESTADO === 'SOLICITADA' && !!nec()[1].FECHAELEVADO && /ige1/.test(ne.to.join(' ')) && /diacu1/.test(ne.to.concat(ne.cc).join(' ')), tag + 'la SUIGE informa a IGE y DIACU; la necesidad sigue en la SUIGE', JSON.stringify(ne));
   // Rechazar por no corresponder
   await cerrarDlg(p); await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[2].Id + '"]'); await p.waitForTimeout(1200);
   await p.click('[data-nacc=nocorresponde]'); await p.waitForTimeout(500);
@@ -450,12 +465,15 @@ async function escenario(verbose) {
   ok(/fuera de plazo/.test(await p.textContent('#dlg')) && /días de incumplimiento: 25/.test(await p.textContent('#dlg')), tag + 'cerrada, sigue constando que se respondió fuera de plazo');
   ok(errs.length === 0, tag + 'sin errores de página (necesidades, SUIGE)', errs.join(' | '));
   await c.close();
-  // IGE autoriza; la SUIGE inicia la ejecución; la unidad da la conformidad y se cierra
-  ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
-  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  // La SUIGE autoriza (parcialmente) y la ejecuta; la unidad informa de la ejecución; la SUIGE da la conformidad
+  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
+  await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   const ayer = new Date(Date.now() - 864e5).toISOString().slice(0, 10), en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-  await p.selectOption('#nvResIge', 'AUTORIZADA'); await p.fill('#nvImpIge', '12000'); await p.fill('#nvIniPrevIge', ayer); await p.fill('#nvFinPrevIge', en30); await p.click('[data-nacc=resolverIge]'); await p.waitForTimeout(2500);
-  ok(nec()[1].ESTADO === 'AUTORIZADA' && nec()[1].RESOLUCIONIGE === 'AUTORIZADA' && nec()[1].IMPORTEAUT === 12000, tag + 'IGE autoriza la necesidad elevada (importe autorizado)');
+  await p.selectOption('#nvRes', 'AUTORIZADA PARCIALMENTE / CON CONDICIONES'); await p.selectOption('#nvMot', { index: 1 }); await p.fill('#nvImp', '12000'); await p.fill('#nvIniPrev', ayer); await p.fill('#nvFinPrev', en30);
+  await p.click('[data-nacc=responder]'); await p.waitForTimeout(500);
+  ok(/qué parte del proyecto se autoriza/.test(await p.textContent('#nAccMsg')), tag + 'autorizar parcialmente exige decir qué parte se autoriza');
+  await p.fill('#nvParte', 'Se autorizan las cámaras del perímetro norte; el resto, el año próximo.'); await p.click('[data-nacc=responder]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'AUTORIZADA' && /PARCIAL/.test(nec()[1].RESOLUCION) && /perímetro norte/.test(nec()[1].PARTEAUT || '') && nec()[1].IMPORTEAUT === 12000, tag + 'la SUIGE autoriza parcialmente (qué parte e importe autorizado)');
   ok(String(nec()[1].FECHAINIPREV).slice(0, 10) === ayer && String(nec()[1].FECHAPREVISTA).slice(0, 10) === en30 && /\(planificado\)/.test(await p.textContent('#dlg')) && /Inicio de la ejecución/.test(await p.textContent('#dlg')), tag + 'planificación al autorizar (inicio y fin previstos) y sale en los plazos');
   // Priorización propia (independiente de la que pide la unidad) y autorización en PDF para la empresa
   await p.click('[data-necprio="' + nec()[1].Id + '"]'); await p.waitForTimeout(600);
@@ -463,7 +481,7 @@ async function escenario(verbose) {
   await p.fill(fila + ' .pOrd', '1'); await p.selectOption(fila + ' .pPrio', { index: 1 });
   const prioElegida = await p.$eval(fila + ' .pPrio', x => x.value);
   await p.click('[data-prioguardar]'); await p.waitForTimeout(2500);
-  ok(nec()[1].ORDENPRIO === 1 && nec()[1].PRIORIDADSUIGE === prioElegida && /PRIORIZADA: prioridad/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'IGE prioriza la necesidad (prioridad ' + prioElegida + ', orden 1) y queda en el historial', JSON.stringify([nec()[1].ORDENPRIO, nec()[1].PRIORIDADSUIGE]));
+  ok(nec()[1].ORDENPRIO === 1 && nec()[1].PRIORIDADSUIGE === prioElegida && /PRIORIZADA: prioridad/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la SUIGE prioriza la necesidad (prioridad ' + prioElegida + ', orden 1) y queda en el historial', JSON.stringify([nec()[1].ORDENPRIO, nec()[1].PRIORIDADSUIGE]));
   ok(await p.$eval(fila + ' .pSel', x => x.checked), tag + 'la autorizada sale marcada para comunicarla a la empresa');
   await p.selectOption('#peCont', String(contratosL()[1].Id)); await p.fill('#peRef', 'AUT-7/26');
   const pdfE = (await descarga(p, () => p.click('[data-priopdf]'))).toString('latin1');
@@ -485,18 +503,18 @@ async function escenario(verbose) {
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1300, height: 1300 }); await p.screenshot({ path: process.env.FOTOS + 'priorizar.png' }); await tab(p, 'necesidades'); await p.screenshot({ path: process.env.FOTOS + 'necesidades.png' }); await tab(p, 'necprio'); }
   ok(!!(await p.$('#prioCaja #tPrio')) && !!(await p.$('.banda.nec')), tag + 'pestaña «Priorizar y empresa» en el bloque de NECESIDADES');
   ok(errs.length === 0, tag + 'sin errores de página (comunicación de necesidades)', errs.join(' | '));
-  await c.close();
-  ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
-  await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
+  await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   await p.selectOption('#nvEmp', 'SECURITAS'); await p.fill('#nvPrev', new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)); await p.click('[data-nacc=iniciar]'); await p.waitForTimeout(2500);
   ok(nec()[1].ESTADO === 'EN EJECUCION' && nec()[1].EMPRESA === 'SECURITAS' && !!nec()[1].FECHAPREVISTA, tag + 'la SUIGE inicia la ejecución (empresa y fin previsto)');
   ok(/Inicio de la ejecución.{0,80}1 días/.test(await p.textContent('#dlg')), tag + 'empezar un día después de lo planificado cuenta 1 día de incumplimiento', (await p.textContent('#dlg')).match(/Inicio de la ejecución.{0,120}/));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
-  await tab(p, 'pendientes'); ok(/Necesidades en ejecución: dar la conformidad/.test(await texto(p)), tag + 'la unidad ve que debe dar la conformidad');
+  await tab(p, 'pendientes'); ok(/Necesidades en ejecución: informar cuando la empresa/.test(await texto(p)), tag + 'la unidad ve que debe informar de la ejecución');
   await tab(p, 'necesidades'); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
-  await p.fill('#nvFin', loc(Date.now() - 36e5)); await p.selectOption('#nvConf', 'CONFORME'); correos.length = 0; await p.click('[data-nacc=finalizar]'); await p.waitForTimeout(2500);
-  ok(nec()[1].ESTADO === 'CERRADA' && nec()[1].CONFORMIDAD === 'CONFORME' && correos.some(m => /EJECUTADA Y CERRADA/.test(m.asunto)), tag + 'ejecutada y cerrada con la conformidad de la unidad');
+  ok(!(await p.$('#nvConf')), tag + 'la unidad ya no da la conformidad (la da la SUIGE)');
+  await p.fill('#nvFin', loc(Date.now() - 36e5)); await p.setInputFiles('#nvFirmado', { name: 'parte-firmado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.fill('#nvEjec', 'Instaladas 4 cámaras; parte de trabajo firmado.');
+  correos.length = 0; await p.click('[data-nacc=finalizar]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'EJECUTADA' && !!nec()[1].FECHAFIN && /parte-firmado\.pdf/.test(nec()[1].ObservacionesDelExpediente || '') && correos.some(m => /NECESIDAD EJECUTADA: DAR LA CONFORMIDAD/.test(m.asunto)), tag + 'la unidad informa de la ejecución con el parte firmado: pasa a la SUIGE', JSON.stringify(correos.map(m => m.asunto)));
   await cerrarDlg(p);
   const csvN = (await descarga(p, () => p.click('[data-neccsv]'))).toString('utf8');
   ok(/N-1/.test(csvN) && /SAL-123\/26/.test(csvN) && /Sin crédito en el ejercicio/.test(csvN) && /Días de incumplimiento/.test(csvN) && /respuesta de la SUIGE \(25 d\)/.test(csvN), tag + 'CSV de necesidades (con días desde la petición e incumplimientos)');
@@ -557,18 +575,19 @@ async function escenario(verbose) {
   await c.close();
 
   // 6d. Instalada por la empresa · supervisión de la SUIGE
-  ok(nec()[1].ESTADO === 'CERRADA' && !!nec()[1].FECHAFIN && /INSTALADA POR LA EMPRESA/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la unidad marcó la necesidad como instalada por la empresa (con su conformidad)', String(nec()[1].ObservacionesDelExpediente || ''));
+  ok(nec()[1].ESTADO === 'EJECUTADA' && /EJECUTADA POR LA EMPRESA/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la necesidad queda ejecutada, pendiente de la conformidad de la SUIGE', String(nec()[1].ObservacionesDelExpediente || ''));
   const pRep = partes().find(x => x.Id === 1); Object.assign(pRep, { FECHASOLUCION: new Date(Date.now() - 864e5).toISOString(), ACCION: 'REPARADA', CONFORMIDAD: 'CONFORME', CRITICIDAD: 'GRAVE' });
   ({ b: c, p, errs } = await abrir(b, 20, { verbose }));
   await tab(p, 'pendientes');
-  { const tp = await texto(p); ok(/necesidades instaladas pendientes de supervisar/.test(tp) && /averías reparadas pendientes de supervisar/.test(tp), tag + 'Pendientes de la SUIGE: necesidades instaladas y averías reparadas por supervisar'); }
-  await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.selectOption('#nFase', 'supervisar'); await p.waitForTimeout(300);
-  ok((await p.$$('[data-nid]')).length === 1 && /Pendiente de supervisar/.test(await texto(p)), tag + 'filtro «Instaladas pendientes de supervisar»');
+  { const tp = await texto(p); ok(/necesidades ejecutadas, dar la conformidad/.test(tp) && /averías reparadas pendientes de supervisar/.test(tp), tag + 'Pendientes de la SUIGE: necesidades ejecutadas por dar la conformidad y averías reparadas por supervisar'); }
+  await tab(p, 'necesidades'); await p.selectOption('#nAgr', ''); await p.selectOption('#nFase', '6'); await p.waitForTimeout(300);
+  ok((await p.$$('[data-nid]')).length === 1, tag + 'filtro «Ejecutada: la SUIGE da la conformidad»');
   await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
-  await p.click('[data-nacc=supervisar]'); await p.waitForTimeout(400);
-  ok(/Elige cómo se ha supervisado/.test(await p.textContent('#nAccMsg')), tag + 'la supervisión exige elegir cómo se hizo');
-  await p.selectOption('#supTipo', 'SUPERVISADA IN SITU'); await p.fill('#supObs', 'Comprobado el funcionamiento de las cámaras'); await p.click('[data-nacc=supervisar]'); await p.waitForTimeout(2500);
-  ok(nec()[1].SUPERVISION === 'SUPERVISADA IN SITU' && nec()[1].SUPERVISOR === 'NEGOCIADO SUR' && !!nec()[1].FECHASUPERV && /SUPERVISIÓN DE LA SUIGE: SUPERVISADA IN SITU/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la SUIGE registra la supervisión in situ de la necesidad instalada', JSON.stringify([nec()[1].SUPERVISION, nec()[1].SUPERVISOR]));
+  await p.click('[data-nacc=conformidad]'); await p.waitForTimeout(400);
+  ok(/Elige la conformidad y cómo se ha comprobado/.test(await p.textContent('#nAccMsg')), tag + 'la conformidad exige elegir cómo se ha comprobado');
+  await p.selectOption('#nvConfS', 'CONFORME'); await p.selectOption('#nvMedio', 'SUPERVISADA IN SITU'); await p.fill('#nvObsConf', 'Comprobado el funcionamiento de las cámaras'); correos.length = 0; await p.click('[data-nacc=conformidad]'); await p.waitForTimeout(2500);
+  ok(nec()[1].ESTADO === 'CERRADA' && nec()[1].CONFORMIDAD === 'CONFORME' && correos.some(m => /EJECUTADA Y CERRADA \(CONFORMIDAD DE LA SUIGE\)/.test(m.asunto)), tag + 'la SUIGE da la conformidad y se cierra (aviso a la unidad)');
+  ok(nec()[1].SUPERVISION === 'SUPERVISADA IN SITU' && nec()[1].SUPERVISOR === 'NEGOCIADO SUR' && !!nec()[1].FECHASUPERV && /CONFORMIDAD DE SUIGESUR: CONFORME · SUPERVISADA IN SITU/.test(nec()[1].ObservacionesDelExpediente || ''), tag + 'la SUIGE registra la supervisión in situ de la necesidad instalada', JSON.stringify([nec()[1].SUPERVISION, nec()[1].SUPERVISOR]));
   await cerrarDlg(p); await tab(p, 'consulta'); await abrirSol(p, 1);
   ok(/Supervisión de la SUIGE · pendiente/.test(await p.textContent('#dlg')), tag + 'la avería grave reparada sale pendiente de supervisar', JSON.stringify([pRep.ESTADO, pRep.TIPOPARTE]));
   await p.selectOption('#supTipo', 'SUPERVISADA DOCUMENTALMENTE'); await p.click('[data-supparte="1"]'); await p.waitForTimeout(2500);
@@ -598,7 +617,7 @@ async function escenario(verbose) {
   const mov = async (tipo, campos) => {
     await p.click('[data-crednuevo]'); await p.waitForTimeout(300);
     await p.selectOption('#mvTipo', tipo); await p.waitForTimeout(300); await p.selectOption('#mvSuige', 'SUIGESUR'); await p.waitForTimeout(300);
-    for (const [k, v] of campos) { if (/^(mvDest|mvOrig|mvCG|mvVinc)$/.test(k)) await p.selectOption('#' + k, v); else await p.fill('#' + k, v); }
+    for (const [k, v] of campos) { if (/^(mvDest|mvOrig|mvCG|mvVinc|mvCP)$/.test(k)) await p.selectOption('#' + k, v); else await p.fill('#' + k, v); }
     await p.click('[data-credguardar]'); await p.waitForTimeout(2000);
   };
   await mov('PARTIDA', [['mvImp', '20000'], ['mvConc', '1.ª partida'], ['mvRef', 'P-1/26']]);
@@ -632,6 +651,12 @@ async function escenario(verbose) {
   await p.selectOption('#eEstado', ''); await p.waitForTimeout(300);
   const csvH = (await descarga(p, () => p.click('[data-credcsv]'))).toString('utf8');
   ok(/Bolsas/.test(csvH) && /F-778/.test(csvH) && /PARTIDA/.test(csvH), tag + 'CSV de la hucha (bolsas, gastos y movimientos)');
+  await mov('SOLICITUD', [['mvDest', '1'], ['mvImp', '3000'], ['mvConc', 'Sustitución del CCTV']]);
+  ok(/indica la unidad, el concepto \(650 o 660\) y la motivación/.test(await p.textContent('#credMsg')), tag + 'la solicitud de crédito exige el concepto y la motivación');
+  await p.selectOption('#mvCP', '650'); await p.fill('#mvObs', 'Cámaras obsoletas sin repuesto'); await p.click('[data-credguardar]'); await p.waitForTimeout(2000);
+  const solC = LE.items.find(x => x.TIPOMOV === 'SOLICITUD');
+  ok(solC && solC.ESTADOSOL === 'PENDIENTE' && solC.CONCEPTOPRES === '650' && solC.DESTINO3N === 1 && /1\.050,00/.test(await filaB('ACUARTELAMIENTO X')), tag + 'la SUIGE solicita crédito del concepto 650 para la unidad (pendiente de IGE, aún no cuenta)', JSON.stringify([solC && solC.ESTADOSOL, solC && solC.CONCEPTOPRES, solC && solC.DESTINO3N, await filaB('ACUARTELAMIENTO X')]));
+  ok(!(await p.$('[data-solacep]')), tag + 'la SUIGE no puede aceptar su propia solicitud');
   if (process.env.FOTOS && !verbose) { await p.setViewportSize({ width: 1400, height: 1000 }); await p.screenshot({ path: process.env.FOTOS + 'economico.png', fullPage: true }); }
   ok(errs.length === 0, tag + 'sin errores de página (hucha)', errs.join(' | '));
   await c.close();
@@ -643,6 +668,9 @@ async function escenario(verbose) {
   await cerrarDlg(p); await c.close();
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(tv.includes('economico'), tag + 'IGE ve la hucha'); }
+  await tab(p, 'economico'); await p.waitForTimeout(1200);
+  { const solI = LE.items.find(x => x.TIPOMOV === 'SOLICITUD'); await p.fill('#solR' + solI.Id, 'Concedido con cargo al 650'); await p.click('[data-solacep="' + solI.Id + '"]'); await p.waitForTimeout(2000);
+    ok(solI.ESTADOSOL === 'ACEPTADA' && /Concedido/.test(solI.RESPSOL || '') && /17\.500,00/.test(await (async () => (await p.locator('tr', { hasText: 'ACUARTELAMIENTO X' }).first().textContent()))()), tag + 'IGE acepta la solicitud: el crédito entra en la bolsa de la unidad (asignado 14.500 + 3.000)', JSON.stringify([solI.ESTADOSOL, solI.RESPSOL, (await p.locator('tr', { hasText: 'ACUARTELAMIENTO X' }).first().textContent()), await p.textContent('#credMsg')])); }
   await tab(p, 'necesidades'); await p.waitForTimeout(800); await p.selectOption('#nAgr', ''); await p.waitForTimeout(300); await p.click('[data-nid="' + nec()[1].Id + '"]'); await p.waitForTimeout(1200);
   ok(/💰 En la hucha/.test(await p.textContent('#dlg')) && /COMPROMETIDO \(RC\)/.test(await p.textContent('#dlg')) && /12\.000,00/.test(await p.textContent('#dlg')), tag + 'la ficha de la necesidad autorizada dice lo comprometido en la hucha');
   await c.close();

@@ -460,3 +460,31 @@ Solo cambia el aspecto; la lógica y las listas son las mismas.
     la lista común de solicitudes de acceso.
   - Contratos › «👥 Dar permiso de escritura…» (administrador): la lista de contratos hereda del sitio. El botón da
     «Colaborar sin eliminar» a los grupos de las SUIGE e IGE y a los responsables de cada contrato.
+
+## 2026-12-21 · 1: IGE analista, penalización, crédito 650/660 y conformidad de la SUIGE
+
+Cambios tras revisar los diagramas de procesos con el usuario.
+
+- **IGE es analista del acuerdo marco.** Ya no se le elevan partes ni necesidades.
+  - La SUIGE tiene «ℹ Informar a IGE»: IGE y DIACU reciben la información, el estado no cambia y queda la fecha.
+  - Lo elevado con versiones anteriores se sigue terminando igual.
+  - IGE ya no prioriza necesidades ni comunica con la empresa.
+- **Penalización:** al cerrar, la SUIGE la propone y la decide IGE. La decisión es «se penaliza», «con otro importe» o
+  «no se penaliza», con su motivo. Aparece en los Pendientes de IGE y se avisa a la SUIGE. Columnas nuevas en partes:
+  `PENALDECISION`, `IMPORTEPENALFIN`, `FECHAPENALDEC`, `OBSPENALDEC`.
+- **Necesidades:**
+  - **Autoriza la SUIGE**, y también es la SUIGE quien pasa «pendiente de crédito» a «autorizada».
+  - **«Autorizada parcialmente»** obliga a decir qué parte del proyecto se autoriza (`PARTEAUT`). Lo no autorizado se
+    pide como necesidad nueva.
+  - **Conformidad:** la unidad informa de que la empresa lo ha ejecutado, con el parte firmado adjunto. Pasa al estado
+    nuevo «EJECUTADA» (`EJECUTADANOTA`). La SUIGE da la conformidad y dice cómo lo ha comprobado (supervisión in situ,
+    documental…).
+    - Si es conforme, se cierra con la supervisión anotada.
+    - Si es «no conforme», vuelve a «en ejecución».
+- **Supervisión:** muy graves y graves (como estaba). Las necesidades nuevas quedan supervisadas al dar la conformidad.
+- **Hucha:**
+  - **Solicitud de crédito:** la SUIGE pide crédito del concepto 650 o 660 para una unidad, con su motivación. Va en
+    «＋ Movimiento» y usa las columnas `CONCEPTOPRES`, `ESTADOSOL` y `RESPSOL`.
+  - IGE la acepta o la rechaza (con motivo). Aceptada, entra en la bolsa de esa unidad.
+  - El RC sigue apuntándose al aceptar el presupuesto.
+  - Se quita el objetivo de OK por trimestre.
