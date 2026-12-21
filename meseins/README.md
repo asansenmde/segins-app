@@ -502,3 +502,9 @@ Cambios tras revisar los diagramas de procesos con el usuario.
 - **Borrar:** en la ficha del parte (ya estaba) y ahora también en la de la necesidad, «🗑 Eliminar». Va a la papelera de
   reciclaje y antes queda anotado en el historial quién lo mandó. Solo lo ve quien puede eliminar en la lista. Con
   «Colaborar sin eliminar», eso es solo Control total.
+
+## 2026-12-21 · 3: «Permiso para guardar» reconoce «Colaborar sin eliminar»
+
+- En Accesos, la línea «Permiso para guardar» solo contaba los niveles de SharePoint (Colaborar, Editar, Diseño, Control
+  total). Los grupos que ya tenían «Colaborar sin eliminar» salían con ✕ aunque podían guardar. Ahora ese nivel cuenta.
+- Después de «🛡 Que nadie pueda borrar», Accesos se vuelve a leer y muestra el estado real.

@@ -133,7 +133,7 @@ async function abrir(b, yoId, opc) {
       if (!Lx) return NO();
       if (sub === '/DefaultView/ViewFields') return J({ Items: acc.includes('verbose') ? { results: Lx.vista || [] } : (Lx.vista || []) });
       if (sub.startsWith('/fields')) return J(Lx.campos.map(f => ({ InternalName: f.InternalName, Title: f.InternalName, TypeAsString: f.TypeAsString, Choices: [] })));
-      if (sub.startsWith('/roleassignments')) return J((Lx.roles || []).map(([pid, rid]) => ({ PrincipalId: pid, Member: { Id: pid }, RoleDefinitionBindings: [{ Id: rid, RoleTypeKind: rid === 1073741827 ? 3 : rid === 1073741829 ? 5 : 0 }] })));
+      if (sub.startsWith('/roleassignments')) return J((Lx.roles || []).map(([pid, rid]) => ({ PrincipalId: pid, Member: { Id: pid }, RoleDefinitionBindings: [{ Id: rid, RoleTypeKind: rid === 1073741827 ? 3 : rid === 1073741829 ? 5 : 0, Name: rid === 1073741930 ? 'Colaborar sin eliminar' : rid === 1073741827 ? 'Colaborar' : 'Otro' }], Member: { Id: pid, Title: (Object.keys(GRUPOS)[pid - 100] || ('Usuario ' + pid)), LoginName: '' } })));
       const ad = sub.match(/^\/items\((\d+)\)\/AttachmentFiles/); if (ad) return J(((Lx.adj || {})[ad[1]] || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/x/Attachments/' + ad[1] + '/' + n })));
       const mi = sub.match(/^\/items\((\d+)\)/);
       if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return NO('Item does not exist.'); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: { __metadata: { etag: '"' + it.Modified + '"' }, ...expandir(it) } }) }); }
@@ -741,6 +741,7 @@ async function escenario(verbose) {
   { const LPx = lista('MESEINS PARTES'), antes = [LPx.unica, LPx.propios, LPx.roles]; LPx.unica = true; LPx.roles = [[100, 1073741827], [30, 1073741827], [1, 1073741829]];
     await tab(p, 'accesos'); await p.waitForTimeout(1500); await p.click('[data-quitarborrar]'); await p.waitForTimeout(3000);
     ok(JSON.stringify(LPx.roles.slice().sort()) === JSON.stringify([[1, 1073741829], [100, 1073741930], [30, 1073741930]]), tag + 'Accesos: «Que nadie pueda borrar» cambia Colaborar por «Colaborar sin eliminar» (el Control total no cambia)', JSON.stringify(LPx.roles));
+    await p.waitForTimeout(2500); { const tx = (await texto(p)).match(/Permiso para guardar[^.]*/); ok(tx && /✔ SEGURIDAD_SUIGESUR/.test(tx[0]), tag + 'Accesos reconoce «Colaborar sin eliminar» como permiso para guardar (✔ en el grupo)', tx && tx[0]); }
     [LPx.unica, LPx.propios, LPx.roles] = antes; }
   ok(ROLSB.creado && ROLSB.creado.Low === '1011030631' && (LCo.roles || []).every(x => x[1] === 1073741930), tag + 'crea el nivel «Colaborar sin eliminar» (sin borrar elementos ni versiones) y lo usa al dar permiso', JSON.stringify(ROLSB.creado));
   ok(LCo.unica && !LCo.propios && rC.includes(12) && rC.includes(100) && rC.includes(102), tag + 'Contratos: da «Colaborar sin eliminar» a las SUIGE, IGE y a los responsables (manteniendo los permisos del sitio)', JSON.stringify(LCo.roles));

@@ -6529,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-21 · 2';
+  var VERSION = '2026-12-21 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -11024,7 +11024,7 @@ var Cipher = {
           .catch(function (e) { malas.push(l.Title + ': ' + (e.message || e)); });
       }, Promise.resolve());
     }).then(function () {
-      boton.disabled = false;
+      boton.disabled = false; accEstado = ''; if (pref.vista === 'accesos') render();
       toast(malas.length ? '⚠ No se pudo en: ' + malas.join(' · ') : '✓ Ya nadie puede borrar en las listas de la aplicación (' + cambios + ' permisos cambiados)');
     }, function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
   }
@@ -11299,6 +11299,8 @@ var Cipher = {
   var TODOS_LOGIN = /^c:0\(\.s\|true$|^c:0!\.s\|windows$/i;
   var esTodos = function (m) { return m && (TODOS.test(m.Title || '') || TODOS.test(m.LoginName || '') || TODOS_LOGIN.test(m.LoginName || '')); };
   var PUEDE_ESCRIBIR = [3, 4, 5, 6];  // Colaborar, Diseño, Control total, Editar
+  // 21/12/2026: el nivel propio «Colaborar sin eliminar» (RoleTypeKind 0) también deja guardar
+  var escribe = function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0 || b.Name === ROL_SINBORRAR; };
   function asignaciones(url) {
     return todas(url + '/roleassignments?$expand=Member,RoleDefinitionBindings&$select=PrincipalId,Member/Title,Member/LoginName,Member/Id,RoleDefinitionBindings/RoleTypeKind,RoleDefinitionBindings/Name');
   }
@@ -11375,7 +11377,7 @@ var Cipher = {
   }
   function leerApertura() {
     return Promise.all([api(urlAcc() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlAcc())]).then(function (r) {
-      var a = r[1].find(function (x) { return esTodos(x.Member) && lista(x.RoleDefinitionBindings).some(function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0; }); });
+      var a = r[1].find(function (x) { return esTodos(x.Member) && lista(x.RoleDefinitionBindings).some(escribe); });
       accAbierta = { abierta: !!a, quien: a ? a.Member.Title || a.Member.LoginName : '', propios: !!r[0].HasUniqueRoleAssignments };
     }, function (e) { accAbierta = { abierta: false, error: e.message || String(e) }; });
   }
@@ -11402,7 +11404,7 @@ var Cipher = {
   // lista de incidentes. Sin él, las unidades acreditadas entran pero Colabora les rechaza el borrador («Acceso denegado»).
   function leerEscritura() {
     return Promise.all([api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlLista())]).then(function (r) {
-      var puede = function (x) { return lista(x.RoleDefinitionBindings).some(function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0; }); };
+      var puede = function (x) { return lista(x.RoleDefinitionBindings).some(escribe); };
       var conPermiso = r[1].filter(puede).map(function (x) { return x.Member.Title || x.Member.LoginName; });
       var todos = r[1].some(function (x) { return esTodos(x.Member) && puede(x); });
       var grupos = [ACCESO.grupoBae].concat(accGrupos.filter(function (g) { return /^SEGURIDAD_/i.test(g) || g === GRUPO_DIACU || g === GRUPO_SINTSEG; })).filter(function (g, i, a) { return a.indexOf(g) === i && accGrupos.indexOf(g) >= 0; });
