@@ -524,3 +524,22 @@ Cambios tras revisar los diagramas de procesos con el usuario.
     porcentaje ejecutado, y hay barras del acumulado previsto frente al real.
   - En rojo sale lo que pasa de la previsión en más de un 5 % y lo que no estaba previsto.
   - Las previsiones son movimientos «PREVISION» de la hucha y no mueven dinero.
+
+## 2026-12-23 · 1: permisos de todas las listas
+
+Síntoma: algunos usuarios veían que Colabora les pedía usuario y contraseña (DICODEF). Era porque les faltaba permiso en
+alguna lista: «Dar Colaborar a los grupos» solo actuaba en la lista de partes, y la de necesidades se había quedado con
+permisos propios pero sin los grupos.
+
+- **Accesos › Preparación › 🔐 Permisos de las listas de MESEINS:** muestra lista por lista qué grupo necesita qué y si
+  lo tiene (✔/✕). Lee los permisos propios de la lista o, si hereda, los del sitio.
+
+  | Lista | Escribir («Colaborar sin eliminar») | Leer |
+  |---|---|---|
+  | Partes y necesidades | MESEINS_UNIDADES, SEGURIDAD_… y DIACU_MESEINS | — |
+  | Contratos | SEGURIDAD_… | unidades y DIACU |
+  | MESEINS UNIDADES, USUARIOS UNIDADES y MESEINS RESPONSABLES | — | todos |
+
+- **«🔧 Arreglar los permisos»:** da solo lo que falta y no quita nada. Si la lista hereda, antes le da permisos propios
+  copiando los del sitio.
+- El nivel se reconoce escrito «Colaborar sin eliminar» o «Colaborar_sin_eliminar», que es como aparece en Colabora.
