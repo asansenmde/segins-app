@@ -534,7 +534,7 @@ con el formato *verbose* de SharePoint 2013.
 - **2026-11-18 · 7 (solo pruebas):** **aviso de comentarios nuevos** (`AVISO_COMENT = PRUEBAS`): tras cada lectura se compara el
   último comentario de cada mensaje con el anterior; si cambia y no es de SENDERO («… · SENDERO») ni del usuario, «💬 Nuevo
   comentario» en la fila hasta abrirlo, franja con el número («Ver solo esos», «Marcar todos como vistos») y, si se activa,
-  notificación de Windows. La primera vez solo se apunta. «Actualizar solo cada 10 min» (marcado). Límites: solo el último
+  notificación de Windows. La primera vez solo se apunta. «Actualizar solo cada 10 min» (marcado; desde 2026-12-24 · 1, cada 5 min). Límites: solo el último
   comentario y solo con SENDERO abierto.
 - **2026-11-18 · 8:** el aviso de comentarios pasa al **definitivo**, **sin la notificación de Windows** (MENSADEF no la permite).
 - **2026-11-18 · 9:** **«✉ Enviar con el PDF»** en la ficha: descarga el PDF original (primer anexo .pdf; si no hay, abre el
@@ -589,3 +589,5 @@ con el formato *verbose* de SharePoint 2013.
   (sin plantilla) crea el borrador enlazado; los anexos nuevos se suben a la carpeta temporal sin `MoverAnexos` y
   `PUT mensaje/CopiarAnexosATemporal?idMensajeOriginal&idMensajeRespuesta {ListaGuid}` pega los del original (`ListaGuid` = los que
   se quitan; vacía = todos, confirmado por el usuario el 17/12/2026). Constancia: «➦ Remisión preparada con SENDERO por …».
+- **2026-12-24 · 1:** «Actualizar solo» pasa de cada 10 a cada **5 minutos** (pedido por el usuario). SENDERO se actualiza solo
+  también al cerrar la ventana de redactar/modificar/responder/remitir tras guardar (2026-12-18 · 2).

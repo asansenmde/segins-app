@@ -1075,6 +1075,7 @@ for (const n of [0, 40]) {
 // (aviso) y RE-6 uno de SENDERO (sin aviso); sin notificación de Windows (MENSADEF no la permite)
 {
   const ctl = await p.isVisible('#ctlComent'), auto = await p.isChecked('#autoAct'), sinWindows = !(await p.$('#notifCom'));
+  { const et = (await p.textContent('#ctlComent')) || ''; console.log('actualizar solo: etiqueta', JSON.stringify(et.trim())); if (!/cada 5 min/.test(et)) console.log('Error: actualizar solo cada 5 min'); }
   await p.fill('#buscar', ''); await p.waitForTimeout(300);
   // Con el mensaje abierto en la ficha cuando llega el comentario: también avisa y lo resalta en la ficha
   await p.click('#lista tbody tr[data-i]:has-text("Mensaje 2 de 8d71") >> nth=0'); await p.waitForTimeout(600);
