@@ -133,7 +133,7 @@ async function abrir(b, yoId, opc) {
       if (!Lx) return NO();
       if (sub === '/DefaultView/ViewFields') return J({ Items: acc.includes('verbose') ? { results: Lx.vista || [] } : (Lx.vista || []) });
       if (sub.startsWith('/fields')) return J(Lx.campos.map(f => ({ InternalName: f.InternalName, Title: f.InternalName, TypeAsString: f.TypeAsString, Choices: [] })));
-      if (sub.startsWith('/roleassignments')) return J((Lx.roles || []).map(([pid, rid]) => ({ PrincipalId: pid, Member: { Id: pid }, RoleDefinitionBindings: [{ Id: rid, RoleTypeKind: rid === 1073741827 ? 3 : rid === 1073741829 ? 5 : 0, Name: rid === 1073741930 ? 'Colaborar sin eliminar' : rid === 1073741827 ? 'Colaborar' : 'Otro' }], Member: { Id: pid, Title: (Object.keys(GRUPOS)[pid - 100] || ('Usuario ' + pid)), LoginName: '' } })));
+      if (sub.startsWith('/roleassignments')) return J((Lx.roles || []).map(([pid, rid]) => ({ PrincipalId: pid, Member: { Id: pid }, RoleDefinitionBindings: [{ Id: rid, RoleTypeKind: rid === 1073741827 ? 3 : rid === 1073741829 ? 5 : 0, Name: rid === 1073741930 ? 'Colaborar sin eliminar' : rid === 1073741827 ? 'Colaborar' : 'Otro' }], Member: { Id: pid, Title: pid === 99 ? 'Propietarios Colaborativo' : (Object.keys(GRUPOS)[pid - 100] || ('Usuario ' + pid)), LoginName: '' } })));
       const ad = sub.match(/^\/items\((\d+)\)\/AttachmentFiles/); if (ad) return J(((Lx.adj || {})[ad[1]] || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/x/Attachments/' + ad[1] + '/' + n })));
       const mi = sub.match(/^\/items\((\d+)\)/);
       if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return NO('Item does not exist.'); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: { __metadata: { etag: '"' + it.Modified + '"' }, ...expandir(it) } }) }); }
@@ -149,6 +149,7 @@ async function abrir(b, yoId, opc) {
     }
     if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib', Title: 'Documentos compartidos', Hidden: false, BaseTemplate: 101 });
     if (resto.startsWith('web/roleassignments')) return J([]);
+    if (resto.startsWith('web/AssociatedOwnerGroup')) return J({ Id: 99, Title: 'Propietarios Colaborativo' });
     if (resto.startsWith('web/roledefinitions/getbyname')) return ROLSB.creado ? J(ROLSB.creado) : ERR(404, 'No existe.');
     if (resto.startsWith('web/roledefinitions/getbytype(5)')) return J({ Id: 1073741829 });
     if (resto.startsWith('web/roledefinitions')) return J({ Id: 1073741827 });

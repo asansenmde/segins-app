@@ -11411,7 +11411,7 @@ var Cipher = {
   var grupoPropietarios = null;
   function leerPermListas() {
     var reglas = reglasPerm();
-    return api(web + '/_api/web/AssociatedOwnerGroup?$select=Id,Title').then(function (o) { grupoPropietarios = o && o.Title ? o : null; }, function () { grupoPropietarios = null; }).then(function () { return Promise.all(reglas.map(function (rg) {
+    return api(web + '/_api/web/AssociatedOwnerGroup?$select=Id,Title').then(function (o) { grupoPropietarios = o && o.Title && o.Id ? o : null; }, function () { grupoPropietarios = null; }).then(function () { return Promise.all(reglas.map(function (rg) {
       var u = urlDe(rg.n);
       return api(u + '?$select=Id,HasUniqueRoleAssignments').then(function (l) {
         return asignaciones(l.HasUniqueRoleAssignments ? u : web + '/_api/web').then(function (ras) {
@@ -11445,7 +11445,7 @@ var Cipher = {
     boton.disabled = true; toast('Dando permisos en las listas…');
     var msgP = 'No tienes permiso para cambiar los permisos de la lista', malas = [];
     Promise.all([rolColaborar(), api(web + '/_api/web/roledefinitions/getbytype(2)?$select=Id'), todas(web + '/_api/web/sitegroups?$select=Id,Title&$top=5000'), api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id')]).then(function (r0) {
-      var rolE = r0[0].Id, rolL = r0[1].Id, rolC = r0[3].Id, idDe = {}; r0[2].forEach(function (g) { idDe[g.Title] = g.Id; });
+      var rolE = r0[0].Id, rolL = r0[1].Id, rolC = r0[3].Id, idDe = {}; r0[2].forEach(function (g) { idDe[g.Title] = g.Id; }); if (grupoPropietarios) idDe[grupoPropietarios.Title] = grupoPropietarios.Id;
       return pend.reduce(function (pr, l) {
         var u = urlDe(l.n);
         // Las listas cerradas (precios y hucha) que aún heredan se cierran sin copiar los permisos del sitio
