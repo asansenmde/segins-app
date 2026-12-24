@@ -150,6 +150,7 @@ async function abrir(b, yoId, opc) {
     if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib', Title: 'Documentos compartidos', Hidden: false, BaseTemplate: 101 });
     if (resto.startsWith('web/roleassignments')) return J([]);
     if (resto.startsWith('web/roledefinitions/getbyname')) return ROLSB.creado ? J(ROLSB.creado) : ERR(404, 'No existe.');
+    if (resto.startsWith('web/roledefinitions/getbytype(5)')) return J({ Id: 1073741829 });
     if (resto.startsWith('web/roledefinitions')) return J({ Id: 1073741827 });
     if (resto.startsWith('SP.UserProfiles')) return J({ DisplayName: quien(yoId).Title, UserProfileProperties: [] });
     if (resto.startsWith('web')) return J({ Url: O + WEB, Title: 'Colaborativo' });
@@ -763,12 +764,12 @@ async function escenario(verbose) {
   const LEc = lista('MESEINS ECONOMICO'), rolesEco = LEc && LEc.roles; if (LEc) LEc.roles = [[1, 1073741829]];
   await p.click('[data-permrevisar]'); await p.waitForTimeout(2500);
   { const tp = await texto(p); ok(/Permisos de las listas de MESEINS/.test(tp) && /MESEINS NECESIDADES/.test(tp) && /✕ SEGURIDAD_SUIGESUR \(escribir\)/.test(tp) && /✕ MESEINS_UNIDADES \(leer\)/.test(tp), tag + 'Accesos revisa los permisos de todas las listas (necesidades sin los grupos, contratos sin lectura para las unidades)'); }
-  await p.click('[data-permarreglar]'); await p.waitForTimeout(4000);
+  await p.click('[data-permarreglar]'); await p.waitForFunction(() => /Todos los grupos tienen lo que necesitan|No se pudo/.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   { const LNx = lista('MESEINS NECESIDADES'), LCx = lista('MESEINS CONTRATOS'), LUx = lista('MESEINS UNIDADES');
     ok(LNx.unica && (LNx.roles || []).some(([g, r]) => g === 100 && r === 1073741930) && (LNx.roles || []).some(([g, r]) => g === 103 && r === 1073741930) && (LCx.roles || []).some(([g]) => g === 103) && (LUx.roles || []).some(([g]) => g === 101),
       tag + '«🔧 Arreglar los permisos»: «Colaborar sin eliminar» en necesidades para SUIGE y unidades, y lectura en contratos y unidades con MESEINS', JSON.stringify([LNx.roles, LCx.roles])); }
   if (LEc) ok(LEc.roles.some(([g, r]) => g === 100 && r === 1073741930) && LEc.roles.some(([g, r]) => g === 102 && r === 1073741930) && !LEc.roles.some(([g]) => g === 103), tag + 'la hucha que solo tenía a su creador recupera a las SUIGE e IGE (y no a las unidades)', JSON.stringify(LEc.roles));
-  ok(/Todos los grupos tienen lo que necesitan/.test(await texto(p)), tag + 'tras arreglarlos, todos los grupos en ✔');
+  ok(/Todos los grupos tienen lo que necesitan/.test(await texto(p)), tag + 'tras arreglarlos, todos los grupos en ✔', ((await texto(p)).match(/Permisos de las listas de MESEINS[\s\S]{0,1500}/) || [''])[0].replace(/\s+/g, ' ').match(/[^✔]{0,60}✕[^✔]{0,80}/g));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
   await tab(p, 'contratos'); await p.waitForTimeout(800);
