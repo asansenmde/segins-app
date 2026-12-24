@@ -759,13 +759,15 @@ async function escenario(verbose) {
     [LPx.unica, LPx.propios, LPx.roles] = antes; }
   ok(ROLSB.creado && ROLSB.creado.Low === '1011030631' && (LCo.roles || []).every(x => x[1] === 1073741930), tag + 'crea el nivel «Colaborar sin eliminar» (sin borrar elementos ni versiones) y lo usa al dar permiso', JSON.stringify(ROLSB.creado));
   ok(LCo.unica && !LCo.propios && rC.includes(12) && rC.includes(100) && rC.includes(102), tag + 'Contratos: da «Colaborar sin eliminar» a las SUIGE, IGE y a los responsables (manteniendo los permisos del sitio)', JSON.stringify(LCo.roles));
-  // Permisos de todas las listas: necesidades, contratos y las de lectura
+  // Permisos de todas las listas: necesidades, contratos y las de lectura (y una hucha que se quedó solo con quien la creó)
+  const LEc = lista('MESEINS ECONOMICO'), rolesEco = LEc && LEc.roles; if (LEc) LEc.roles = [[1, 1073741829]];
   await p.click('[data-permrevisar]'); await p.waitForTimeout(2500);
   { const tp = await texto(p); ok(/Permisos de las listas de MESEINS/.test(tp) && /MESEINS NECESIDADES/.test(tp) && /✕ SEGURIDAD_SUIGESUR \(escribir\)/.test(tp) && /✕ MESEINS_UNIDADES \(leer\)/.test(tp), tag + 'Accesos revisa los permisos de todas las listas (necesidades sin los grupos, contratos sin lectura para las unidades)'); }
   await p.click('[data-permarreglar]'); await p.waitForTimeout(4000);
   { const LNx = lista('MESEINS NECESIDADES'), LCx = lista('MESEINS CONTRATOS'), LUx = lista('MESEINS UNIDADES');
     ok(LNx.unica && (LNx.roles || []).some(([g, r]) => g === 100 && r === 1073741930) && (LNx.roles || []).some(([g, r]) => g === 103 && r === 1073741930) && (LCx.roles || []).some(([g]) => g === 103) && (LUx.roles || []).some(([g]) => g === 101),
       tag + '«🔧 Arreglar los permisos»: «Colaborar sin eliminar» en necesidades para SUIGE y unidades, y lectura en contratos y unidades con MESEINS', JSON.stringify([LNx.roles, LCx.roles])); }
+  if (LEc) ok(LEc.roles.some(([g, r]) => g === 100 && r === 1073741930) && LEc.roles.some(([g, r]) => g === 102 && r === 1073741930) && !LEc.roles.some(([g]) => g === 103), tag + 'la hucha que solo tenía a su creador recupera a las SUIGE e IGE (y no a las unidades)', JSON.stringify(LEc.roles));
   ok(/Todos los grupos tienen lo que necesitan/.test(await texto(p)), tag + 'tras arreglarlos, todos los grupos en ✔');
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 12, { verbose }));

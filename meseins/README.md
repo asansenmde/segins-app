@@ -543,3 +543,11 @@ permisos propios pero sin los grupos.
 - **«🔧 Arreglar los permisos»:** da solo lo que falta y no quita nada. Si la lista hereda, antes le da permisos propios
   copiando los del sitio.
 - El nivel se reconoce escrito «Colaborar sin eliminar» o «Colaborar_sin_eliminar», que es como aparece en Colabora.
+
+## 2026-12-24 · 1: listas que se quedaron solo con su creador
+
+- El panel «🔐 Permisos de las listas» revisa también **MESEINS MATERIALES**, **MESEINS PRESUPUESTOS** (SUIGE) y
+  **MESEINS ECONOMICO** (SUIGE e IGE), y en las tres comprueba que los **propietarios del sitio** tienen Control total.
+  «🔧 Arreglar los permisos» añade lo que falte. A las unidades no les da nada en estas listas.
+- Al crear esas listas, si un paso de los permisos fallaba se cortaba el resto y la lista quedaba solo con quien la
+  creaba. Ahora sigue con los demás pasos.

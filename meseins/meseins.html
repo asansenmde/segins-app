@@ -6529,7 +6529,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-23 · 1';
+  var VERSION = '2026-12-24 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -7604,8 +7604,9 @@ var Cipher = {
       var dar = function (pid, rid) { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + Number(pid) + ',roledefid=' + Number(rid) + ')', {}, msgP); };
       return enviarSP(u + '/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)', {}, msgP)
         .then(function () { return dar(yo.Id, fc).catch(function () { /* ya la tiene quien rompe la herencia */ }); })
-        .then(function () { return own ? dar(own.Id, fc) : null; })
-        .then(function () { return suiges.reduce(function (p, g) { return p.then(function () { return dar(g.Id, col); }); }, Promise.resolve()); })
+        // 24/12/2026: si un paso falla se sigue con los demás (antes se cortaba y la lista se quedaba solo con quien la creó)
+        .then(function () { return own ? dar(own.Id, fc).catch(function () {}) : null; })
+        .then(function () { return suiges.reduce(function (p, g) { return p.then(function () { return dar(g.Id, col).catch(function () {}); }); }, Promise.resolve()); })
         .then(function () { return suiges.map(function (g) { return g.Title; }); });
     });
   }
@@ -11393,27 +11394,34 @@ var Cipher = {
   }
   function reglasPerm() {
     var g = gruposApp(), todos = g.uni.concat(g.seg, g.diacu);
+    var suiges = g.seg.filter(function (x) { return ROLES.suige.test(x); }), ige = g.seg.filter(function (x) { return ROLES.ige.test(x); });
     return [
       { n: pref.lista, que: 'partes', esc: todos, lee: [] },
       { n: NEC_LISTA, que: 'necesidades', esc: todos, lee: [] },
       { n: CONT_LISTA, que: 'contratos (plazos y empresa del parte)', esc: g.seg, lee: g.uni.concat(g.diacu) },
       { n: UMES_LISTA, que: 'unidades con MESEINS', esc: [], lee: todos },
       { n: UU_LISTA, que: 'unidad de cada usuario', esc: [], lee: todos },
-      { n: RESP_LISTA, que: 'responsables de los avisos', esc: [], lee: todos }
+      { n: RESP_LISTA, que: 'responsables de los avisos', esc: [], lee: todos },
+      // Listas solo de las SUIGE (precios) y de SUIGE e IGE (la hucha): además, los propietarios con Control total
+      { n: MAT_LISTA, que: 'anexo de materiales (solo SUIGE)', esc: suiges, lee: [], ctl: true, cerrada: true },
+      { n: PRES_LISTA, que: 'presupuestos de las averías (solo SUIGE)', esc: suiges, lee: [], ctl: true, cerrada: true },
+      { n: ECO_LISTA, que: 'la hucha (solo SUIGE e IGE)', esc: suiges.concat(ige), lee: [], ctl: true, cerrada: true }
     ];
   }
+  var grupoPropietarios = null;
   function leerPermListas() {
     var reglas = reglasPerm();
-    return Promise.all(reglas.map(function (rg) {
+    return api(web + '/_api/web/AssociatedOwnerGroup?$select=Id,Title').then(function (o) { grupoPropietarios = o && o.Title ? o : null; }, function () { grupoPropietarios = null; }).then(function () { return Promise.all(reglas.map(function (rg) {
       var u = urlDe(rg.n);
       return api(u + '?$select=Id,HasUniqueRoleAssignments').then(function (l) {
         return asignaciones(l.HasUniqueRoleAssignments ? u : web + '/_api/web').then(function (ras) {
           var tiene = function (g, f) { return ras.some(function (x) { return (x.Member.Title || x.Member.LoginName) === g && lista(x.RoleDefinitionBindings).some(f); }); };
-          return { n: rg.n, que: rg.que, existe: true, propios: !!l.HasUniqueRoleAssignments,
-            filas: rg.esc.map(function (g) { return { g: g, nivel: 'escribir', ok: tiene(g, escribe) }; }).concat(rg.lee.map(function (g) { return { g: g, nivel: 'leer', ok: tiene(g, leeNivel) }; })) };
+          return { n: rg.n, que: rg.que, existe: true, propios: !!l.HasUniqueRoleAssignments, cerrada: !!rg.cerrada,
+            filas: (rg.ctl && grupoPropietarios ? [{ g: grupoPropietarios.Title, nivel: 'control total', ok: tiene(grupoPropietarios.Title, function (b) { return Number(b.RoleTypeKind) === 5; }) }] : [])
+              .concat(rg.esc.map(function (g) { return { g: g, nivel: 'escribir', ok: tiene(g, escribe) }; }), rg.lee.map(function (g) { return { g: g, nivel: 'leer', ok: tiene(g, leeNivel) }; })) };
         });
       }, function () { return { n: rg.n, que: rg.que, existe: false, filas: [] }; });
-    })).then(function (l) { permListas = l; render(); }, function (e) { permListas = { error: e.message || String(e) }; render(); });
+    })); }).then(function (l) { permListas = l; render(); }, function (e) { permListas = { error: e.message || String(e) }; render(); });
   }
   function lineaPermListas() {
     if (!accGrupos) return '';
@@ -11436,13 +11444,15 @@ var Cipher = {
     if (!window.confirm('Se darán los permisos que faltan en ' + pend.length + ' listas (sin quitar ninguno). Las que heredan del sitio pasan a tener permisos propios, copiando los del sitio. ¿Seguir?')) return;
     boton.disabled = true; toast('Dando permisos en las listas…');
     var msgP = 'No tienes permiso para cambiar los permisos de la lista', malas = [];
-    Promise.all([rolColaborar(), api(web + '/_api/web/roledefinitions/getbytype(2)?$select=Id'), todas(web + '/_api/web/sitegroups?$select=Id,Title&$top=5000')]).then(function (r0) {
-      var rolE = r0[0].Id, rolL = r0[1].Id, idDe = {}; r0[2].forEach(function (g) { idDe[g.Title] = g.Id; });
+    Promise.all([rolColaborar(), api(web + '/_api/web/roledefinitions/getbytype(2)?$select=Id'), todas(web + '/_api/web/sitegroups?$select=Id,Title&$top=5000'), api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id')]).then(function (r0) {
+      var rolE = r0[0].Id, rolL = r0[1].Id, rolC = r0[3].Id, idDe = {}; r0[2].forEach(function (g) { idDe[g.Title] = g.Id; });
       return pend.reduce(function (pr, l) {
         var u = urlDe(l.n);
-        return pr.then(function () { return l.propios ? null : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP); })
+        // Las listas cerradas (precios y hucha) que aún heredan se cierran sin copiar los permisos del sitio
+        return pr.then(function () { return l.propios ? null : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=' + (l.cerrada ? 'false' : 'true') + ',clearSubscopes=false)', {}, msgP); })
+          .then(function () { return l.propios || !l.cerrada ? null : enviarSP(u + '/roleassignments/addroleassignment(principalid=' + yo.Id + ',roledefid=' + rolC + ')', {}, msgP).catch(function () {}); })
           .then(function () { return l.filas.filter(function (x) { return !x.ok && idDe[x.g]; }).reduce(function (p2, x) {
-            return p2.then(function () { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + idDe[x.g] + ',roledefid=' + (x.nivel === 'escribir' ? rolE : rolL) + ')', {}, msgP); }); }, Promise.resolve()); })
+            return p2.then(function () { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + idDe[x.g] + ',roledefid=' + (x.nivel === 'escribir' ? rolE : x.nivel === 'control total' ? rolC : rolL) + ')', {}, msgP); }); }, Promise.resolve()); })
           .catch(function (e) { malas.push(l.n + ': ' + (e.message || e)); });
       }, Promise.resolve());
     }).then(function () {
