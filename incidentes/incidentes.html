@@ -327,7 +327,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-20 · 1';
+  var VERSION = '2026-12-28 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -698,9 +698,10 @@
   var pSuigeIge = function (t) { var p = fase(t) === 2 && esMiSuige(t) && plazoDiacu(t); return !!p && new Date() >= p; };
   var pendientes = function () {
     return { borrador: items.filter(function (t) { return fase(t) === 0 && esMio(t); }), suige: items.filter(pSuige), suigeIge: items.filter(pSuigeIge), diacu: items.filter(pDiacu),
-      ige: items.filter(function (t) { return esIge && fase(t) === 3; }), cierre: items.filter(function (t) { return esIge && fase(t) === 4; }) };
+      ige: items.filter(function (t) { return esIge && fase(t) === 3; }), cierre: items.filter(function (t) { return esIge && fase(t) === 4; }),
+      rfiU: items.filter(pRfiResponder), rfiS: items.filter(pRfiSuige), rfiI: items.filter(pRfiIge) };
   };
-  var nPend = function () { var p = pendientes(); var s = {}; [].concat(p.borrador, p.suige, p.suigeIge, p.diacu, p.ige, p.cierre).forEach(function (t) { s[t.id] = 1; }); return Object.keys(s).length; };
+  var nPend = function () { var p = pendientes(); var s = {}; [].concat(p.borrador, p.suige, p.suigeIge, p.diacu, p.ige, p.cierre, p.rfiU, p.rfiS, p.rfiI).forEach(function (t) { s[t.id] = 1; }); return Object.keys(s).length; };
   var FASES = ['Borrador (sin enviar a SUIGE)', 'Remitido a SUIGE: pendiente de valoración', 'Remitido a DIACU: pendiente de valoración', 'Remitido a IGE: pendiente de valoración', 'Valorado por IGE: en seguimiento', 'Expediente cerrado'];
   var faseTxt = function (t) { return FASES[fase(t)] + (fase(t) === 1 && t.suige ? ' (' + t.suige + ')' : ''); };
   var badgeFase = function (t) { return '<span class="badge f' + fase(t) + '" title="Estado en la lista: ' + esc(t.estadoRaw || '—') + '">' + esc(faseTxt(t)) + '</span>'; };
@@ -732,7 +733,7 @@
   function tarjeta(t, extra) {
     var rep = repeticiones(t);
     return '<div class="card inc' + (probN(t) >= 4 && abierto(t) ? ' alta' : '') + '" data-id="' + t.id + '"><div class="tit">Nº ' + t.id + ' · ' + esc(t.tipo || 'Incidente') + (t.provincia ? ' · ' + esc(t.provincia) : '') + '</div><div class="meta">' +
-      badgeFase(t) + badgeProb(t) + (t.fecha ? '<span>📅 ' + esc(fCorta(t.fecha)) + '</span>' : '') + (t.suige ? '<span class="badge rol">' + esc(t.suige) + '</span>' : '') +
+      badgeFase(t) + badgeRfi(t) + badgeProb(t) + (t.fecha ? '<span>📅 ' + esc(fCorta(t.fecha)) + '</span>' : '') + (t.suige ? '<span class="badge rol">' + esc(t.suige) + '</span>' : '') +
       (t.lugar ? '<span class="muted">' + esc(t.lugar) + '</span>' : '') + (t.denuncia ? '<span class="badge f4">Denuncia</span>' : '') +
       (rep > 1 ? '<span class="badge f6" title="Mismo tipo en el mismo lugar">↻ ' + rep + ' veces</span>' : '') + (t.adjuntos ? '<span title="Tiene adjuntos">📎</span>' : '') + (extra || '') + '</div></div>';
   }
@@ -801,8 +802,11 @@
     };
     var algun = misSuiges.length || esDiacu || esIge;
     return cab + '<p class="muted small">Incidentes que esperan una acción tuya según tu papel, los más antiguos primero. En rojo, los que llevan más de 7 días en la misma fase.</p>' +
-      (!algun && !p.borrador.length ? '<div class="card vacio">No tienes papel de valoración (SUIGE, DIACU o IGE) en Colabora ni borradores pendientes de enviar.</div>' : '') +
+      (!algun && !p.borrador.length && !p.rfiU.length ? '<div class="card vacio">No tienes papel de valoración (SUIGE, DIACU o IGE) en Colabora ni borradores pendientes de enviar.</div>' : '') +
       bloque('Mis borradores: completar e informar a SUIGE', p.borrador, '', p.borrador.length) +
+      bloque('📋 RFI: contestar la solicitud de información', p.rfiU, '', p.rfiU.length) +
+      bloque('📋 RFI: revisar las respuestas de la unidad (SUIGE)', p.rfiS, '', p.rfiS.length) +
+      bloque('📋 RFI: respuestas recibidas en IGE', p.rfiI, '', p.rfiI.length) +
       bloque('Valorar como SUIGE (' + misSuiges.join(', ') + ') e informar a DIACU', p.suige, 'Nada pendiente de valorar por tu SUIGE.', misSuiges.length) +
       bloque('SUIGE: DIACU no lo ha elevado en ' + PLAZO_DIACU + ' días hábiles · puedes elevarlo a IGE', p.suigeIge, '', p.suigeIge.length) +
       bloque('DIACU: valorar e informar a IGE', p.diacu, 'Nada pendiente en DIACU.', esDiacu) +
@@ -942,6 +946,7 @@
   var SUB_VISTA = { panel: 'Panel y situación', pendientes: 'Esperan mi acción', consulta: 'Buscar y filtrar partes', estadisticas: 'Gráficos y tendencias',
     informe: 'Imprimir / PDF', accesos: 'Solicitudes de acceso', ajustes: 'Configuración' };
   function render() {
+    if (cargadoEn && !rfiLeido && !render.rfi) { render.rfi = true; cargarRfi().then(function () { render.rfi = false; render(); }); }
     var vistas = [['panel', 'Incidentes registrados'], ['pendientes', 'Pendiente de valoración y tramitación'], ['consulta', 'Búsqueda y consulta'], ['estadisticas', 'Estadísticas'], ['informe', 'Informes']].concat(cargadoEn && esAdmin ? [['accesos', 'Accesos'], ['ajustes', 'Ajustes']] : []);
     if ((pref.vista === 'ajustes' || pref.vista === 'accesos') && (!cargadoEn || !esAdmin)) pref.vista = 'panel';
     var cuenta = { pendientes: cargadoEn ? nPend() : 0, accesos: nPendAcc() };
@@ -1116,6 +1121,12 @@
       reabrir: { a: dest.suige, cc: dest.diacu, asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ': EXPEDIENTE REABIERTO', intro: 'EL EXPEDIENTE DEL INCIDENTE SE HA REABIERTO Y VUELVE A SEGUIMIENTO.' },
       devuelto: { a: [], cc: [], asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ' DEVUELTO POR ' + arg + ' PARA CORREGIR', intro: 'LA SUIGE HA DEVUELTO EL PARTE A LA UNIDAD. CORRÍJALO SEGÚN EL MOTIVO INDICADO Y VUELVA A INFORMAR A SUIGE.', personas: 'cc', resp: true },
       noProcede: { a: [], cc: dest.ige, asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ': NO PROCEDE (' + arg + ')', intro: 'LA SUIGE HA RESUELTO QUE EL PARTE NO PROCEDE. EL EXPEDIENTE QUEDA CERRADO.', personas: 'cc', resp: true },
+      rfiUnidad: { a: [], cc: dest.suige, asunto: 'RFI · SOLICITUD DE INFORMACIÓN SOBRE EL INCIDENTE DE SEGURIDAD Nº ' + t.id + ' (' + arg + ')', intro: 'LA SUIGE SOLICITA AL JEFE DE SEGURIDAD DE LA INSTALACIÓN QUE CONTESTE EN LA PLATAFORMA LAS PREGUNTAS DEL RFI (ANEXO I) DEL INCIDENTE.', personas: 'cc', resp: true },
+      rfiASuige: { a: dest.suige, cc: [], asunto: 'RFI CONTESTADO POR LA UNIDAD · INCIDENTE DE SEGURIDAD Nº ' + t.id, intro: 'LA UNIDAD HA CONTESTADO EL RFI. LA SUIGE DEBE REVISARLO Y, SI ESTÁ CONFORME, REMITIRLO A IGE.' },
+      rfiRemitido: { a: dest.ige, cc: dest.suige, asunto: 'RFI REMITIDO A IGE · INCIDENTE DE SEGURIDAD Nº ' + t.id + ' (' + arg + ')', intro: 'LA SUIGE REMITE A IGE EL RFI CONTESTADO POR LA UNIDAD.' },
+      rfiIgePide: { a: [], cc: dest.suige, asunto: 'RFI · IGE SOLICITA MÁS INFORMACIÓN SOBRE EL INCIDENTE DE SEGURIDAD Nº ' + t.id, intro: 'IGE SOLICITA MÁS INFORMACIÓN. LA UNIDAD DEBE CONTESTAR EN LA PLATAFORMA LAS PREGUNTAS NUEVAS DEL RFI: LAS RESPUESTAS LLEGARÁN DIRECTAMENTE A IGE, CON COPIA A LA SUIGE.', personas: 'cc', resp: true },
+      rfiAIge: { a: dest.ige, cc: dest.suige, asunto: 'RFI CONTESTADO POR LA UNIDAD PARA IGE · INCIDENTE DE SEGURIDAD Nº ' + t.id, intro: 'LA UNIDAD HA CONTESTADO LAS PREGUNTAS DE IGE DEL RFI (COPIA A LA SUIGE).' },
+      rfiCerrado: { a: dest.suige, cc: [], asunto: 'RFI CERRADO · INCIDENTE DE SEGURIDAD Nº ' + t.id, intro: 'IGE HA CERRADO LA SOLICITUD DE INFORMACIÓN (RFI) DEL INCIDENTE.', personas: 'cc', resp: true },
       recordar: { a: [], cc: [], asunto: 'RECORDATORIO: incidente de seguridad en instalaciones Nº ' + t.id + ' pendiente: ' + faseTxt(t), intro: 'RECORDATORIO: ESTE INCIDENTE SIGUE PENDIENTE (' + faseTxt(t).toUpperCase() + ').' }
     }[tipo];
     if (tipo === 'recordar') { var f = fase(t); P.a = f === 1 ? dest.suige : f === 2 ? dest.diacu : dest.ige; }
@@ -1720,7 +1731,7 @@
       '<div class="acciones"><button data-fichaimp="' + t.id + '">🖨 Imprimir ficha / PDF</button>' +
       '</div>' +
       // Sin «Abrir en Colabora» ni «Formulario InfoPath» (03/11/2026: daban problemas; todo se hace en esta página). Los adjuntos, en «Documentos adjuntos».
-      '</div><div><div class="sec" style="margin-top:0"><span>Valoraciones y seguimiento</span></div><div id="detVal"><p class="muted small">Cargando…</p></div><div id="detAcc">' + panelAcciones(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
+      '</div><div><div class="sec" style="margin-top:0"><span>Valoraciones y seguimiento</span></div><div id="detVal"><p class="muted small">Cargando…</p></div><div id="detAcc">' + panelAcciones(t) + '</div><div id="detRfi">' + panelRfi(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
     leerElemento(t.id, CAMPOS_TEXTO).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
@@ -1878,6 +1889,213 @@
         });
       });
     }, function (e) { boton.disabled = false; msgAcc('error', 'No se pudo guardar: ' + esc(e.message || e)); });
+  }
+
+
+  // =====================================================================================================================
+  // ---------- RFI (Request for Information) · ANEXO I (28/12/2026) ----------
+  // La SUIGE decide si pide más información a la unidad sobre un incidente: elige las preguntas básicas (genéricas) y añade
+  // las suyas. Hasta entonces la unidad no ve nada. La unidad contesta cada pregunta diciendo si es un hecho observado, una
+  // comprobación, una valoración o algo no verificado, y lo envía a la SUIGE. Si la SUIGE está conforme lo remite a IGE (o
+  // pide más). IGE puede pedir más y añadir preguntas: lo reciben la unidad y la SUIGE, y la unidad contesta directamente a
+  // IGE con copia a la SUIGE. Todo va en la lista «INCIDENTES RFI» (un elemento por incidente).
+  var RFI_LISTA = 'INCIDENTES RFI';
+  var COLS_RFI = [['INCIDENTEID', 'Number', 'Incidente (nº)'], ['ESTADORFI', 'Text', 'Estado del RFI'], ['DESTINORFI', 'Text', 'La unidad contesta a'], ['RFIJSON', 'Note', 'Preguntas y respuestas'], ['HISTORIALRFI', 'Note', 'Historial del RFI']];
+  var RFI_SECS = ['IDENTIFICACIÓN, CONTROL DE ACCESO Y REGISTROS', 'ESCOLTA', 'TRAMITACIÓN ADMINISTRATIVA', 'OTROS'];
+  var RFI_BASE = [
+    [0, '¿Se registraron en el sistema de control de acceso el nombre completo, DNI/NIE y empresa de las personas implicadas?'],
+    [0, '¿Accedieron a pie o en vehículo? En caso de vehículo, ¿qué marca, modelo y matrícula quedó registrada? ¿Exhibieron tarjeta identificativa de la empresa u orden de trabajo?'],
+    [0, '¿Se presentaron sin aviso previo alegando urgencia, o existió llamada o correo electrónico anterior a la Unidad solicitando autorización de entrada?'],
+    [0, '¿Se conservan las imágenes de las cámaras del control de acceso y de los viales de tránsito de la franja horaria del incidente?'],
+    [1, 'Durante todo el recorrido dentro de la instalación, ¿el personal de escolta mantuvo contacto visual y auditivo permanente sobre todas las personas a la vez, o se separaron en algún momento?'],
+    [1, '¿Portaban teléfonos móviles, cámaras, receptores de radiofrecuencia, antenas direccionales, tabletas o dispositivos GPS encendidos o en la mano? ¿Llegaron a hacer fotografías, vídeos o anotaciones de coordenadas?'],
+    [1, '¿Mostraron interés por obras en curso, el perímetro, los sistemas de vigilancia, horarios o personal de seguridad? ¿Insistieron en acceder a algún punto fuera del recorrido autorizado?'],
+    [1, 'Si había obras o trabajos en la zona: ¿qué empresa los ejecuta, qué trabajos se realizaban ese día y cuál es la procedencia de los materiales movilizados?'],
+    [2, 'Además de la búsqueda visual, ¿se efectuó algún barrido de radiofrecuencia o detección de metales en la zona?'],
+    [2, '¿Con qué teléfono o correo electrónico de la empresa o de las personas implicadas quedó en contacto la Unidad, y qué respuesta concreta se ha recibido desde el incidente hasta hoy?'],
+    [2, 'Si el incidente se dio de alta en la plataforma días después de ocurrir, ¿cuál fue el motivo del retraso?'],
+    [3, 'Verificar si en los últimos meses se han registrado en la instalación o en instalaciones próximas otras aproximaciones con pretexto técnico (averías, mediciones, entregas erróneas, sobrevuelos UAS o vigilancia desde puntos dominantes).'],
+    [3, 'Determinar qué elementos críticos de la instalación (disposición de polvorines o almacenes, avance de obras, rutas de acceso, cobertura de cámaras o rutina de guardia) pudieron ser visibles desde los puntos a los que accedieron.'],
+    [3, 'Si tras contactar con la empresa o las personas implicadas se detecta cualquier discrepancia sobre su identidad o sobre la justificación alegada, elevarlo de inmediato a la JIGE, con la clasificación de seguridad que corresponda (posible incidente de SIH con pretexto).']
+  ];
+  var RFI_NOTA = 'Se solicita que la información facilitada distinga expresamente entre hechos observados, comprobaciones realizadas y valoraciones del personal, haciendo constar también aquellos extremos que no hayan podido verificarse.';
+  var opsHtml = function (l, v, vacio) { return (vacio ? '<option value="">' + esc(vacio) + '</option>' : '') + l.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join(''); };
+  var TIPOS_RESP = ['HECHO OBSERVADO', 'COMPROBACIÓN REALIZADA', 'VALORACIÓN DEL PERSONAL', 'NO SE HA PODIDO VERIFICAR'];
+  var RFI_EST = { UNIDAD: 'Pendiente de la unidad', SUIGE: 'Respondido: la SUIGE revisa', IGE: 'En IGE', CERRADO: 'RFI cerrado' };
+  var rfiInfo = null, rfiFaltan = [], rfis = {}, rfiLeido = false, rfiError = '';
+  var urlRfi = function () { return web + "/_api/web/lists/getbytitle('" + encodeURIComponent(RFI_LISTA) + "')"; };
+  function aRfi(x) {
+    var j = {}; try { j = JSON.parse(x.RFIJSON || '{}') || {}; } catch (e) { j = {}; }
+    return { id: x.Id, inc: Number(x.INCIDENTEID), estado: x.ESTADORFI || '', destino: x.DESTINORFI || 'SUIGE', p: j.p || [], rondas: j.rondas || [], hist: x.HISTORIALRFI || '', modificado: x.Modified };
+  }
+  function cargarRfi() {
+    return api(urlRfi() + '?$select=Id,ListItemEntityTypeFullName').then(function (l) {
+      rfiInfo = l;
+      return todas(urlRfi() + '/fields?$select=InternalName&$top=500').then(function (fs) {
+        var n = fs.map(function (f) { return f.InternalName; }); rfiFaltan = COLS_RFI.filter(function (c) { return n.indexOf(c[0]) < 0; });
+        if (rfiFaltan.length) return [];
+        return todas(urlRfi() + '/items?$top=500&$select=Id,Modified,' + COLS_RFI.map(function (c) { return c[0]; }).join(','));
+      });
+    }).then(function (ls) { rfis = {}; (ls || []).map(aRfi).forEach(function (x) { if (x.inc) rfis[x.inc] = x; }); rfiLeido = true; rfiError = ''; },
+      function (e) { rfiInfo = null; rfis = {}; rfiLeido = true; rfiError = e && e.status === 404 ? '' : (e && e.message) || ''; });
+  }
+  // Quién es «la unidad» de un incidente: quien lo dio o es su responsable, sus unidades (USUARIOS UNIDADES) y el personal autorizado
+  var esUnidadDe = function (t) {
+    if (esMio(t) || soy(t.usuario)) return true;
+    if (uuInfo && misUnidades.some(function (u) { return String(t.mandoIds && t.mandoIds[2]) === String(u.id); })) return true;
+    if ((t.grupo || []).some(function (q) { return q && yo && q.Id === yo.Id; })) return true;
+    return !!(yo && yo.Email && String(t.correos || '').toLowerCase().indexOf(yo.Email.toLowerCase()) >= 0);
+  };
+  var rfiDe = function (t) { return t ? rfis[t.id] || null : null; };
+  var veoRfi = function (t) { var x = rfiDe(t); return !!x && (esMiSuige(t) || esIge || esDiacu || esGestor || esUnidadDe(t)); };
+  var pRfiPedir = function (t) { return !rfiDe(t) && fase(t) >= 1 && fase(t) <= 4 && (esMiSuige(t) || esGestor) && !!rfiInfo && !rfiFaltan.length; };
+  var pRfiResponder = function (t) { var x = rfiDe(t); return !!x && x.estado === 'UNIDAD' && esUnidadDe(t); };
+  var pRfiSuige = function (t) { var x = rfiDe(t); return !!x && x.estado === 'SUIGE' && (esMiSuige(t) || esGestor); };
+  var pRfiIge = function (t) { var x = rfiDe(t); return !!x && x.estado === 'IGE' && esIge; };
+  var rfiPendiente = function (t) { return pRfiResponder(t) || pRfiSuige(t) || pRfiIge(t); };
+  var badgeRfi = function (t) { var x = rfiDe(t); return x && veoRfi(t) ? '<span class="badge ' + (x.estado === 'CERRADO' ? 'f5' : rfiPendiente(t) ? 'f1' : 'rol') + '" title="Solicitud de información (RFI)">📋 RFI · ' + esc((RFI_EST[x.estado] || x.estado).toLowerCase()) + '</span>' : ''; };
+  var pregQue = function (x) { return x.p.filter(function (q) { return !q.resp || !q.tipo; }); };
+
+  function htmlPreguntasRfi(x, editable) {
+    var porSec = RFI_SECS.map(function (nom, i) { return { nom: nom, qs: x.p.filter(function (q) { return q.sec === i; }) }; }).concat([{ nom: 'PREGUNTAS AÑADIDAS', qs: x.p.filter(function (q) { return q.sec == null || q.sec < 0; }) }]).filter(function (g) { return g.qs.length; });
+    var n = 0;
+    return porSec.map(function (g, gi) {
+      return '<div class="sec"><span>' + (gi + 1) + '. ' + esc(g.nom) + '</span></div>' + g.qs.map(function (q) {
+        n++; var ed = editable && (!q.resp || !q.tipo || q.ronda === x.rondas.length);
+        return '<div class="campo"><b>' + n + '. ' + esc(q.txt) + '</b><div class="small muted">Pregunta de ' + esc(q.por) + ' · ronda ' + q.ronda + '</div>' +
+          (ed ? '<div class="grid"><div><label class="lbl">Tipo de respuesta</label><select data-rfitipo="' + q.id + '">' + opsHtml(TIPOS_RESP, q.tipo, 'Elegir…') + '</select></div></div>' +
+            '<textarea data-rfiresp="' + q.id + '" style="min-height:3.5em" placeholder="Respuesta (sin datos clasificados)">' + esc(q.resp || '') + '</textarea>' :
+            (q.resp ? '<div class="texto"><span class="badge rol">' + esc(q.tipo || '') + '</span> ' + esc(q.resp) + '<div class="small muted">' + esc((q.quien || '') + (q.fResp ? ' · ' + fHora(q.fResp) : '')) + '</div></div>' : '<div class="small muted">Sin responder.</div>')) + '</div>';
+      }).join('');
+    }).join('');
+  }
+  function panelRfi(t) {
+    if (!rfiLeido) return '';
+    var x = rfiDe(t), h = '';
+    if (!x) {
+      if (!pRfiPedir(t)) return (esMiSuige(t) || esGestor) && fase(t) >= 1 && fase(t) <= 4 && !rfiInfo ? '<div class="panel"><h3>📋 Solicitud de información (RFI)</h3><p class="small muted">Falta la lista «' + esc(RFI_LISTA) + '»: el administrador la crea en Accesos › Preparación.</p></div>' : '';
+      return '<details class="panel"><summary style="cursor:pointer"><b>📋 Solicitar más información a la unidad (RFI · Anexo I)</b> <span class="small muted">· la unidad no lo ve hasta que lo envíes</span></summary>' +
+        '<p class="small">Marca las preguntas básicas que quieras hacer (genéricas) y añade las tuyas. La unidad contestará cada una diciendo si es un hecho observado, una comprobación, una valoración o algo no verificado.</p>' +
+        RFI_SECS.map(function (nom, si) { return '<div class="sec"><span>' + (si + 1) + '. ' + esc(nom) + '</span></div>' + RFI_BASE.map(function (b, i) { return b[0] === si ? '<label class="check" style="display:flex;gap:6px;align-items:flex-start;margin:4px 0"><input type="checkbox" class="rfiBase" value="' + i + '" checked> <span class="small">' + esc(b[1]) + '</span></label>' : ''; }).join(''); }).join('') +
+        '<label class="lbl">Preguntas añadidas (una por línea)</label><textarea id="rfiNuevas" style="min-height:4em"></textarea>' +
+        '<label class="lbl">Indicación para la unidad (opcional)</label><textarea id="rfiNota" style="min-height:2.5em"></textarea>' +
+        '<div class="acciones"><button class="suige" data-rfi="pedir">📨 Enviar el RFI a la unidad</button></div><div id="rfiMsg"></div></details>';
+    }
+    if (!veoRfi(t)) return '';
+    h += '<div class="panel' + (rfiPendiente(t) ? ' turno' : '') + '"><h3>📋 Solicitud de información (RFI) · ' + esc(RFI_EST[x.estado] || x.estado) + '</h3>' +
+      '<p class="small">En relación con el parte de incidente de seguridad nº ' + t.id + ', se solicita al Jefe de Seguridad de la instalación que facilite la siguiente información. ' + esc(RFI_NOTA) + '</p>' +
+      x.rondas.map(function (rd) { return '<div class="small muted">Ronda ' + rd.n + ': pedida por ' + esc(rd.por) + ' (' + esc(rd.quien || '') + ') el ' + esc(fHora(rd.fecha)) + (rd.nota ? ' · ' + esc(rd.nota) : '') + '</div>'; }).join('') +
+      htmlPreguntasRfi(x, pRfiResponder(t));
+    if (pRfiResponder(t)) h += '<div class="acciones"><button data-rfi="guardar">💾 Guardar sin enviar</button><button class="prim" data-rfi="responder">📨 Enviar las respuestas a ' + (x.destino === 'IGE' ? 'IGE (copia a la SUIGE)' : 'la SUIGE') + '</button></div>';
+    if (pRfiSuige(t)) h += '<div class="panel"><h3>SUIGE: revisar las respuestas</h3><label class="lbl">Observación (opcional; va en el aviso)</label><textarea id="rfiNotaS" style="min-height:2.5em"></textarea>' +
+      '<div class="acciones"><button class="ige" data-rfi="remitir">✔ Conforme: remitir a IGE</button></div>' +
+      '<label class="lbl">¿Falta información? Preguntas nuevas para la unidad (una por línea)</label><textarea id="rfiMasS" style="min-height:3em"></textarea><div class="acciones"><button class="ambar" data-rfi="masSuige">↩ Pedir más información a la unidad</button></div></div>';
+    if (pRfiIge(t)) h += '<div class="panel"><h3>IGE: ¿hace falta más información?</h3><label class="lbl">Preguntas nuevas para la unidad (una por línea; la unidad contestará directamente a IGE, con copia a la SUIGE)</label><textarea id="rfiMasI" style="min-height:3em"></textarea>' +
+      '<label class="lbl">Indicación (opcional)</label><textarea id="rfiNotaI" style="min-height:2.5em"></textarea>' +
+      '<div class="acciones"><button class="ambar" data-rfi="masIge">↩ Pedir más información a la unidad</button><button class="verde" data-rfi="cerrar">✔ Cerrar el RFI</button></div></div>';
+    h += '<div class="acciones"><button data-rfi="pdf">🖨 Anexo I · RFI (imprimir / PDF)</button></div><div id="rfiMsg"></div></div>';
+    return h;
+  }
+  // Guarda el RFI (alta o cambio sin pisar lo de otro) y avisa por correo
+  function guardarRfi(t, x, nota, correo, txt, ok, boton) {
+    var cuerpo = { __metadata: { type: rfiInfo.ListItemEntityTypeFullName }, Title: 'RFI incidente nº ' + t.id, INCIDENTEID: t.id, ESTADORFI: x.estado, DESTINORFI: x.destino,
+      RFIJSON: JSON.stringify({ p: x.p, rondas: x.rondas }) };
+    var msg = function (cls, m) { var el = $('#rfiMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + m + '</div>'; };
+    if (boton) boton.disabled = true;
+    var paso = x.id ? fetch(urlRfi() + '/items(' + x.id + ')?$select=Id,Modified,HISTORIALRFI', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+      .then(function (rq) { if (!rq.ok) throw new Error('HTTP ' + rq.status); return rq.json(); }).then(function (d) {
+        d = d.d || d;
+        if (x.modificado && d.Modified && !mismaFecha(x.modificado, d.Modified)) throw new Error(CONFLICTO);
+        cuerpo.HISTORIALRFI = (d.HISTORIALRFI ? d.HISTORIALRFI + '\n' : '') + anotacion(nota);
+        return enviarSP(urlRfi() + '/items(' + x.id + ')', cuerpo, 'No tienes permiso para modificar el RFI', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': (d.__metadata && d.__metadata.etag) || '*' });
+      }) : enviarSP(urlRfi() + '/items', Object.assign({ HISTORIALRFI: anotacion(nota) }, cuerpo), 'No tienes permiso para escribir en la lista ' + RFI_LISTA);
+    return paso.then(function () {
+      var sinEnvio = function (e) { return { ok: false, n: 0, motivo: (e && e.message) || String(e), rechazados: [], desvios: [], llegaron: [], sinVer: [], mailto: '' }; };
+      return (correo && pref.correo ? avisoDe(correo, t, txt).then(enviarCorreo).catch(sinEnvio) : Promise.resolve(null)).then(function (rr) {
+        return (rr ? anotarAviso(t.id, rr).catch(function () {}) : Promise.resolve()).then(function () { return cargarRfi(); }).then(function () {
+          abrir(t.id, '<div class="' + claseCorreo(rr) + '">✓ ' + esc(ok) + msgCorreo(rr) + '</div>');
+        });
+      });
+    }).catch(function (e) { if (boton) boton.disabled = false; msg('error', 'No se pudo guardar: ' + esc(e.message || e)); });
+  }
+  function accionRfi(t, a, boton) {
+    var x = rfiDe(t), v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; }, msg = function (m) { var el = $('#rfiMsg'); if (el) el.innerHTML = '<div class="error">' + esc(m) + '</div>'; };
+    var lineas = function (id) { return v(id).split(/\n+/).map(function (y) { return y.trim(); }).filter(Boolean); };
+    var ahora = new Date().toISOString(), sig = function () { return x.p.reduce(function (m, q) { return Math.max(m, q.id); }, 0) + 1; };
+    var nuevas = function (txts, por, ronda) { var k = sig(); return txts.map(function (tx) { return { id: k++, sec: -1, txt: tx, por: por, ronda: ronda, resp: '', tipo: '' }; }); };
+    if (a === 'pdf') { if (veoRfi(t)) imprimirRfi(t, x); return; }
+    if (a === 'pedir') {
+      if (!pRfiPedir(t)) return msg('No te corresponde pedir el RFI de este incidente.');
+      var marcadas = Array.prototype.map.call(document.querySelectorAll('.rfiBase:checked'), function (c) { return Number(c.value); }), extra = lineas('rfiNuevas');
+      if (!marcadas.length && !extra.length) return msg('Marca alguna pregunta básica o escribe alguna añadida.');
+      var k = 1, nx = { id: null, estado: 'UNIDAD', destino: 'SUIGE', rondas: [{ n: 1, por: t.suige || 'SUIGE', quien: yo.Title, fecha: ahora, nota: v('rfiNota') }], p: [] };
+      marcadas.forEach(function (i) { nx.p.push({ id: k++, sec: RFI_BASE[i][0], txt: RFI_BASE[i][1], por: 'SUIGE', ronda: 1, resp: '', tipo: '' }); });
+      extra.forEach(function (tx) { nx.p.push({ id: k++, sec: -1, txt: tx, por: 'SUIGE', ronda: 1, resp: '', tipo: '' }); });
+      return guardarRfi(t, nx, 'RFI PEDIDO A LA UNIDAD POR ' + (t.suige || 'LA SUIGE') + ' (' + nx.p.length + ' preguntas)', 'rfiUnidad', v('rfiNota'), 'RFI enviado a la unidad (' + nx.p.length + ' preguntas).', boton);
+    }
+    if (!x) return;
+    if (a === 'guardar' || a === 'responder') {
+      if (!pRfiResponder(t)) return msg('No te corresponde contestar este RFI.');
+      x.p.forEach(function (q) { var ta = document.querySelector('[data-rfiresp="' + q.id + '"]'), se = document.querySelector('[data-rfitipo="' + q.id + '"]'); if (!ta) return;
+        var nr = ta.value.trim(), nt = se ? se.value : q.tipo; if (nr !== (q.resp || '') || nt !== (q.tipo || '')) { q.resp = nr; q.tipo = nt; q.quien = yo.Title; q.fResp = ahora; } });
+      if (a === 'guardar') return guardarRfi(t, x, 'RFI: respuestas guardadas sin enviar', null, '', 'Respuestas guardadas (aún sin enviar).', boton);
+      var faltan = pregQue(x); if (faltan.length) return msg('Falta contestar ' + faltan.length + ' pregunta' + (faltan.length === 1 ? '' : 's') + ' (respuesta y tipo de respuesta).');
+      var aIge = x.destino === 'IGE'; x.estado = aIge ? 'IGE' : 'SUIGE';
+      return guardarRfi(t, x, 'RFI CONTESTADO POR LA UNIDAD · ENVIADO A ' + (aIge ? 'IGE (COPIA A LA SUIGE)' : (t.suige || 'LA SUIGE')), aIge ? 'rfiAIge' : 'rfiASuige', '', 'Respuestas enviadas a ' + (aIge ? 'IGE, con copia a la SUIGE.' : 'la SUIGE.'), boton);
+    }
+    if (a === 'remitir') {
+      if (!pRfiSuige(t)) return msg('No te corresponde.'); x.estado = 'IGE';
+      return guardarRfi(t, x, 'RFI REVISADO POR ' + (t.suige || 'LA SUIGE') + ': CONFORME · REMITIDO A IGE' + (v('rfiNotaS') ? ': ' + v('rfiNotaS') : ''), 'rfiRemitido', v('rfiNotaS'), 'RFI remitido a IGE.', boton);
+    }
+    if (a === 'masSuige' || a === 'masIge') {
+      var esI = a === 'masIge'; if (esI ? !pRfiIge(t) : !pRfiSuige(t)) return msg('No te corresponde.');
+      var qs = lineas(esI ? 'rfiMasI' : 'rfiMasS'); if (!qs.length) return msg('Escribe al menos una pregunta nueva (una por línea).');
+      var ronda = x.rondas.length + 1, por = esI ? 'IGE' : (t.suige || 'SUIGE');
+      x.rondas.push({ n: ronda, por: por, quien: yo.Title, fecha: ahora, nota: esI ? v('rfiNotaI') : '' }); x.p = x.p.concat(nuevas(qs, esI ? 'IGE' : 'SUIGE', ronda));
+      x.estado = 'UNIDAD'; if (esI) x.destino = 'IGE';
+      return guardarRfi(t, x, 'RFI: ' + por + ' PIDE MÁS INFORMACIÓN A LA UNIDAD (' + qs.length + ' preguntas nuevas)', esI ? 'rfiIgePide' : 'rfiUnidad', esI ? v('rfiNotaI') : qs.join(' · '), 'Preguntas nuevas enviadas a la unidad' + (esI ? ' (y la SUIGE informada).' : '.'), boton);
+    }
+    if (a === 'cerrar') {
+      if (!pRfiIge(t)) return msg('No te corresponde.'); x.estado = 'CERRADO';
+      return guardarRfi(t, x, 'RFI CERRADO POR IGE', 'rfiCerrado', '', 'RFI cerrado.', boton);
+    }
+  }
+  function imprimirRfi(t, x) {
+    var n = 0, porSec = RFI_SECS.map(function (nom, i) { return { nom: nom, qs: x.p.filter(function (q) { return q.sec === i; }) }; }).concat([{ nom: 'PREGUNTAS AÑADIDAS', qs: x.p.filter(function (q) { return q.sec == null || q.sec < 0; }) }]).filter(function (g) { return g.qs.length; });
+    var cuerpo = '<p>En relación con el parte de incidente de seguridad nº <b>' + t.id + '</b>' + (t.tipo ? ' («' + esc(t.tipo) + '»' + (t.fecha ? ', ' + esc(fCorta(t.fecha)) : '') + ')' : '') + ', se solicita al Jefe de Seguridad de la instalación' + (t.unidad ? ' (' + esc(t.unidad) + ')' : '') + ' que facilite la siguiente información:</p>' +
+      porSec.map(function (g, gi) { return '<h3>' + (gi + 1) + '. ' + esc(g.nom) + '</h3>' + g.qs.map(function (q) { n++; return '<p style="margin:6px 0 2px"><b>' + n + '.</b> ' + esc(q.txt) + ' <span style="color:#555;font-size:8pt">(' + esc(q.por) + ', ronda ' + q.ronda + ')</span></p>' +
+        (q.resp ? '<table class="f"><tr><td class="k">' + esc(q.tipo || 'Respuesta') + '</td><td>' + esc(q.resp) + (q.quien ? '<br><span style="color:#555;font-size:8pt">' + esc(q.quien + (q.fResp ? ' · ' + fHora(q.fResp) : '')) + '</span>' : '') + '</td></tr></table>' : '<p style="color:#777;margin:0 0 4px 14px">Sin responder.</p>'); }).join(''); }).join('') +
+      '<p style="margin-top:12px">' + esc(RFI_NOTA) + '</p>' +
+      '<h3>Tramitación</h3><table class="f">' + x.rondas.map(function (rd) { return '<tr><td class="k">Ronda ' + rd.n + ' · ' + esc(rd.por) + '</td><td>' + esc(fHora(rd.fecha) + (rd.quien ? ' · ' + rd.quien : '') + (rd.nota ? ' · ' + rd.nota : '')) + '</td></tr>'; }).join('') +
+      '<tr><td class="k">Situación</td><td>' + esc(RFI_EST[x.estado] || x.estado) + '</td></tr></table>';
+    ventanaImprimir({ titulo: 'ANEXO I · RFI (Request for Information)', subtitulo: 'Incidente de seguridad nº ' + t.id + (t.suige ? ' · ' + esc(t.suige) : ''), cuerpo: cuerpo, nombre: 'RFI-incidente-' + t.id });
+  }
+  // Crear la lista (administrador): sus columnas y los mismos permisos que la lista de incidentes
+  function crearListaRfi(boton) {
+    var msgP = 'No tienes permiso para crear o cambiar la lista';
+    boton.disabled = true; toast('Creando la lista «' + RFI_LISTA + '»…');
+    (rfiInfo ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, Title: RFI_LISTA, BaseTemplate: 100, Description: 'RFI (solicitudes de información) de los incidentes de seguridad' }, msgP))
+      .then(function () { return todas(urlRfi() + '/fields?$select=InternalName&$top=500'); })
+      .then(function (fs) { var n = fs.map(function (f) { return f.InternalName; });
+        return COLS_RFI.filter(function (c) { return n.indexOf(c[0]) < 0; }).reduce(function (pr, c) { return pr.then(function () {
+          return enviarSP(urlRfi() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : '') + ' />', Options: 24 } }, msgP); }); }, Promise.resolve()); })
+      .then(function () { return api(urlRfi() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }); })
+      .then(function (l) { if (l.HasUniqueRoleAssignments) return null;
+        return asignaciones(urlLista()).then(function (ras) {
+          return enviarSP(urlRfi() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP).then(function () {
+            return ras.reduce(function (pr, ra) { var pid = ra.PrincipalId || (ra.Member && ra.Member.Id);
+              return lista(ra.RoleDefinitionBindings).filter(function (b) { return Number(b.RoleTypeKind) !== 1 && b.Id; }).reduce(function (p2, b) { return p2.then(function () {
+                return enviarSP(urlRfi() + '/roleassignments/addroleassignment(principalid=' + pid + ',roledefid=' + b.Id + ')', {}, msgP).catch(function () {}); }); }, pr); }, Promise.resolve());
+          });
+        }); })
+      .then(cargarRfi).then(function () { toast('✓ Lista «' + RFI_LISTA + '» preparada (con los permisos de la de incidentes)'); render(); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo crear: ' + (e.message || e)); });
+  }
+  function lineaRfi() {
+    if (!rfiLeido) return '';
+    return '<p class="small">' + (rfiInfo && !rfiFaltan.length ? '✔ Lista «' + esc(RFI_LISTA) + '» para los RFI (Anexo I).' :
+      '✕ ' + (rfiInfo ? 'A la lista «' + esc(RFI_LISTA) + '» le faltan ' + rfiFaltan.length + ' columnas.' : 'Falta la lista «' + esc(RFI_LISTA) + '» para los RFI (solicitudes de información a la unidad, Anexo I).') +
+      ' <button class="prim" data-rficrear="1">' + (rfiInfo ? 'Crearlas' : 'Crear la lista (con los permisos de la de incidentes)') + '</button>') + '</p>';
   }
 
   // ---------- Impresión con formato oficial y exportación ----------
@@ -2291,7 +2509,7 @@
   // Ocultar no cambia permisos ni datos: la aplicación sigue funcionando y la lista se abre con su dirección directa.
   var listasProp;
   function leerListasPropias() {
-    var nombres = ([pref.lista, UU_LISTA, RESP_LISTA, ACCESO.lista]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+    var nombres = ([pref.lista, UU_LISTA, RESP_LISTA, ACCESO.lista, RFI_LISTA]).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
     return Promise.all(nombres.map(function (n) {
       return api(web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')?$select=Id,Title,Hidden,RootFolder/ServerRelativeUrl&$expand=RootFolder").then(function (l) { return l; }, function () { return null; });
     })).then(function (r) { listasProp = r.filter(Boolean); }, function () { listasProp = []; });
@@ -2488,7 +2706,7 @@
         ' <button class="prim" data-accabrir="1">Permitir que cualquiera solicite acceso</button>') + '</p>' : '') +
       '<p class="small">' + (accGrupos.indexOf(ACCESO.grupoBae) >= 0 ? '✔ Grupo «' + esc(ACCESO.grupoBae) + '» creado (' + (accMiembros ? accMiembros.length : 0) + ' personas).' :
         '✕ Falta el grupo «' + esc(ACCESO.grupoBae) + '» para las unidades que notifican incidentes. <button class="prim" data-acccreargrupo="1">Crear el grupo</button>') + '</p>' +
-      lineaLecturaUni() + lineaNuevaUni() + lineaDiacu() + lineaUU() +
+      lineaLecturaUni() + lineaNuevaUni() + lineaDiacu() + lineaUU() + lineaRfi() +
       (accInfo ? '<p class="small">📋 ' + (accInfo.RootFolder && accInfo.RootFolder.ServerRelativeUrl ? '<a href="' + esc(location.origin + accInfo.RootFolder.ServerRelativeUrl) + '" target="_blank" rel="noopener">Abrir la lista «' + esc(ACCESO.lista) + '»</a> · ' : '') +
         '<a href="' + esc(web + '/_layouts/15/SubNew.aspx?List=' + encodeURIComponent('{' + String(accInfo.Id).replace(/[{}]/g, '') + '}') + '&Source=' + encodeURIComponent(location.href)) + '" target="_blank" rel="noopener">🔔 Avisarme por correo de cada solicitud nueva (alerta de SharePoint)</a>' +
         '<br><span class="muted">El aviso de la página va a tu CUENTA, que queda guardada en la descripción de la lista' + (cuentasAviso(accInfo.Description)[String(yo.Email || '').toLowerCase()] ? ' (✔ guardada)' : (ACCESO.avisarCorreos || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(yo.Email || '').toLowerCase()) < 0 ?
@@ -2993,6 +3211,8 @@
     if (bk) { var tb2 = items.find(function (x) { return x.id === Number(bk.dataset.borrarok); }); if (tb2) eliminarRegistro(tb2, bk); return; }
     var ak = el.closest('[data-accok]');
     if (ak) { var tk = items.find(function (x) { return x.id === dlgId; }); if (tk) accion(tk, ak.dataset.accok, ak, true); return; }
+    if (el.closest('[data-rfi]')) { var tr = items.find(function (x) { return x.id === dlgId; }); if (tr) accionRfi(tr, el.closest('[data-rfi]').dataset.rfi, el.closest('[data-rfi]')); return; }
+    if (el.closest('[data-rficrear]')) { crearListaRfi(el.closest('[data-rficrear]')); return; }
     if (el.closest('[data-acccancel]')) { var cc = el.closest('.confirma'); if (cc) cc.remove(); Array.prototype.forEach.call(document.querySelectorAll('#detAcc .acciones'), function (x) { x.hidden = false; }); return; }
     var ac = el.closest('[data-acc]');
     if (ac) { var ta = items.find(function (x) { return x.id === dlgId; }); if (ta) accion(ta, ac.dataset.acc, ac); return; }

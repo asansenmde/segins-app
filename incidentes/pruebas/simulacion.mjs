@@ -17,6 +17,8 @@ let biblioOculta = false;
 // Colabora que rechaza direcciones («destinatario válido»): buzonMal = direcciones o cuentas rechazadas; enviados = las que acepta
 let buzonMal = [], enviados = [], correoDenegado = false, listaDesc = '', soloCuentas = false;
 let reciclados = [];
+// 28/12/2026: lista «INCIDENTES RFI» (null = no existe); rfiRoles = permisos copiados; rfiUnidadYo = el usuario es la unidad del nº 1
+let rfiLista = null, rfiRoles = [], rfiUnidadYo = false;
 // Responsables de los avisos: null = falta la lista; gruposOcultos = quien tramita no puede ver los integrantes de los grupos
 let respLista = null, gruposOcultos = false, sinDirectorio = false;   // sinDirectorio: como una unidad, no puede buscar cuentas
 const NOMBRE_DE = { 'sur1@et.mde.es': 'SUR UNO', 'sur2@et.mde.es': 'SUR DOS', 'nor1@et.mde.es': 'NOR UNO', 'can1@et.mde.es': 'CAN UNO', 'diacu1@et.mde.es': 'DIACU UNO', 'ige1@et.mde.es': 'IGE UNO', 'admin1@et.mde.es': 'ADMIN UNO' };
@@ -82,6 +84,7 @@ async function prueba(verbose, escenario) {
     { Id: 3, Title: 'JEFE UNIDAD A', Solicitante: P[61], Correo: P[61].EMail, Empleo: 'TENIENTE', MandoSegundo: 'SUIGESUR', Unidad: 'ACUARTELAMIENTO X', Telefono: '601', Papel: 'Unidad: notificar incidentes de seguridad', Motivo: 'Curiosidad', Aplicacion: 'INCIDENTES', EstadoSolicitud: 'PENDIENTE', AvisoCorreo: '19/11/2026 10:00 · NO ENVIADO (Acceso denegado)', Created: d(-2), Modified: d(-2) },
     { Id: 2, Title: 'OTRO', Solicitante: P[61], Correo: P[61].EMail, Papel: 'x', Aplicacion: 'VSA', EstadoSolicitud: 'PENDIENTE', Created: d(-1), Modified: d(-1) }];
   unidades = [{ Id: 61, Title: P[61].Title, Email: P[61].EMail, LoginName: 'i:0#.w|et\\jefea' }]; anadidos = [];
+  if (rfiUnidadYo) { const i1 = items.find(x => x.Id === 1); i1.ResponsableDeLaInformacion = YO; }
   if (escenario === 'sin acceso' || escenario === 'solo información') items = items.filter(x => !(x.Author && x.Author.Id === YO.Id) && !(x.ResponsableDeLaInformacion && x.ResponsableDeLaInformacion.Id === YO.Id));
   if (escenario === 'sin acceso') items.forEach(x => { if (x.grupo) x.grupo = x.grupo.filter(g => g.Id !== YO.Id); });
   if (escenario === 'plazo DIACU') {
@@ -113,6 +116,16 @@ async function prueba(verbose, escenario) {
       posts.push({ ruta: resto, cab: req.headers(), cuerpo: req.postData() });
       if (resto.startsWith("web/lists(guid'lib1')")) { biblioOculta = JSON.parse(req.postData()).Hidden; return r.fulfill({ status: 204, body: '' }); }
       if (resto === 'contextinfo') return r.fulfill({ json: { d: { GetContextWebInformation: { FormDigestValue: 'DG' } } } });
+      if (resto === 'web/lists' && /INCIDENTES RFI/.test(req.postData())) { if (!admin) return r.fulfill({ status: 403, json: { error: { message: { value: 'Acceso denegado.' } } } }); rfiLista = { campos: [], items: [], unica: false }; return r.fulfill({ status: 201, json: { d: { Id: 'rfi' } } }); }
+      if (resto.startsWith("web/lists/getbytitle('INCIDENTES RFI')")) {
+        if (resto.includes('createfieldasxml')) { const nm = (JSON.parse(req.postData()).parameters.SchemaXml.match(/Name="(\w+)"/) || [])[1]; rfiLista.campos.push(nm); return r.fulfill({ json: { d: {} } }); }
+        if (resto.includes('breakroleinheritance')) { rfiLista.unica = true; return r.fulfill({ json: { d: {} } }); }
+        const rra = resto.match(/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)/); if (rra) { rfiRoles.push([+rra[1], +rra[2]]); return r.fulfill({ json: { d: {} } }); }
+        const c = JSON.parse(req.postData() || '{}'); delete c.__metadata; const mr = resto.match(/items\((\d+)\)$/);
+        if (mr) { const it = rfiLista.items.find(x => x.Id === +mr[1]); if (req.headers()['if-match'] !== '"' + it.Modified + '"') return r.fulfill({ status: 412, body: '' }); Object.assign(it, c, { Modified: new Date(Date.now() + 1000 * (++rfiLista.m || (rfiLista.m = 1))).toISOString() }); return r.fulfill({ status: 204, body: '' }); }
+        if (resto.endsWith('/items')) { const it = { Id: rfiLista.items.length + 1, ...c, Modified: new Date().toISOString() }; rfiLista.items.push(it); return r.fulfill({ status: 201, json: { d: { Id: it.Id } } }); }
+        return r.fulfill({ status: 400, body: '' });
+      }
       if (resto === 'web/lists' && /INCIDENTES RESPONSABLES/.test(req.postData())) { respLista = []; return r.fulfill({ status: 201, json: { d: { Id: 'rl' } } }); }
       if (resto.startsWith("web/lists/getbytitle('INCIDENTES RESPONSABLES')")) {
         if (resto.includes('createfieldasxml')) return r.fulfill({ json: { d: {} } });
@@ -190,6 +203,13 @@ async function prueba(verbose, escenario) {
       const fl = decodeURIComponent((u.match(/\$filter=([^&]*)/) || [])[1] || ''), me = fl.match(/SolicitanteId eq (\d+)/), app = fl.match(/Aplicacion eq '([^']+)'/);
       return J({ value: sols.filter(x => (!me || x.Solicitante.Id === +me[1]) && (!app || x.Aplicacion === app[1])) });
     }
+    if (resto.startsWith("web/lists/getbytitle('INCIDENTES RFI')")) {
+      if (!rfiLista) return r.fulfill({ status: 404, json: { error: { message: { value: 'List does not exist' } } } });
+      if (resto.includes('/fields')) return J({ value: ['Title'].concat(rfiLista.campos).map(n => ({ InternalName: n })) });
+      const mr = resto.match(/items\((\d+)\)/); if (mr) { const it = rfiLista.items.find(x => x.Id === +mr[1]); return r.fulfill({ json: { d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } } }); }
+      if (resto.includes('/items')) return J({ value: rfiLista.items });
+      return J({ Id: 'rfi', Title: 'INCIDENTES RFI', ListItemEntityTypeFullName: 'SP.Data.INCIDENTES_x0020_RFIListItem', HasUniqueRoleAssignments: rfiLista.unica });
+    }
     if (resto.startsWith("web/lists/getbytitle('INCIDENTES RESPONSABLES')")) {
       if (!respLista) return r.fulfill({ status: 404, json: { error: { message: { value: 'List does not exist' } } } });
       if (!resto.includes('/items')) return J({ Id: 'rl', ListItemEntityTypeFullName: 'SP.Data.INCIDENTES_x0020_RESPONSABLESListItem' });
@@ -243,6 +263,64 @@ async function prueba(verbose, escenario) {
   const anotacion = id => { const m = posts.filter(x => new RegExp('items\\(' + id + '\\)').test(x.ruta) && x.cab['x-http-method'] === 'MERGE' && esAnotacion(x)).pop(); return m ? JSON.parse(m.cuerpo).ObservacionesDelExpediente.split('\n').pop().slice(0, 220) : 'NINGUNA'; };
   await p.goto(O + '/et/SUIGESUR/JSUIGE/Documentos%20compartidos/incidentes.html' + (escenario === 'enlace' ? '?id=3' : '')); await p.waitForTimeout(900);
   const pestañas = await p.$$eval('#tabs a', a => a.map(x => x.textContent).join(' | '));
+  if (escenario.startsWith('rfi')) {
+    const fallo = m => console.log('HAY FALLOS: ' + tag + ' · ' + m), bien = (c, m, extra) => { console.log(tag, '|', m + ':', c ? 'bien' : 'MAL', c ? '' : JSON.stringify(extra || '')); if (!c) fallo(m); };
+    const abre1 = async () => { await p.click('#tabs a[data-v=consulta]'); await p.waitForTimeout(400); await p.click('.inc[data-id="1"]'); await p.waitForTimeout(1200); };
+    const ultimo = () => correos().pop() || { To: { results: [] }, CC: { results: [] }, Subject: '' }, dest = m => [].concat(m.To.results, m.CC.results, m.BCC ? m.BCC.results : []).join(' ');
+    const rfi1 = () => rfiLista && rfiLista.items.find(x => x.INCIDENTEID === 1), js = () => JSON.parse((rfi1() || {}).RFIJSON || '{"p":[]}');
+    if (escenario === 'rfi unidad antes') {
+      await abre1(); bien(!/Solicitud de información \(RFI\)/.test(await p.textContent('#dlg')), 'la unidad no ve el RFI mientras la SUIGE no lo pide');
+    }
+    if (escenario === 'rfi suige') {
+      await p.click('#tabs a[data-v=accesos]'); await p.waitForTimeout(1500);
+      bien(/Falta la lista «INCIDENTES RFI»/.test(await p.textContent('#vista')), 'Accesos avisa de que falta la lista de RFI');
+      await p.click('[data-rficrear]'); await p.waitForTimeout(2500);
+      bien(rfiLista && rfiLista.campos.length === 5 && rfiLista.unica && rfiRoles.length >= 2, 'crea la lista de RFI con sus columnas y los permisos de la de incidentes', { c: rfiLista && rfiLista.campos, rfiRoles });
+      await abre1(); await p.evaluate(() => { const d = [...document.querySelectorAll('#detRfi details')][0]; if (d) d.open = true; });
+      bien((await p.$$('.rfiBase')).length === 14, 'ofrece las 14 preguntas básicas (genéricas)', (await p.$$('.rfiBase')).length);
+      await p.uncheck('.rfiBase[value="13"]'); await p.fill('#rfiNuevas', '¿Quién autorizó la entrada?\n¿Se avisó a la Guardia Civil?'); await p.fill('#rfiNota', 'Contestar en 5 días');
+      posts.length = 0; await p.click('[data-rfi=pedir]'); await p.waitForTimeout(2500);
+      const x = rfi1(), m = ultimo();
+      bien(x && x.ESTADORFI === 'UNIDAD' && js().p.length === 15 && /jefea|info1/.test(dest(m)) && /RFI · SOLICITUD DE INFORMACIÓN/.test(m.Subject), 'la SUIGE pide el RFI (13 básicas + 2 añadidas) y avisa a la unidad', { e: x && x.ESTADORFI, n: js().p.length, s: m.Subject, d: dest(m) });
+      bien(/Pendiente de la unidad/.test(await p.textContent('#dlg')) && !/Sin acceso a «INCIDENTES RFI»/.test(await p.textContent('#dlg')), 'la ficha muestra el RFI pendiente de la unidad');
+    }
+    if (escenario === 'rfi unidad') {
+      await p.click('#tabs a[data-v=pendientes]'); await p.waitForTimeout(400);
+      bien(/RFI: contestar la solicitud de información/.test(await p.textContent('#vista')), 'la unidad ve el RFI en «Pendiente»');
+      await abre1(); const ids = await p.$$eval('[data-rfiresp]', n => n.map(x => x.dataset.rfiresp));
+      bien(ids.length === 15, 'la unidad puede contestar las 15 preguntas', ids.length);
+      await p.fill('[data-rfiresp="1"]', 'Sí, constan nombre y DNI'); await p.selectOption('[data-rfitipo="1"]', 'COMPROBACIÓN REALIZADA'); await p.click('[data-rfi=guardar]'); await p.waitForTimeout(2000);
+      bien(js().p[0].resp === 'Sí, constan nombre y DNI' && rfi1().ESTADORFI === 'UNIDAD', 'guarda las respuestas sin enviar');
+      await p.click('[data-rfi=responder]'); await p.waitForTimeout(500);
+      bien(/Falta contestar 14 preguntas/.test(await p.textContent('#rfiMsg')), 'no deja enviar con preguntas sin contestar');
+      for (const id of ids) { await p.fill('[data-rfiresp="' + id + '"]', 'Respuesta ' + id); await p.selectOption('[data-rfitipo="' + id + '"]', { index: 1 + (id % 4) }); }
+      posts.length = 0; await p.click('[data-rfi=responder]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'SUIGE' && /RFI CONTESTADO POR LA UNIDAD/.test(m.Subject) && /sur1|negsur/.test(dest(m)), 'la unidad envía las respuestas a la SUIGE', { e: rfi1().ESTADORFI, s: m.Subject, d: dest(m) });
+    }
+    if (escenario === 'rfi suige remite') {
+      await abre1(); posts.length = 0; await p.fill('#rfiNotaS', 'Conforme'); await p.click('[data-rfi=remitir]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'IGE' && /RFI REMITIDO A IGE/.test(m.Subject) && /ige1/.test(dest(m)), 'la SUIGE, conforme, lo remite a IGE', { s: m.Subject, d: dest(m) });
+    }
+    if (escenario === 'rfi ige') {
+      await abre1(); posts.length = 0; await p.fill('#rfiMasI', '¿Se identificó el vehículo?'); await p.click('[data-rfi=masIge]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'UNIDAD' && rfi1().DESTINORFI === 'IGE' && js().p.length === 16 && js().rondas.length === 2 && /jefea|info1/.test(dest(m)) && /sur1|negsur/.test(dest(m)), 'IGE pide más información: llega a la unidad y a la SUIGE', { e: rfi1().ESTADORFI, d: dest(m), s: m.Subject });
+    }
+    if (escenario === 'rfi unidad a IGE') {
+      await abre1(); await p.fill('[data-rfiresp="16"]', 'Furgoneta blanca, matrícula no registrada'); await p.selectOption('[data-rfitipo="16"]', 'HECHO OBSERVADO');
+      posts.length = 0; await p.click('[data-rfi=responder]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'IGE' && /PARA IGE/.test(m.Subject) && /ige1/.test(m.To.results.join(' ')) && /sur1|negsur/.test(dest(m)), 'la unidad contesta directamente a IGE con copia a la SUIGE', { s: m.Subject, to: m.To.results, d: dest(m) });
+    }
+    if (escenario === 'rfi ige cierra') {
+      await abre1(); const pop = p.waitForEvent('popup').catch(() => null); await p.click('[data-rfi=pdf]'); const w = await pop; await p.waitForTimeout(800);
+      const txt = w ? await w.textContent('body') : '';
+      bien(/ANEXO I · RFI/.test(txt) && /parte de incidente de seguridad nº 1/.test(txt) && /IDENTIFICACIÓN, CONTROL DE ACCESO Y REGISTROS/.test(txt) && /Furgoneta blanca/.test(txt) && /hechos observados, comprobaciones realizadas/.test(txt), 'Anexo I imprimible con preguntas, respuestas y rondas', txt.slice(0, 200));
+      if (w) await w.close();
+      await p.click('[data-rfi=cerrar]'); await p.waitForTimeout(2500);
+      bien(rfi1().ESTADORFI === 'CERRADO' && /RFI cerrado/.test(await p.textContent('#dlg')), 'IGE cierra el RFI');
+    }
+    console.log(tag, '| errores:', errs); if (errs.length) console.log('HAY FALLOS: ' + tag + ' errores de página');
+    await b.close(); return;
+  }
   if (escenario === 'solo información') {
     console.log(tag, '| panel:', (await p.textContent('#vista .okmsg').catch(() => 'SIN AVISO')).replace(/\s+/g, ' ').slice(0, 110), '| partes:', await p.$$eval('#vista .inc', n => n.map(x => x.dataset.id).join(',')), '| nuevo visible:', await p.$eval('#nuevo', b => !b.hidden), '| errores:', errs);
     await b.close(); return;
@@ -653,6 +731,18 @@ misGrupos = []; soloCuentas = true; await prueba(true, 'sin acceso'); correoDene
 console.log('constancia del aviso en las solicitudes:', JSON.stringify(sols.filter(x => x.AvisoCorreo).map(x => x.Id + ': ' + x.AvisoCorreo.slice(18, 140))));
 misGrupos = TODOS; admin = true; await prueba(false, 'portal'); await prueba(false, 'accesos'); await prueba(true, 'accesos'); admin = false;
 misGrupos = TODOS; admin = true; await prueba(false, 'enlace'); await prueba(false, 'ciclo'); await prueba(true, 'ciclo');
+// 28/12/2026: RFI (Anexo I): SUIGE pide → unidad contesta → SUIGE remite a IGE → IGE pide más → unidad contesta a IGE → IGE cierra
+for (const vb of [false, true]) {
+  rfiLista = null; rfiRoles = [];
+  rfiUnidadYo = true; misGrupos = ['INCIDENTES_UNIDADES']; admin = false; await prueba(vb, 'rfi unidad antes');
+  rfiUnidadYo = false; misGrupos = ['SEGURIDAD_SUIGESUR']; admin = true; await prueba(vb, 'rfi suige'); admin = false;
+  rfiUnidadYo = true; misGrupos = ['INCIDENTES_UNIDADES']; await prueba(vb, 'rfi unidad');
+  rfiUnidadYo = false; misGrupos = ['SEGURIDAD_SUIGESUR']; await prueba(vb, 'rfi suige remite');
+  misGrupos = ['SEGURIDAD_IGE']; await prueba(vb, 'rfi ige');
+  rfiUnidadYo = true; misGrupos = ['INCIDENTES_UNIDADES']; await prueba(vb, 'rfi unidad a IGE');
+  rfiUnidadYo = false; misGrupos = ['SEGURIDAD_IGE']; await prueba(vb, 'rfi ige cierra');
+}
+rfiLista = null; rfiUnidadYo = false;
 misGrupos = ['INCIDENTES_UNIDADES']; admin = false; soloLectura = true; await prueba(false, 'unidad sin permiso'); await prueba(true, 'unidad sin permiso'); soloLectura = false;
 faltaCampo = 'ResponsableDelParte'; await prueba(true, 'columna inexistente'); faltaCampo = null;
 expandRoto = true; await prueba(false, 'columna inexistente'); expandRoto = false;
