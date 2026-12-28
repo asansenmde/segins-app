@@ -162,6 +162,12 @@ async function abrir(b, yoId, opc) {
 }
 const texto = async p => (await p.textContent('body')).replace(/\s+/g, ' ');
 // El menú enseña solo las pestañas del bloque elegido: si la pestaña está en otro bloque, se pulsa antes su bloque
+// 28/12/2026: «＋ Nuevo parte» / «＋ Nueva necesidad» están en la fila del bloque activo (si el bloque no tiene, el de partes)
+const nuevo = async (p) => {
+  const b = await p.$('#tabs .gtabs:not([hidden]) .gnuevo');
+  if (b) return b.click();
+  await p.click('#tabs [data-gsel="inc"]'); await p.waitForTimeout(300); return p.click('#nuevo');
+};
 const tab = async (p, v) => {
   const g = await p.evaluate(v => { const a = document.querySelector('#tabs a[data-v="' + v + '"]'), box = a && a.closest('.gtabs'); return box && box.hidden ? box.dataset.g : null; }, v);
   if (g) { await p.click('#tabs [data-gsel="' + g + '"]'); await p.waitForTimeout(300); }
@@ -237,7 +243,7 @@ async function escenario(verbose) {
 
   // 1c. Plataforma pendiente de activación: solo la ven el administrador, IGE y DIACU; el resto solo solicita el acceso
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
-  ok(/pendiente de activación/.test(await texto(p)) && /nuevo acuerdo marco/.test(await texto(p)) && await p.$eval('#nuevo', x => x.hidden) && !(await p.$('#tabs a')), tag + 'sin activar: la unidad ve «pendiente de activación» y no puede usarla');
+  ok(/pendiente de activación/.test(await texto(p)) && /nuevo acuerdo marco/.test(await texto(p)) && !(await p.$('#nuevo')) && !(await p.$('#tabs a')), tag + 'sin activar: la unidad ve «pendiente de activación» y no puede usarla');
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 40, { verbose }));
   ok(/pendiente de activación/.test(await texto(p)) && /Solicitar acceso/.test(await texto(p)), tag + 'sin activar: quien no tiene acceso puede solicitarlo (y ve el aviso)');
@@ -263,7 +269,7 @@ async function escenario(verbose) {
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('contratos') && !tv.includes('necprio') && !tv.includes('ajustes') && tv.includes('panel') && tv.includes('necesidades') && tv.includes('estadisticas'), tag + 'quien es solo de unidad no ve las pestañas de gestión (Contratos, Priorizar)', tv.join(',')); }
   const m1 = L.M1N; delete L.M1N;
-  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await nuevo(p); await p.waitForTimeout(1500);
   const av = await p.textContent('#dlg');
   ok(/cadena de mando: M1N \(por título: HTTP 404/.test(av) && !!(await p.$('[data-reintentaraux]')), tag + 'si no puede leer M1N dice el motivo que da Colabora y ofrece reintentar', av.slice(0, 300));
   L.M1N = m1; await p.click('[data-reintentaraux]'); await p.waitForTimeout(1500);
@@ -286,7 +292,7 @@ async function escenario(verbose) {
   ok(correos.some(m => /PARTE ABIERTO/.test(m.asunto) && /sur1|rsur/.test(m.to.join(' '))), tag + 'aviso a la SUIGE (grupo y responsables de Incidentes)', JSON.stringify(correos.map(m => [m.asunto, m.to])));
   ok(/Fuera de plazo/.test(await texto(p)), tag + 'el parte sale ya fuera de plazo (30 h de 24 h en avería crítica)');
   // 2b. Otra avería sin aviso previo: se comunica a la empresa desde la plataforma y se registra su enterado
-  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await cerrarDlg(p); await nuevo(p); await p.waitForTimeout(1500);
   await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.waitForTimeout(300);
   await p.selectOption('[name=SISTEMA]', 'CONTROL DE ACCESOS'); await p.selectOption('[name=SERVICIO]', 'SERVICIO DEGRADADO');
   await p.fill('[name=DESCRIPCION]', 'El torno de la puerta principal no lee las tarjetas'); await p.fill('[name=FECHAAVERIA]', loc(Date.now() - 1 * 36e5));
@@ -369,13 +375,13 @@ async function escenario(verbose) {
   await p.click('[data-acc=unidadReparado]'); await p.waitForTimeout(2500);
   ok(p1().ESTADO === 'REPARADO' && p1().SERVICIO === 'OPERATIVO' && correos.some(m => /REPARACIÓN REGISTRADA/.test(m.asunto)), tag + 'reparación registrada: pasa a la SUIGE para validar');
   // Estadillo «sin novedad» de otra unidad (mes anterior) y duplicado
-  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await cerrarDlg(p); await nuevo(p); await p.waitForTimeout(1500);
   await p.selectOption('[name=CLASE]', 'SN'); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS');
   const ant = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), MES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'][ant.getMonth()];
   await p.click('#fEnviar'); await p.waitForTimeout(2500);
   const sn = partes().find(x => x.ESTADO === 'SIN NOVEDAD');
   ok(sn && sn.NOMBRE3N === 'BASE SUR DOS' && sn.MESCORRESPONDIENTE === MES && sn.ANIO === ant.getFullYear(), tag + 'estadillo mensual «sin novedad» registrado', JSON.stringify(sn));
-  await cerrarDlg(p); await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await cerrarDlg(p); await nuevo(p); await p.waitForTimeout(1500);
   await p.selectOption('[name=CLASE]', 'SN'); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await elige(p, '[name=m3]', 'BASE SUR DOS'); await p.click('#fEnviar'); await p.waitForTimeout(800);
   ok(/ya tiene el estadillo/.test(await p.textContent('#fError')), tag + 'no deja duplicar el estadillo del mismo mes');
   ok(errs.length === 0, tag + 'sin errores de página (unidad 2)', errs.join(' | '));
@@ -405,6 +411,8 @@ async function escenario(verbose) {
   await tab(p, 'panel'); await p.waitForTimeout(500);
   const gInc = await p.$$eval('.gtabs.inc a', a => a.map(x => x.dataset.v)), gNec = await p.$$eval('.gtabs.nec a', a => a.map(x => x.dataset.v));
   { const gb = await p.$$eval('#tabs [data-gsel]', b => b.map(x => x.dataset.gsel)); ok(['inc,am,nec,com', 'inc,am,nec,eco,com', 'inc,nec,com'].includes(gb.join()), tag + 'menú: los bloques en una fila arriba (' + gb.join(', ') + ')');
+  { const enInc = await p.$('#tabs .gtabs[data-g="inc"] #nuevo'), enNec = await p.$('#tabs .gtabs[data-g="nec"] .gnuevo[data-necnueva]'), enCab = await p.$('header #nuevo');
+    ok(!!enInc && !!enNec && !enCab, tag + '«＋ Nuevo parte» va en la fila de Incidencias y «＋ Nueva necesidad» en la de Necesidades (no en la cabecera)'); }
     await p.click('#tabs [data-gsel="nec"]'); await p.waitForTimeout(400);
     ok(await p.$eval('#tabs [data-gsel="nec"]', x => x.classList.contains('on')) && await p.isVisible('#tabs a[data-v="necesidades"]') && !(await p.isVisible('#tabs a[data-v="panel"]')), tag + 'al pulsar un bloque, debajo solo salen sus pestañas');
     await p.click('#tabs [data-gsel="inc"]'); await p.waitForTimeout(400); }
@@ -708,7 +716,7 @@ async function escenario(verbose) {
   // La unidad: no ve la hucha y solo da partes en las unidades con MESEINS
   ({ b: c, p, errs } = await abrir(b, 10, { verbose }));
   { const tv = await p.$$eval('#tabs a', a => a.map(x => x.dataset.v)); ok(!tv.includes('economico'), tag + 'la unidad no ve el módulo económico'); }
-  await p.click('#nuevo'); await p.waitForTimeout(1500); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await p.waitForTimeout(300);
+  await nuevo(p); await p.waitForTimeout(1500); await p.selectOption('[name=m1]', { index: 1 }); await elige(p, '[name=m2]', 'SUIGESUR'); await p.waitForTimeout(300);
   { const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x))); ok(m3o.join() === 'ACUARTELAMIENTO X', tag + 'el parte solo ofrece las unidades con MESEINS', m3o.join(',')); }
   await cerrarDlg(p); await c.close();
   ({ b: c, p, errs } = await abrir(b, 30, { verbose }));
@@ -744,7 +752,7 @@ async function escenario(verbose) {
   ({ b: c, p, errs } = await abrir(b, 12, { verbose }));
   ok(new RegExp('^' + deX + ' partes').test((await p.textContent('#estadoCarga')).trim()), tag + 'el compañero ve los partes de su unidad (' + deX + ')', await p.textContent('#estadoCarga'));
   await tab(p, 'necesidades'); ok((await p.$$('[data-nid]')).length === necX, tag + 'y las necesidades de su unidad (' + necX + ')');
-  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await nuevo(p); await p.waitForTimeout(1500);
   const m3o = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent).filter(x => !/Seleccionar|Elegir/.test(x)));
   ok(m3o.length === 1 && m3o[0] === 'ACUARTELAMIENTO X', tag + 'el parte solo se puede dar en su unidad', m3o.join(','));
   await cerrarDlg(p); ok(!(await p.$('#tabs a[data-v="contratos"]')), tag + 'la unidad no ve los contratos si no es su responsable');
@@ -790,7 +798,7 @@ async function escenario(verbose) {
   ok(errs.length === 0, tag + 'sin errores de página (SUIGE y acuerdo marco)', errs.join(' | '));
   await c.close();
   ({ b: c, p, errs } = await abrir(b, 13, { verbose }));
-  await p.click('#nuevo'); await p.waitForTimeout(1500);
+  await nuevo(p); await p.waitForTimeout(1500);
   ok(/No tienes unidad asignada/.test(await p.textContent('#fError')) && await p.$eval('#fEnviar', x => x.disabled), tag + 'sin unidad asignada no puede dar el parte');
   await cerrarDlg(p); await tab(p, 'necesidades'); await p.click('[data-necnueva]'); await p.waitForTimeout(1500);
   ok(/No tienes unidad asignada/.test(await p.textContent('#nError')), tag + 'ni pedir necesidades');

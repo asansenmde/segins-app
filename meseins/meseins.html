@@ -292,6 +292,8 @@
   nav.tabs .gbtn { --blk: var(--b-com); flex: 1 1 180px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 8px 14px;
     background: var(--surface); color: var(--blk); border: 1px solid var(--line); border-top: 4px solid var(--blk); border-radius: 6px; cursor: pointer; font-family: var(--rotulo); font-weight: 600; font-size: 1.1rem; }
   nav.tabs .gbtn.inc { --blk: var(--b-inc); } nav.tabs .gbtn.nec { --blk: var(--b-nec); } nav.tabs .gbtn.eco { --blk: var(--b-eco); } nav.tabs .gbtn.am { --blk: var(--b-am); }
+  nav.tabs .gtabs .gnuevo { margin-left: auto; flex: none; background: var(--blk); color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 600; cursor: pointer; min-height: 40px; }
+  nav.tabs .gtabs .gnuevo:hover, nav.tabs .gtabs .gnuevo:focus-visible { filter: brightness(1.12); outline: 2px solid var(--blk); outline-offset: 2px; }
   nav.tabs .gbtn small { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-weight: 400; font-size: .76rem; color: var(--muted); line-height: 1.25; }
   nav.tabs .gbtn:hover { border-color: var(--blk); }
   nav.tabs .gbtn.on { background: var(--blk); border-color: var(--blk); color: #fff; } nav.tabs .gbtn.on small { color: rgba(255, 255, 255, .85); }
@@ -306,7 +308,6 @@
   <div class="tit"><h1>MESEINS · IGE</h1><span class="sub">Medios electrónicos de seguridad · partes, plazos y contratos — Aplicación desarrollada por el Cte. Alfredo Sánchez Sender de SUIGESUR</span></div>
   <span class="quien" id="quien" hidden></span>
   <span class="estado" id="estadoCarga">Cargando…</span>
-  <button id="nuevo" hidden title="Nuevo parte de MESEINS o estadillo mensual">＋ Nuevo parte</button>
   <button id="recargar" title="Volver a leer la lista">↻ Actualizar</button>
 </div></header>
 <main>
@@ -6529,7 +6530,7 @@ var Cipher = {
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-24 · 1';
+  var VERSION = '2026-12-28 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('MESEINS · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -6987,7 +6988,6 @@ var Cipher = {
       var ls = its.map(aParte);
       if (!activa() && !veoSinActivar()) { if (!tieneAcceso() && !ls.some(esMio)) pantallaAcceso('', true); else pantallaPendienteAct(); return; }
       if (!tieneAcceso() && !ls.some(esMio)) { pantallaAcceso(''); return; }
-      $('#nuevo').hidden = false;
       items = soloTramitado() ? ls.filter(parteTramitado) : ls;
       cargadoEn = new Date();
       $('#estadoCarga').textContent = items.length + ' partes · ' + cargadoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -7038,7 +7038,7 @@ var Cipher = {
   }
   // Primera vez: crear la lista de partes con sus columnas (quien puede crear listas en el sitio)
   function pantallaPreparar() {
-    cargadoEn = null; $('#nuevo').hidden = true; $('#tabs').innerHTML = '';
+    cargadoEn = null; $('#tabs').innerHTML = '';
     $('#estadoCarga').textContent = 'Sin preparar';
     $('#vista').innerHTML = '<div class="card turno"><h3 style="margin-top:0">Preparar la aplicación en Colabora</h3><p>Falta la lista <b>' + esc(pref.lista) + '</b> en el sitio <code>' + esc(pref.sitio) + '</code>. ' +
       'Puedes crearla ahora con sus ' + COLUMNAS.length + ' columnas. No se toca ninguna otra lista.</p><div class="acciones"><button class="prim" data-preparar="1">Crear la lista y sus columnas</button></div><div id="prepMsg"></div></div>';
@@ -7514,10 +7514,12 @@ var Cipher = {
       var n = x.vs.reduce(function (s, v) { return s + (cuenta[v[0]] || 0); }, 0);
       return '<button type="button" class="gbtn ' + x.g.k + (x.g.k === gActivo ? ' on' : '') + '" data-gsel="' + x.g.k + '" title="' + esc(x.g.s) + '"><span>' + x.g.t + (n ? ' <i>' + n + '</i>' : '') + '</span><small>' + esc(x.g.s) + '</small></button>';
     }).join('') + '</div>' + conVistas.map(function (x) {
-      return '<div class="gtabs ' + x.g.k + '" data-g="' + x.g.k + '"' + (x.g.k === gActivo ? '' : ' hidden') + '><div class="fila">' + x.vs.map(pesta).join('') + '</div></div>';
+      // 28/12/2026: «＋ Nuevo parte» y «＋ Nueva necesidad» van en la fila de su bloque, junto a sus pestañas
+      var bn = !cargadoEn ? '' : x.g.k === 'inc' ? '<button type="button" id="nuevo" class="gnuevo" title="Nuevo parte de MESEINS o estadillo mensual">＋ Nuevo parte</button>' :
+        x.g.k === 'nec' ? '<button type="button" class="gnuevo" data-necnueva="1" title="Nueva necesidad de medios">＋ Nueva necesidad</button>' : '';
+      return '<div class="gtabs ' + x.g.k + '" data-g="' + x.g.k + '"' + (x.g.k === gActivo ? '' : ' hidden') + '><div class="fila">' + x.vs.map(pesta).join('') + '</div>' + bn + '</div>';
     }).join('');
     var gv = grupoDe(pref.vista);
-    $('#nuevo').textContent = gv === 'nec' ? '＋ Nueva necesidad' : '＋ Nuevo parte';
     if (!cargadoEn) return;
     $('#vista').innerHTML = (!activa() ? '<div class="aviso small">⏳ Plataforma <b>pendiente de activación</b>: solo la ven el administrador, IGE y DIACU; el resto solo puede solicitar el acceso.' + (esAdmin ? ' Se activa en Ajustes.' : '') + '</div>' : '') + (pref.vista !== 'accesos' ? avisoPendientes() : '') + (resultadoTramite ? '<div class="' + resultadoTramite.cls + ' resultado">' + resultadoTramite.html + ' <a href="#" data-quitarres="1" class="small">ocultar</a></div>' : '') +
       (BANDA[gv] || '') + ({ panel: vistaPanel, necesidades: vistaNecesidades, necprio: vistaNecPrio, pendientes: vistaPendientes, consulta: vistaConsulta, estadisticas: vistaEstadisticas, estadillo: vistaEstadillo, contratos: vistaContratos, materiales: vistaMateriales, economico: vistaEconomico, informe: vistaInforme, accesos: vistaAccesos, ajustes: vistaAjustes }[pref.vista] || vistaPanel)();
@@ -10855,7 +10857,7 @@ var Cipher = {
   var veoSinActivar = function () { return esAdmin || esIge || esDiacu; };
   var txtPendAct = function () { return '⏳ <b>MESEINS está pendiente de activación</b>: se pondrá en marcha una vez se formalice el nuevo acuerdo marco' + (cfg.fechaAct ? ' (fecha prevista: ' + esc(fCorta(cfg.fechaAct)) + ')' : '') + '. Mientras tanto solo se puede solicitar el acceso.'; };
   function pantallaPendienteAct() {
-    cargadoEn = null; $('#nuevo').hidden = true; $('#tabs').innerHTML = '';
+    cargadoEn = null; $('#tabs').innerHTML = '';
     $('#estadoCarga').textContent = 'Pendiente de activación';
     $('#vista').innerHTML = '<div class="card" style="border-left:5px solid var(--warn,#c78a00)"><h3 style="margin-top:0">⏳ Plataforma pendiente de activación</h3><p>' + txtPendAct().replace(' Mientras tanto solo se puede solicitar el acceso.', '') + '</p>' +
       '<p class="small">Ya tienes acceso: cuando se active podrás usarla con normalidad. No hace falta que hagas nada.</p><p class="small muted">Sesión: <b>' + esc(yo.Title) + '</b> · versión ' + esc(VERSION) + '</p></div>';
@@ -10879,7 +10881,7 @@ var Cipher = {
         '<div class="acciones"><button data-fechaact="1">💾 Guardar la fecha prevista</button><button class="verde" data-activar="1">▶ Activar la plataforma</button></div>') + '</div>';
   }
   function pantallaAcceso(motivo, pendAct) {
-    cargadoEn = null; $('#nuevo').hidden = true; $('#tabs').innerHTML = '';
+    cargadoEn = null; $('#tabs').innerHTML = '';
     $('#estadoCarga').textContent = 'Sin acceso';
     $('#vista').innerHTML = '<div class="card"><p class="muted">Comprobando tus solicitudes…</p></div>';
     Promise.all([misSolicitudes().catch(function (e) { return { error: e }; }), leerPerfil(), cargarAux().catch(function () { return { m1: [], m2: [], m3: [], faltan: [] }; })]).then(function (r) {
@@ -11847,7 +11849,7 @@ var Cipher = {
     if (el.closest('[data-accvisible]')) { hacerVisible(el.closest('[data-accvisible]')); return; }
     if (el.closest('[data-acccreardiacu]')) { crearGrupoDiacu(el.closest('[data-acccreardiacu]')); return; }
     if (el.closest('[data-acccreargrupo]')) { crearGrupoBae(el.closest('[data-acccreargrupo]')); return; }
-    if (el.closest('#nuevo')) { if (cargadoEn) { if (grupoDe(pref.vista) === 'nec') formNec(null); else formulario(null); } return; }
+    if (el.closest('#nuevo')) { if (cargadoEn) formulario(null); return; }
     if (el.closest('[data-activar]')) { guardarActivacion(el.closest('[data-activar]'), true); return; }
     if (el.closest('[data-desactivar]')) { guardarActivacion(el.closest('[data-desactivar]'), false); return; }
     if (el.closest('[data-fechaact]')) { guardarActivacion(el.closest('[data-fechaact]'), false); return; }

@@ -551,3 +551,10 @@ permisos propios pero sin los grupos.
   «🔧 Arreglar los permisos» añade lo que falte. A las unidades no les da nada en estas listas.
 - Al crear esas listas, si un paso de los permisos fallaba se cortaba el resto y la lista quedaba solo con quien la
   creaba. Ahora sigue con los demás pasos.
+
+## 2026-12-28 · 1: «Nuevo parte» y «Nueva necesidad» en su bloque
+
+- El botón de la cabecera desaparece. «＋ Nuevo parte» va en la fila de pestañas de **Incidencias** (con Partes, Búsqueda
+  y consulta, Estadísticas…) y «＋ Nueva necesidad» en la de **Necesidades**, cada uno con el color de su bloque.
+- Sin cambios en lo que ve cada uno: quien es de unidad solo consulta lo suyo y lo de sus unidades (lista USUARIOS
+  UNIDADES).
