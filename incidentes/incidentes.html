@@ -327,7 +327,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-28 · 1';
+  var VERSION = '2026-12-28 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1116,7 +1116,10 @@
       diacu: { a: dest.diacu, cc: [], asunto: 'NUEVO INCIDENTE DE SEGURIDAD EN INSTALACIONES VALORADO POR SUIGE · Nº ' + t.id, intro: 'DIACU DEBE ACCEDER Y VALORAR LA INCIDENCIA PARA REMITIRLA A IGE.', personas: 'bcc' },
       ige: { a: dest.ige, cc: dest.suige, asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES VALORADO POR ' + (t.estadoPrevio === ES.RD ? 'DIACU' : arg) + ' · Nº ' + t.id, intro: 'INCIDENTE REMITIDO A IGE PARA SU VALORACIÓN.' },
       igeSinDiacu: { a: dest.ige, cc: dest.suige, asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES ELEVADO POR ' + arg + ' SIN VALORACIÓN DE DIACU · Nº ' + t.id, intro: 'DIACU NO HA VALORADO EL INCIDENTE EN EL PLAZO DE ' + PLAZO_DIACU + ' DÍAS HÁBILES. LA ' + arg + ' LO ELEVA A IGE PARA SU VALORACIÓN.' },
-      valIge: { a: dest.suige, cc: [], asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES ACTUALIZADO · Nº ' + t.id, intro: 'SE HA REALIZADO UNA ACTUALIZACIÓN DEL INCIDENTE DE SEGURIDAD EN INSTALACIONES: VALORACIÓN DE IGE.', personas: 'cc' },
+      valIge: { a: dest.suige, cc: dest.diacu, mas: [dest.ige], asunto: 'VALORACIÓN DE IGE · INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ' (' + arg + ')', intro: 'IGE HA VALORADO EL INCIDENTE. SE INFORMA A TODA LA CADENA (UNIDAD, SUIGE Y DIACU) PARA QUE CADA ESCALÓN ACTÚE EN CONSECUENCIA. LA VALORACIÓN VA EN «COMENTARIO».', personas: 'cc', resp: true },
+      // 28/12/2026: comunicación por correo según el nivel de quien escribe: la SUIGE, a ella misma y a la unidad; DIACU o IGE, a todos los implicados
+      comSuige: { a: [], cc: dest.suige, asunto: 'COMUNICACIÓN DE ' + arg + ' · INCIDENTE DE SEGURIDAD Nº ' + t.id + (t.comAsunto ? ' · ' + t.comAsunto : ''), intro: 'COMUNICACIÓN DE LA SUIGE SOBRE EL INCIDENTE (A LA UNIDAD Y A LA PROPIA SUIGE). EL TEXTO VA EN «COMENTARIO».', personas: 'cc', resp: true },
+      comTodos: { a: dest.suige, cc: dest.diacu, mas: [dest.ige], asunto: 'COMUNICACIÓN DE ' + (t.comDe || 'IGE') + ' · INCIDENTE DE SEGURIDAD Nº ' + t.id + (t.comAsunto ? ' · ' + t.comAsunto : ''), intro: 'COMUNICACIÓN DE ' + (t.comDe || 'IGE') + ' A TODOS LOS IMPLICADOS EN EL INCIDENTE (UNIDAD, SUIGE, DIACU E IGE). EL TEXTO VA EN «COMENTARIO».', personas: 'cc', resp: true },
       cerrar: { a: dest.suige, cc: [], asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ': EXPEDIENTE CERRADO', intro: 'EL EXPEDIENTE DEL INCIDENTE HA QUEDADO CERRADO.', personas: 'cc', resp: true },
       reabrir: { a: dest.suige, cc: dest.diacu, asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ': EXPEDIENTE REABIERTO', intro: 'EL EXPEDIENTE DEL INCIDENTE SE HA REABIERTO Y VUELVE A SEGUIMIENTO.' },
       devuelto: { a: [], cc: [], asunto: 'INCIDENTE DE SEGURIDAD EN INSTALACIONES Nº ' + t.id + ' DEVUELTO POR ' + arg + ' PARA CORREGIR', intro: 'LA SUIGE HA DEVUELTO EL PARTE A LA UNIDAD. CORRÍJALO SEGÚN EL MOTIVO INDICADO Y VUELVA A INFORMAR A SUIGE.', personas: 'cc', resp: true },
@@ -1131,7 +1134,8 @@
     }[tipo];
     if (tipo === 'recordar') { var f = fase(t); P.a = f === 1 ? dest.suige : f === 2 ? dest.diacu : dest.ige; }
     var sinVer = [];
-    return Promise.all([correosDestino(P.a, sinVer), correosDestino(P.cc, sinVer)]).then(function (r) {
+    return Promise.all([correosDestino(P.a, sinVer), correosDestino(P.cc, sinVer)].concat((P.mas || []).map(function (d) { return correosDestino(d, sinVer); }))).then(function (r) {
+      for (var k = 2; k < r.length; k++) r[1] = r[1].concat(r[k]);
       [t.resp, t.autor].forEach(apuntarPersona);
       var gente = P.personas ? correosTexto(t).concat(P.resp ? [t.resp && t.resp.Email, t.autor && t.autor.Email] : []) : [];
       var to = limpia(r[0]), cc = limpia(r[1].concat(P.personas === 'cc' ? gente : [])).filter(function (x) { return to.indexOf(x) < 0; });
@@ -1733,6 +1737,7 @@
       // Sin «Abrir en Colabora» ni «Formulario InfoPath» (03/11/2026: daban problemas; todo se hace en esta página). Los adjuntos, en «Documentos adjuntos».
       '</div><div><div class="sec" style="margin-top:0"><span>Valoraciones y seguimiento</span></div><div id="detVal"><p class="muted small">Cargando…</p></div><div id="detAcc">' + panelAcciones(t) + '</div><div id="detRfi">' + panelRfi(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
+    pintarAdjRfi(t);
     leerElemento(t.id, CAMPOS_TEXTO).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
       leerAdjuntos(t.id).then(function (l) {
@@ -1800,15 +1805,21 @@
     if (!h) h = '<div class="panel"><h3>Situación</h3><p class="small">' + esc(faseTxt(t)) + '.</p>' + (fase(t) === 0 ? '<p class="small muted">Está en borrador: debe enviarlo a SUIGE el responsable de la información.</p>' : '') + '</div>';
     if (puedeAnotar(t)) h += '<div class="panel"><h3>Observaciones del expediente</h3><textarea id="vNota" style="min-height:4em"></textarea><div class="acciones"><button data-acc="anotar">Actualizar expediente (añadir con mi nombre y la hora)</button>' +
       (abierto(t) ? '<button data-acc="recordar" title="Correo a quien le toca actuar">✉ Enviar recordatorio</button>' : '') + '</div></div>';
+    if (pComunicar(t)) h += '<details class="panel"><summary style="cursor:pointer"><b>✉ Comunicar por correo</b> <span class="small muted">· ' + esc(nivelCom(t) === 'SUIGE' ? 'como SUIGE: a la unidad y a tu SUIGE' : 'como ' + nivelCom(t) + ': a todos los implicados (unidad, SUIGE, DIACU e IGE)') + '</span></summary>' +
+      '<label class="lbl">Asunto (opcional)</label><input id="vComAsunto"><label class="lbl">Mensaje (sin datos clasificados)</label><textarea id="vCom" style="min-height:4em"></textarea>' +
+      '<div class="acciones"><button data-acc="comunicar">✉ Enviar la comunicación</button></div></details>';
     return h + '<div id="accMsg"></div>';
   }
+  // Nivel de quien escribe: IGE > DIACU > SUIGE (la del incidente) · el administrador escribe como IGE
+  var nivelCom = function (t) { return esIge ? 'IGE' : esDiacu ? 'DIACU' : esMiSuige(t) ? 'SUIGE' : esGestor ? 'IGE' : ''; };
+  var pComunicar = function (t) { return fase(t) >= 1 && !!nivelCom(t); };
   var msgAcc = function (cls, txt) { var el = $('#accMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + txt + '</div>'; };
   function accion(t, a, boton, confirmado) {
     var v = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; };
     var c = {}, nota = null, correo = null, txt = '', ok = '';
     var exige = function (x, m) { if (!x) { msgAcc('error', m); throw 0; } };
     var PERMITIDO = { suigeDiacu: pSuige, suigeDevolver: pSuige, suigeNoProcede: pSuige, suigeIgeSD: pSuigeIge, diacuGuardar: pDiacu, diacuIge: pDiacu, valIge: pIge, cerrar: pCierre,
-      reabrir: function (x) { return fase(x) === 5 && (esIge || esGestor); }, anotar: puedeAnotar, recordar: puedeAnotar };
+      reabrir: function (x) { return fase(x) === 5 && (esIge || esGestor); }, anotar: puedeAnotar, recordar: puedeAnotar, comunicar: function (x) { return pComunicar(x); } };
     if (!PERMITIDO[a] || !PERMITIDO[a](t)) { msgAcc('error', 'No te corresponde esta acción en la fase actual del incidente.'); return; }
     try {
       if (a === 'suigeDiacu' || a === 'suigeIge') {
@@ -1870,6 +1881,16 @@
       return;
     }
     boton.disabled = true;
+    if (a === 'comunicar') {
+      var ct = v('vCom'); if (!ct) { boton.disabled = false; return msgAcc('error', 'Escribe el mensaje.'); }
+      var niv = nivelCom(t), tc = Object.assign({}, t, { comAsunto: v('vComAsunto'), comDe: niv === 'SUIGE' ? t.suige || 'SUIGE' : niv });
+      return avisoDe(niv === 'SUIGE' ? 'comSuige' : 'comTodos', tc, ct).then(enviarCorreo).then(function (rr) {
+        return guardarCambios(t, {}, 'COMUNICACIÓN POR CORREO DE ' + tc.comDe + ' (' + (niv === 'SUIGE' ? 'a la unidad y a la SUIGE' : 'a todos los implicados') + ')' + (tc.comAsunto ? ' · ' + tc.comAsunto : '') + ': ' + ct)
+          .then(function () { return anotarAviso(t.id, rr).catch(function () {}); }).then(cargar).catch(function () {}).then(function () {
+            abrir(t.id, '<div class="' + claseCorreo(rr) + '">' + (rr.ok ? '✓ Comunicación enviada.' : 'No se envió la comunicación.') + msgCorreo(rr) + '</div>');
+          });
+      }, function (e) { boton.disabled = false; msgAcc('error', 'No se pudo enviar: ' + esc(e.message || e)); });
+    }
     if (a === 'recordar') {
       return avisoDe('recordar', t, '').then(enviarCorreo).then(function (r) { return anotarAviso(t.id, r).then(function () { return r; }); }).then(function (r) {
         boton.disabled = !!r.ok; msgAcc(r.ok ? 'okmsg' : 'aviso', r.ok ? '✓ Recordatorio enviado.' + msgCorreo(r) : 'No se envió el recordatorio.' + msgCorreo(r));
@@ -1952,6 +1973,35 @@
   var pRfiResponder = function (t) { var x = rfiDe(t); return !!x && x.estado === 'UNIDAD' && esUnidadDe(t); };
   var pRfiSuige = function (t) { var x = rfiDe(t); return !!x && x.estado === 'SUIGE' && (esMiSuige(t) || esGestor); };
   var pRfiIge = function (t) { var x = rfiDe(t); return !!x && x.estado === 'IGE' && esIge; };
+  var pRfiAdj = function (t) { var x = rfiDe(t); return !!x && veoRfi(t) && (esIge || esGestor || pRfiResponder(t) || pRfiSuige(t)); };
+  function leerAdjRfi(x) {
+    return todas(urlRfi() + '/items(' + x.id + ')/AttachmentFiles?$select=FileName,ServerRelativeUrl').then(function (l) {
+      return l.map(function (f) { return { nombre: f.FileName || '', url: location.origin + encodeURI(f.ServerRelativeUrl || '') }; }).filter(function (f) { return f.nombre; });
+    });
+  }
+  function pintarAdjRfi(t) {
+    var x = rfiDe(t), caja = $('#rfiAdj'); if (!x || !caja) return;
+    leerAdjRfi(x).then(function (l) {
+      var c2 = $('#rfiAdj'); if (!c2 || dlgId !== t.id) return;
+      c2.innerHTML = l.length ? '<ul class="adjs">' + l.map(function (f) { return '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + iconoAdj(f.nombre) + ' ' + esc(f.nombre) + '</a></li>'; }).join('') + '</ul>' : '<p class="small muted">Sin documentos en el RFI.</p>';
+    }, function () { var c3 = $('#rfiAdj'); if (c3) c3.innerHTML = '<p class="small muted">No se pudieron leer los documentos del RFI.</p>'; });
+  }
+  function adjuntarRfi(t, boton) {
+    var x = rfiDe(t), inp = $('#rfiArch'), fs = inp ? Array.prototype.slice.call(inp.files || []) : [], msg = function (cls, m) { var el = $('#rfiMsg'); if (el) el.innerHTML = '<div class="' + cls + '">' + m + '</div>'; };
+    if (!pRfiAdj(t)) return msg('error', 'No te corresponde adjuntar documentos a este RFI.');
+    if (!fs.length) return msg('error', 'Elige los documentos que quieres adjuntar.');
+    boton.disabled = true;
+    var fallos = [];
+    fs.reduce(function (pr, f) { return pr.then(function () {
+      return Promise.all([obtenerDigest(), f.arrayBuffer()]).then(function (rr) {
+        return fetch(urlRfi() + '/items(' + x.id + ")/AttachmentFiles/add(FileName='" + encodeURIComponent(f.name.replace(/'/g, "''")) + "')", { method: 'POST', credentials: 'same-origin', body: rr[1], headers: { Accept: 'application/json;odata=verbose', 'X-RequestDigest': rr[0] } });
+      }).then(function (res) { if (!res.ok) fallos.push(f.name); }, function () { fallos.push(f.name); }); }); }, Promise.resolve())
+      .then(function () {
+        var bien = fs.filter(function (f) { return fallos.indexOf(f.name) < 0; }).map(function (f) { return f.name; });
+        if (!bien.length) { boton.disabled = false; return msg('error', 'No se pudo adjuntar: ' + esc(fallos.join(', '))); }
+        return guardarRfi(t, x, 'RFI: ' + (esIge ? 'IGE' : pRfiSuige(t) ? (t.suige || 'SUIGE') : 'LA UNIDAD') + ' ADJUNTA ' + bien.join(', '), null, '', 'Documentos adjuntados al RFI: ' + bien.join(', ') + (fallos.length ? ' (no se pudo: ' + fallos.join(', ') + ')' : '') + '.', boton);
+      });
+  }
   var rfiPendiente = function (t) { return pRfiResponder(t) || pRfiSuige(t) || pRfiIge(t); };
   var badgeRfi = function (t) { var x = rfiDe(t); return x && veoRfi(t) ? '<span class="badge ' + (x.estado === 'CERRADO' ? 'f5' : rfiPendiente(t) ? 'f1' : 'rol') + '" title="Solicitud de información (RFI)">📋 RFI · ' + esc((RFI_EST[x.estado] || x.estado).toLowerCase()) + '</span>' : ''; };
   var pregQue = function (x) { return x.p.filter(function (q) { return !q.resp || !q.tipo; }); };
@@ -1993,6 +2043,8 @@
     if (pRfiIge(t)) h += '<div class="panel"><h3>IGE: ¿hace falta más información?</h3><label class="lbl">Preguntas nuevas para la unidad (una por línea; la unidad contestará directamente a IGE, con copia a la SUIGE)</label><textarea id="rfiMasI" style="min-height:3em"></textarea>' +
       '<label class="lbl">Indicación (opcional)</label><textarea id="rfiNotaI" style="min-height:2.5em"></textarea>' +
       '<div class="acciones"><button class="ambar" data-rfi="masIge">↩ Pedir más información a la unidad</button><button class="verde" data-rfi="cerrar">✔ Cerrar el RFI</button></div></div>';
+    h += '<div class="sec"><span>Documentos del RFI</span></div><div id="rfiAdj"><p class="small muted">Cargando…</p></div>' +
+      (pRfiAdj(t) ? '<div class="grid"><div><label class="lbl">Adjuntar documentos' + (esIge ? ' (IGE puede hacerlo siempre)' : '') + '</label><input type="file" id="rfiArch" multiple></div></div><div class="acciones"><button data-rfi="adjuntar">📎 Adjuntar al RFI</button></div>' : '');
     h += '<div class="acciones"><button data-rfi="pdf">🖨 Anexo I · RFI (imprimir / PDF)</button></div><div id="rfiMsg"></div></div>';
     return h;
   }
@@ -2024,6 +2076,7 @@
     var ahora = new Date().toISOString(), sig = function () { return x.p.reduce(function (m, q) { return Math.max(m, q.id); }, 0) + 1; };
     var nuevas = function (txts, por, ronda) { var k = sig(); return txts.map(function (tx) { return { id: k++, sec: -1, txt: tx, por: por, ronda: ronda, resp: '', tipo: '' }; }); };
     if (a === 'pdf') { if (veoRfi(t)) imprimirRfi(t, x); return; }
+    if (a === 'adjuntar') return adjuntarRfi(t, boton);
     if (a === 'pedir') {
       if (!pRfiPedir(t)) return msg('No te corresponde pedir el RFI de este incidente.');
       var marcadas = Array.prototype.map.call(document.querySelectorAll('.rfiBase:checked'), function (c) { return Number(c.value); }), extra = lineas('rfiNuevas');
@@ -2084,8 +2137,10 @@
         return asignaciones(urlLista()).then(function (ras) {
           return enviarSP(urlRfi() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP).then(function () {
             return ras.reduce(function (pr, ra) { var pid = ra.PrincipalId || (ra.Member && ra.Member.Id);
-              return lista(ra.RoleDefinitionBindings).filter(function (b) { return Number(b.RoleTypeKind) !== 1 && b.Id; }).reduce(function (p2, b) { return p2.then(function () {
-                return enviarSP(urlRfi() + '/roleassignments/addroleassignment(principalid=' + pid + ',roledefid=' + b.Id + ')', {}, msgP).catch(function () {}); }); }, pr); }, Promise.resolve());
+              // Si Colabora no devuelve el número del nivel, se busca por su tipo (Leer, Colaborar, Control total…)
+              return lista(ra.RoleDefinitionBindings).filter(function (b) { return Number(b.RoleTypeKind) !== 1 && (b.Id || Number(b.RoleTypeKind) > 1); }).reduce(function (p2, b) { return p2.then(function () {
+                return (b.Id ? Promise.resolve(b.Id) : api(web + '/_api/web/roledefinitions/getbytype(' + Number(b.RoleTypeKind) + ')?$select=Id').then(function (d) { return d.Id; }))
+                  .then(function (rid) { return enviarSP(urlRfi() + '/roleassignments/addroleassignment(principalid=' + pid + ',roledefid=' + rid + ')', {}, msgP); }).catch(function () {}); }); }, pr); }, Promise.resolve());
           });
         }); })
       .then(cargarRfi).then(function () { toast('✓ Lista «' + RFI_LISTA + '» preparada (con los permisos de la de incidentes)'); render(); })

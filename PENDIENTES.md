@@ -27,7 +27,9 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
    2026-11-17 · 3, y **abrir cada una una vez con la cuenta del administrador** (deja su cuenta guardada en la descripción
    de la lista de solicitudes; en Accesos sale «✔ guardada»). Probar con alguien sin acceso: le debe llegar el aviso o
    salirle «Falta un paso» con el botón de Outlook.
-   - **Incidentes 2026-11-20 · 1 (20/11/2026):** al entrar con Control total sale el recuadro de solicitudes pendientes
+   - **28/12/2026 · Incidentes 2026-12-28 · 2**: «✉ Comunicar por correo» según el nivel (SUIGE → unidad y SUIGE; DIACU/IGE → todos) y la valoración de IGE a toda la cadena.
+- **28/12/2026 · Incidentes 2026-12-28 · 1**: módulo RFI (Anexo I): la SUIGE pide información a la unidad (14 preguntas básicas genéricas + las suyas), la unidad contesta tipificando cada respuesta, la SUIGE remite a IGE, IGE puede pedir más (la unidad contesta directo a IGE con copia a la SUIGE) y adjuntar documentos siempre; PDF del Anexo I. **Pendiente del usuario:** subir la copia y crear la lista «INCIDENTES RFI» en Accesos › Preparación.
+- **Incidentes 2026-11-20 · 1 (20/11/2026):** al entrar con Control total sale el recuadro de solicitudes pendientes
      (de todas las aplicaciones) y en «Accesos» cada solicitud dice si su aviso salió o por qué no. Subirla y mirar en
      «Accesos › Preparación» si sale «✔ guardada» y, en la próxima solicitud, qué dice «✉ Aviso por correo». Después,
      llevar lo mismo a Pérdidas, VSA, META, Permisos y Cuadrante.

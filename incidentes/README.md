@@ -340,3 +340,34 @@ Solo cambia el aspecto; la lógica y las listas son las mismas.
 - La navegación pasa a una barra compacta; rojo, ámbar y verde quedan solo para estados.
 - Franja de situación con cifras grandes; tarjetas planas sin degradados; tablas con cifras alineadas.
 - Encabezados sin mayúsculas forzadas; foco visible con el teclado y respeto a «reducir movimiento».
+
+## 2026-12-28 · 1: RFI (Request for Information) · Anexo I
+
+Para pedir más información a la unidad sobre un incidente. La unidad **no ve nada** hasta que la SUIGE lo pide.
+
+1. **La SUIGE** abre la ficha y, en «📋 Solicitar más información a la unidad», marca las preguntas básicas y escribe las
+   suyas. Las básicas son 14, genéricas y sin fechas, en cuatro apartados: identificación, control de acceso y registros;
+   escolta; tramitación administrativa; otros. El aviso va a la unidad: responsable, autor y personal autorizado.
+2. **La unidad** contesta cada pregunta y elige el tipo de respuesta: hecho observado, comprobación realizada, valoración
+   del personal o no se ha podido verificar. Puede guardar sin enviar. Al enviar, las respuestas van a la SUIGE.
+3. **La SUIGE** las revisa. Si está conforme, las remite a IGE; si no, pide más con preguntas nuevas.
+4. **IGE** puede pedir más información con preguntas nuevas. El aviso llega a la unidad y a la SUIGE. La unidad contesta
+   **directamente a IGE con copia a la SUIGE**. IGE cierra el RFI cuando tiene lo que necesita.
+5. **Documentos:** IGE puede adjuntarlos **siempre**, en cualquier fase y también con el RFI cerrado. La unidad y la SUIGE
+   pueden adjuntarlos cuando les toca.
+6. **«🖨 Anexo I · RFI»** (imprimir o PDF) muestra las preguntas por apartado, las respuestas con su tipo y quién las dio,
+   la nota final y las rondas de la tramitación.
+- Las tarjetas llevan la insignia «📋 RFI · …». En «Pendiente» aparecen «contestar», «revisar» y «respuestas recibidas en
+  IGE».
+- Los datos van en la lista **INCIDENTES RFI**: un elemento por incidente, con las preguntas y respuestas en JSON y el
+  historial. El administrador la crea en Accesos › Preparación con los mismos permisos que la lista de incidentes.
+
+## 2026-12-28 · 2: comunicaciones por correo según el nivel
+
+- **«✉ Comunicar por correo»** en la ficha. El correo llega según quién escribe:
+  - si escribe **la SUIGE**, a la unidad y a la propia SUIGE;
+  - si escriben **DIACU o IGE**, a todos los implicados en el incidente: unidad, SUIGE, DIACU e IGE.
+
+  Queda anotado en el historial del incidente y no cambia su fase.
+- **Valoración de IGE:** el aviso llega ahora a toda la cadena (unidad, SUIGE, DIACU e IGE) con el texto de la
+  valoración, para que cada escalón sepa cómo actuar.

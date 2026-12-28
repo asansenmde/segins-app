@@ -120,6 +120,7 @@ async function prueba(verbose, escenario) {
       if (resto.startsWith("web/lists/getbytitle('INCIDENTES RFI')")) {
         if (resto.includes('createfieldasxml')) { const nm = (JSON.parse(req.postData()).parameters.SchemaXml.match(/Name="(\w+)"/) || [])[1]; rfiLista.campos.push(nm); return r.fulfill({ json: { d: {} } }); }
         if (resto.includes('breakroleinheritance')) { rfiLista.unica = true; return r.fulfill({ json: { d: {} } }); }
+        const radj = resto.match(/items\((\d+)\)\/AttachmentFiles\/add\(FileName='([^']+)'\)/); if (radj) { const it = rfiLista.items.find(x => x.Id === +radj[1]); (it.Adj ||= []).push(radj[2]); return r.fulfill({ json: { d: { FileName: radj[2] } } }); }
         const rra = resto.match(/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)/); if (rra) { rfiRoles.push([+rra[1], +rra[2]]); return r.fulfill({ json: { d: {} } }); }
         const c = JSON.parse(req.postData() || '{}'); delete c.__metadata; const mr = resto.match(/items\((\d+)\)$/);
         if (mr) { const it = rfiLista.items.find(x => x.Id === +mr[1]); if (req.headers()['if-match'] !== '"' + it.Modified + '"') return r.fulfill({ status: 412, body: '' }); Object.assign(it, c, { Modified: new Date(Date.now() + 1000 * (++rfiLista.m || (rfiLista.m = 1))).toISOString() }); return r.fulfill({ status: 204, body: '' }); }
@@ -193,6 +194,7 @@ async function prueba(verbose, escenario) {
     if (resto.startsWith('web/sitegroups?')) return J({ value: Object.keys(GRUPOS).concat(['INCIDENTES_UNIDADES', 'Propietarios Colaborativo']).map((t, i) => ({ Id: i + 1, Title: t })) });
     { const gi = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\?/); if (gi) return J({ Id: Object.keys(GRUPOS).concat(['INCIDENTES_UNIDADES', 'Propietarios Colaborativo']).indexOf(decodeURIComponent(gi[1])) + 1 }); }
     if (resto.startsWith('web/roledefinitions/getbytype(3)')) return J({ Id: 1073741827 });
+    { const gt = resto.match(/^web\/roledefinitions\/getbytype\((\d+)\)/); if (gt) return J({ Id: 1073741824 + +gt[1] }); }
     if (resto.includes("getbytitle('INCIDENTES DE SEGURIDAD')/roleassignments")) return J({ value: Object.keys(rolesInc).map((g, i) => ({ PrincipalId: 500 + i, Member: { Id: 500 + i, Title: g, LoginName: g }, RoleDefinitionBindings: verbose ? { results: [{ RoleTypeKind: rolesInc[g] }] } : [{ RoleTypeKind: rolesInc[g] }] })) });
     if (resto.startsWith("web/sitegroups/getbyname('INCIDENTES_UNIDADES')/users")) return J({ value: unidades });
     if (resto.startsWith("web/lists/getbytitle('SOLICITUDES ACCESO APLICACIONES')")) {
@@ -206,6 +208,7 @@ async function prueba(verbose, escenario) {
     if (resto.startsWith("web/lists/getbytitle('INCIDENTES RFI')")) {
       if (!rfiLista) return r.fulfill({ status: 404, json: { error: { message: { value: 'List does not exist' } } } });
       if (resto.includes('/fields')) return J({ value: ['Title'].concat(rfiLista.campos).map(n => ({ InternalName: n })) });
+      const raf = resto.match(/items\((\d+)\)\/AttachmentFiles/); if (raf) { const it = rfiLista.items.find(x => x.Id === +raf[1]); return J({ value: ((it && it.Adj) || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/INCIDENTES RFI/Attachments/' + it.Id + '/' + n })) }); }
       const mr = resto.match(/items\((\d+)\)/); if (mr) { const it = rfiLista.items.find(x => x.Id === +mr[1]); return r.fulfill({ json: { d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } } }); }
       if (resto.includes('/items')) return J({ value: rfiLista.items });
       return J({ Id: 'rfi', Title: 'INCIDENTES RFI', ListItemEntityTypeFullName: 'SP.Data.INCIDENTES_x0020_RFIListItem', HasUniqueRoleAssignments: rfiLista.unica });
@@ -281,7 +284,7 @@ async function prueba(verbose, escenario) {
       await p.uncheck('.rfiBase[value="13"]'); await p.fill('#rfiNuevas', '¿Quién autorizó la entrada?\n¿Se avisó a la Guardia Civil?'); await p.fill('#rfiNota', 'Contestar en 5 días');
       posts.length = 0; await p.click('[data-rfi=pedir]'); await p.waitForTimeout(2500);
       const x = rfi1(), m = ultimo();
-      bien(x && x.ESTADORFI === 'UNIDAD' && js().p.length === 15 && /jefea|info1/.test(dest(m)) && /RFI · SOLICITUD DE INFORMACIÓN/.test(m.Subject), 'la SUIGE pide el RFI (13 básicas + 2 añadidas) y avisa a la unidad', { e: x && x.ESTADORFI, n: js().p.length, s: m.Subject, d: dest(m) });
+      bien(x && x.ESTADORFI === 'UNIDAD' && js().p.length === 15 && /jefea|info1|usuario61/.test(dest(m)) && /RFI · SOLICITUD DE INFORMACIÓN/.test(m.Subject), 'la SUIGE pide el RFI (13 básicas + 2 añadidas) y avisa a la unidad', { e: x && x.ESTADORFI, n: js().p.length, s: m.Subject, d: dest(m) });
       bien(/Pendiente de la unidad/.test(await p.textContent('#dlg')) && !/Sin acceso a «INCIDENTES RFI»/.test(await p.textContent('#dlg')), 'la ficha muestra el RFI pendiente de la unidad');
     }
     if (escenario === 'rfi unidad') {
@@ -295,20 +298,29 @@ async function prueba(verbose, escenario) {
       bien(/Falta contestar 14 preguntas/.test(await p.textContent('#rfiMsg')), 'no deja enviar con preguntas sin contestar');
       for (const id of ids) { await p.fill('[data-rfiresp="' + id + '"]', 'Respuesta ' + id); await p.selectOption('[data-rfitipo="' + id + '"]', { index: 1 + (id % 4) }); }
       posts.length = 0; await p.click('[data-rfi=responder]'); await p.waitForTimeout(2500); const m = ultimo();
-      bien(rfi1().ESTADORFI === 'SUIGE' && /RFI CONTESTADO POR LA UNIDAD/.test(m.Subject) && /sur1|negsur/.test(dest(m)), 'la unidad envía las respuestas a la SUIGE', { e: rfi1().ESTADORFI, s: m.Subject, d: dest(m) });
+      bien(rfi1().ESTADORFI === 'SUIGE' && /RFI CONTESTADO POR LA UNIDAD/.test(m.Subject) && /sur1|negsur|usuario20[01]/.test(dest(m)), 'la unidad envía las respuestas a la SUIGE', { e: rfi1().ESTADORFI, s: m.Subject, d: dest(m) });
     }
     if (escenario === 'rfi suige remite') {
-      await abre1(); posts.length = 0; await p.fill('#rfiNotaS', 'Conforme'); await p.click('[data-rfi=remitir]'); await p.waitForTimeout(2500); const m = ultimo();
-      bien(rfi1().ESTADORFI === 'IGE' && /RFI REMITIDO A IGE/.test(m.Subject) && /ige1/.test(dest(m)), 'la SUIGE, conforme, lo remite a IGE', { s: m.Subject, d: dest(m) });
+      await abre1(); bien(!!(await p.$('#rfiArch')), 'la SUIGE puede adjuntar documentos en su turno');
+      { await p.evaluate(() => { const d = [...document.querySelectorAll('#detAcc details')].find(x => /Comunicar por correo/.test(x.textContent)); if (d) d.open = true; });
+        posts.length = 0; await p.fill('#vComAsunto', 'Refuerzo'); await p.fill('#vCom', 'Refuercen la vigilancia del perímetro'); await p.click('[data-acc=comunicar]'); await p.waitForTimeout(2500); const mc = ultimo();
+        bien(/COMUNICACIÓN DE SUIGESUR/.test(mc.Subject) && /usuario20[01]|sur1/.test(dest(mc)) && /usuario61|info1|jefea/.test(dest(mc)) && !/usuario20[45]|ige1|diacu1/.test(dest(mc)), 'la SUIGE comunica por correo a la unidad y a su SUIGE (no a DIACU ni IGE)', { s: mc.Subject, d: dest(mc) }); }
+      await p.click('#dlg [data-cerrar]').catch(() => {}); await p.waitForTimeout(300); await abre1(); posts.length = 0; await p.fill('#rfiNotaS', 'Conforme'); await p.click('[data-rfi=remitir]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'IGE' && /RFI REMITIDO A IGE/.test(m.Subject) && /ige1|usuario205/.test(dest(m)), 'la SUIGE, conforme, lo remite a IGE', { s: m.Subject, d: dest(m) });
     }
     if (escenario === 'rfi ige') {
-      await abre1(); posts.length = 0; await p.fill('#rfiMasI', '¿Se identificó el vehículo?'); await p.click('[data-rfi=masIge]'); await p.waitForTimeout(2500); const m = ultimo();
-      bien(rfi1().ESTADORFI === 'UNIDAD' && rfi1().DESTINORFI === 'IGE' && js().p.length === 16 && js().rondas.length === 2 && /jefea|info1/.test(dest(m)) && /sur1|negsur/.test(dest(m)), 'IGE pide más información: llega a la unidad y a la SUIGE', { e: rfi1().ESTADORFI, d: dest(m), s: m.Subject });
+      await abre1(); await p.setInputFiles('#rfiArch', { name: 'informe-ige.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.click('[data-rfi=adjuntar]'); await p.waitForTimeout(2500);
+      bien((rfi1().Adj || []).includes('informe-ige.pdf') && /informe-ige\.pdf/.test(await p.textContent('#rfiAdj')) && /IGE ADJUNTA informe-ige\.pdf/.test(rfi1().HISTORIALRFI || ''), 'IGE adjunta un documento al RFI (y queda en su historial)', { a: rfi1().Adj, h: rfi1().HISTORIALRFI });
+      { await p.evaluate(() => { const d = [...document.querySelectorAll('#detAcc details')].find(x => /Comunicar por correo/.test(x.textContent)); if (d) d.open = true; });
+        posts.length = 0; await p.fill('#vCom', 'Se activa el protocolo de contrainteligencia'); await p.click('[data-acc=comunicar]'); await p.waitForTimeout(2500); const mc = ultimo();
+        bien(/COMUNICACIÓN DE IGE/.test(mc.Subject) && /usuario205|ige1/.test(dest(mc)) && /usuario204|diacu1/.test(dest(mc)) && /usuario20[01]|sur1/.test(dest(mc)) && /usuario61|info1|jefea/.test(dest(mc)), 'IGE comunica a todos los implicados (unidad, SUIGE, DIACU e IGE)', { s: mc.Subject, d: dest(mc) }); }
+      await p.click('#dlg [data-cerrar]').catch(() => {}); await p.waitForTimeout(300); await abre1(); posts.length = 0; await p.fill('#rfiMasI', '¿Se identificó el vehículo?'); await p.click('[data-rfi=masIge]'); await p.waitForTimeout(2500); const m = ultimo();
+      bien(rfi1().ESTADORFI === 'UNIDAD' && rfi1().DESTINORFI === 'IGE' && js().p.length === 16 && js().rondas.length === 2 && /jefea|info1|usuario61/.test(dest(m)) && /sur1|negsur|usuario20[01]/.test(dest(m)), 'IGE pide más información: llega a la unidad y a la SUIGE', { e: rfi1().ESTADORFI, d: dest(m), s: m.Subject });
     }
     if (escenario === 'rfi unidad a IGE') {
       await abre1(); await p.fill('[data-rfiresp="16"]', 'Furgoneta blanca, matrícula no registrada'); await p.selectOption('[data-rfitipo="16"]', 'HECHO OBSERVADO');
       posts.length = 0; await p.click('[data-rfi=responder]'); await p.waitForTimeout(2500); const m = ultimo();
-      bien(rfi1().ESTADORFI === 'IGE' && /PARA IGE/.test(m.Subject) && /ige1/.test(m.To.results.join(' ')) && /sur1|negsur/.test(dest(m)), 'la unidad contesta directamente a IGE con copia a la SUIGE', { s: m.Subject, to: m.To.results, d: dest(m) });
+      bien(rfi1().ESTADORFI === 'IGE' && /PARA IGE/.test(m.Subject) && /ige1|usuario205/.test(m.To.results.join(' ')) && /sur1|negsur|usuario20[01]/.test(dest(m)), 'la unidad contesta directamente a IGE con copia a la SUIGE', { s: m.Subject, to: m.To.results, d: dest(m) });
     }
     if (escenario === 'rfi ige cierra') {
       await abre1(); const pop = p.waitForEvent('popup').catch(() => null); await p.click('[data-rfi=pdf]'); const w = await pop; await p.waitForTimeout(800);
@@ -317,6 +329,8 @@ async function prueba(verbose, escenario) {
       if (w) await w.close();
       await p.click('[data-rfi=cerrar]'); await p.waitForTimeout(2500);
       bien(rfi1().ESTADORFI === 'CERRADO' && /RFI cerrado/.test(await p.textContent('#dlg')), 'IGE cierra el RFI');
+      await p.setInputFiles('#rfiArch', { name: 'conclusiones.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }); await p.click('[data-rfi=adjuntar]'); await p.waitForTimeout(2500);
+      bien((rfi1().Adj || []).includes('conclusiones.pdf'), 'IGE puede adjuntar documentos también con el RFI cerrado');
     }
     console.log(tag, '| errores:', errs); if (errs.length) console.log('HAY FALLOS: ' + tag + ' errores de página');
     await b.close(); return;
