@@ -417,3 +417,10 @@ Para pedir más información a la unidad sobre un incidente. La unidad **no ve n
   recibe la petición de contraseña de Colabora.
 - El aviso «No se pudieron leer estas listas del formulario» dice ahora el motivo de cada lista (sin permiso de lectura
   o no existe). Al administrador le indica qué botón pulsar.
+
+## 2026-12-30 · 3: sin petición de contraseña al dar un parte
+
+- El formulario leía los empleos de otro sitio (`/et/SUIGESUR/colaborativo/CALIDAD-VIDA`, lista «empleos»). A quien no
+  tiene acceso allí, Colabora le pedía usuario y contraseña al pulsar «＋ Nuevo parte».
+- Ahora usa los empleos que trae la propia página. Al dar un parte no se pide nada fuera del sitio de Incidentes, y la
+  prueba simulada lo comprueba.

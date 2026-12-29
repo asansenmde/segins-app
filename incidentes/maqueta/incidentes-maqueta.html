@@ -328,7 +328,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = 'MAQUETA 2026-12-30 · 2';
+  var VERSION = 'MAQUETA 2026-12-30 · 3';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1495,7 +1495,7 @@
       uniFuente = 'IGE'; return Promise.all([leer(pref.sitio, AUX.m1, 'Id,Title'), leer(pref.sitio, AUX.m2, 'Id,Title,ID_M1NId'), leer(pref.sitio, AUX.m3, 'Id,Title,M1NId,M2NId')]);
     });
     return Promise.all([pUni.then(function (u) { return u[0]; }), pUni.then(function (u) { return u[1]; }), pUni.then(function (u) { return u[2]; }),
-      leer(pref.sitio, AUX.provincias, 'Id,Title'), leer(AUX.empleos.sitio, AUX.empleos.lista, 'Id,Title'),
+      leer(pref.sitio, AUX.provincias, 'Id,Title'), Promise.resolve(null) /* empleos: los de la página; leerlos de CALIDAD-VIDA pedía contraseña a quien no tiene acceso allí */,
       api(urlLista() + '/fields?$select=InternalName,Choices,TypeAsString&$filter=' + encodeURIComponent(campos.map(function (c) { return "(InternalName eq '" + c + "')"; }).join(' or ')))
         .then(function (d) { lista(d.value).forEach(function (f) {
           if (f.InternalName === 'grupo') grupoVarias = f.TypeAsString !== 'User'; else opciones[f.InternalName] = lista(f.Choices);

@@ -18,7 +18,7 @@ let biblioOculta = false;
 let buzonMal = [], enviados = [], correoDenegado = false, listaDesc = '', soloCuentas = false;
 let reciclados = [];
 // 28/12/2026: lista «INCIDENTES RFI» (null = no existe); rfiRoles = permisos copiados; rfiUnidadYo = el usuario es la unidad del nº 1
-let uniNuevas = false, rfiLista = null, rfiRoles = [], rfiUnidadYo = false, rolSB = null, conSB = {}, sinCol = {};
+let otrosSitios = [], uniNuevas = false, rfiLista = null, rfiRoles = [], rfiUnidadYo = false, rolSB = null, conSB = {}, sinCol = {};
 // Responsables de los avisos: null = falta la lista; gruposOcultos = quien tramita no puede ver los integrantes de los grupos
 let respLista = null, gruposOcultos = false, sinDirectorio = false;   // sinDirectorio: como una unidad, no puede buscar cuentas
 const NOMBRE_DE = { 'sur1@et.mde.es': 'SUR UNO', 'sur2@et.mde.es': 'SUR DOS', 'nor1@et.mde.es': 'NOR UNO', 'can1@et.mde.es': 'CAN UNO', 'diacu1@et.mde.es': 'DIACU UNO', 'ige1@et.mde.es': 'IGE UNO', 'admin1@et.mde.es': 'ADMIN UNO' };
@@ -186,7 +186,7 @@ async function prueba(verbose, escenario) {
       }
       return r.fulfill({ status: 400, body: '' });
     }
-    gets.push(resto);
+    gets.push(resto); otrosSitios.push(u.split('/_api/')[0]);
     if (resto.includes('GetFileByServerRelativeUrl')) return J({ Id: 'lib1', Title: 'Documentos compartidos', Hidden: biblioOculta, BaseTemplate: 101 });
     if (resto.startsWith('web/currentuser/groups')) return J({ value: misGrupos.map(n => ({ Id: GRUPOS[n], Title: n })) });
     if (resto.startsWith('web/currentuser')) return J({ Id: YO.Id, Title: YO.Title, Email: YO.EMail, LoginName: 'i:0#.w|et\\usuario' });
@@ -294,9 +294,9 @@ async function prueba(verbose, escenario) {
   }
   if (escenario === 'sin marca') {
     await p.click('#nuevo'); await p.waitForTimeout(1500);
-    const pide = gets.filter(x => /UNIDADES_M/.test(x)).length, ops = await p.$$eval('[name=m1] option', o => o.length);
+    const pide = gets.filter(x => /UNIDADES_M/.test(x)).length + otrosSitios.filter(x => !/\/et\/jige\/colaborativo$/.test(x)).length, ops = await p.$$eval('[name=m1] option', o => o.length);
     const bien0 = pide === 0 && ops > 1;
-    console.log(tag, '| sin activar en la consola no pide las unidades de SUIGESUR (nadie recibe la petición de contraseña) y usa las de IGE:', bien0 ? 'bien' : 'MAL', pide, ops); if (!bien0) console.log('HAY FALLOS: sin marca');
+    console.log(tag, '| al dar un parte no pide nada fuera del sitio de Incidentes (ni unidades de SUIGESUR ni empleos de CALIDAD-VIDA: nadie recibe la petición de contraseña) y usa las de IGE:', bien0 ? 'bien' : 'MAL', pide, ops); if (!bien0) console.log('HAY FALLOS: sin marca');
     await b.close(); return;
   }
   if (escenario === 'unidades nuevas') {
