@@ -408,3 +408,12 @@ Para pedir más información a la unidad sobre un incidente. La unidad **no ve n
   responsable del parte, «otro», el nº de denuncia y el estado.
   - Exige un motivo.
   - En el historial queda cada dato con su valor anterior y el nuevo.
+
+## 2026-12-30 · 2: las unidades de SUIGESUR solo cuando se activan
+
+- Incidentes lee las unidades de SUIGESUR **solo si el administrador las ha activado** en la consola, en «🏢 Unidades» ›
+  «▶ Activar». La activación es una marca `[UNIDADES EN SUIGESUR]` en la descripción de la lista M3N del sitio de IGE.
+- Sin la marca, ni siquiera pide esas listas y usa M1N, M2N y M3N de IGE. Así nadie sin acceso al sitio de SUIGESUR
+  recibe la petición de contraseña de Colabora.
+- El aviso «No se pudieron leer estas listas del formulario» dice ahora el motivo de cada lista (sin permiso de lectura
+  o no existe). Al administrador le indica qué botón pulsar.

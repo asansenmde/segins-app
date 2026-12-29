@@ -328,7 +328,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = 'MAQUETA 2026-12-30 · 1';
+  var VERSION = 'MAQUETA 2026-12-30 · 2';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1450,7 +1450,7 @@
   // UNIDADES_M1N / M2N / M3N de /et/SUIGESUR/colaborativo. IDAPP es el número que guardan los partes (el de IGE en las
   // importadas, 100000 + su número en las nuevas). En el formulario solo salen las activas. Si esas listas no existen o
   // están vacías, se siguen usando M1N, M2N y M3N de este sitio.
-  var UNI_SITIO = '/et/SUIGESUR/colaborativo', UNI_L = ['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'], uniFuente = '';
+  var UNI_SITIO = '/et/SUIGESUR/colaborativo', UNI_L = ['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'], uniFuente = '', auxErr = {};
   function leerUnidadesNuevas() {
     var leer = function (n, sel) { return todas(location.origin + UNI_SITIO + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')/items?$top=5000&$select=" + sel); };
     return Promise.all([leer(UNI_L[0], 'Id,Title,IDAPP,ACTIVA'), leer(UNI_L[1], 'Id,Title,IDAPP,PADREAPP,ACTIVA'), leer(UNI_L[2], 'Id,Title,IDAPP,PADREAPP,M1APP,ACTIVA')]).then(function (r) {
@@ -1483,11 +1483,14 @@
     // Lee una lista auxiliar; si no admite las columnas pedidas, al menos Id y Title; si no se puede leer, null
     var leer = function (sitio, lst, sel) {
       var u = location.origin + sitio.replace(/\/+$/, '') + "/_api/web/lists/getbytitle('" + encodeURIComponent(lst.replace(/'/g, "''")) + "')/items?$top=5000&$select=";
-      return todas(u + sel).catch(function () { return sel === 'Id,Title' ? null : todas(u + 'Id,Title'); }).catch(function () { return null; })
+      return todas(u + sel).catch(function () { return sel === 'Id,Title' ? null : todas(u + 'Id,Title'); }).catch(function (e) { auxErr[lst] = e && e.status === 404 ? 'no existe' : e && (e.status === 401 || e.status === 403) ? 'sin permiso de lectura' : (e && e.message) || 'error'; return null; })
         .then(function (l) { return l && l.sort(function (x, y) { return x.Id - y.Id; }); });
     };
     var campos = ['TipoDeIncidente', 'Reiterada', 'PROBABILIDADES', 'SUIGES', 'A_x00f1_o', 'grupo'];
-    var pUni = leerUnidadesNuevas().then(function (u) {
+    // 30/12/2026: las unidades de SUIGESUR solo se leen cuando el administrador las activa en la consola (marca en la
+    // descripción de M3N de este sitio). Así nadie sin acceso a SUIGESUR recibe la petición de contraseña de Colabora.
+    var pUni = api(location.origin + pref.sitio.replace(/\/+$/, '') + "/_api/web/lists/getbytitle('" + encodeURIComponent(AUX.m3) + "')?$select=Description").then(function (l) { return /\[UNIDADES EN SUIGESUR\]/.test(String(l.Description || '')); }, function () { return false; })
+      .then(function (activas) { return activas ? leerUnidadesNuevas() : null; }).then(function (u) {
       if (u && u[2].length) { uniFuente = 'SUIGESUR'; return u; }
       uniFuente = 'IGE'; return Promise.all([leer(pref.sitio, AUX.m1, 'Id,Title'), leer(pref.sitio, AUX.m2, 'Id,Title,ID_M1NId'), leer(pref.sitio, AUX.m3, 'Id,Title,M1NId,M2NId')]);
     });
@@ -1500,7 +1503,7 @@
       .then(function (r) {
         var titulos = function (l) { var v = {}; return (l || []).map(function (x) { return String(x.Title || '').trim(); }).filter(function (x) { if (!x || v[x]) return false; v[x] = 1; return true; }); };
         aux = { m1: r[0] || [], m2: r[1] || [], m3: r[2] || [], provincias: titulos(r[3]), empleos: r[4] && r[4].length ? titulos(r[4]) : EMPLEOS,
-          faltan: [[r[0], AUX.m1], [r[1], AUX.m2], [r[2], AUX.m3], [r[3], AUX.provincias]].filter(function (x) { return !x[0] || !x[0].length; }).map(function (x) { return x[1]; }) };
+          faltan: [[r[0], AUX.m1], [r[1], AUX.m2], [r[2], AUX.m3], [r[3], AUX.provincias]].filter(function (x) { return !x[0] || !x[0].length; }).map(function (x) { return x[1] + (auxErr[x[1]] ? ' (' + auxErr[x[1]] + ')' : ''); }) };
         return aux;
       });
   }
@@ -1529,7 +1532,8 @@
       ((t ? !puedeEditar : !puedeAlta) ? '<div class="error" id="fSinPermiso"><b>Colabora no te deja guardar partes todavía.</b> ' + SIN_PERMISO_LISTA + ' No rellenes el formulario hasta que lo tengas.<br><span class="small">Has entrado con la cuenta <b>' + esc((yo && (yo.Title + (yo.Email ? ' · ' + yo.Email : ''))) || '') + '</b>: el administrador debe comprobar que es esa la que está en el grupo.</span></div>' : '') +
       '<div class="panel"><b>FORMULARIO NOTIFICACIÓN · INCIDENTES DE SEGURIDAD EN INSTALACIONES</b><br><span class="small">Ejército de Tierra · IGE · Jefatura IGE · Área de Seguridad</span>' +
       '<div class="meta">Estado del formulario: <span class="badge f0">' + esc(t ? t.estadoRaw || ES.BO : 'NUEVO') + '</span></div></div>' +
-      (A.faltan.length ? '<div class="aviso">No se pudieron leer estas listas del formulario: ' + esc(A.faltan.join(', ')) + '. Avisa al administrador.</div>' : '') +
+      (A.faltan.length ? '<div class="aviso">No se pudieron leer estas listas del formulario: ' + esc(A.faltan.join(', ')) + '. Avisa al administrador' +
+        (esAdmin ? ': en Accesos › Preparación, «Permitir que cualquiera lea las unidades»' + (uniFuente === 'SUIGESUR' ? ' (o, con las unidades de SUIGESUR, «👁 Dar lectura a todos» en la consola)' : '') : '') + '.</div>' : '') +
       caja('Datos del responsable de la información',
         '<label class="lbl req">Empleo</label><select name="empleo">' + ops(A.empleos.indexOf(t && t.empleo) < 0 && t && t.empleo ? A.empleos.concat([t.empleo]) : A.empleos, t ? t.empleo : '') + '</select>' +
         '<label class="lbl req">Apellidos y nombre del responsable que va a tramitar la información (MUY IMPORTANTE)</label><div id="fResp"></div><div id="fGestor"></div>' +

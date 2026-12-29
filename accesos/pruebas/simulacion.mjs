@@ -69,6 +69,7 @@ async function abrir(b, id, opc) {
         if (sub.includes('createfieldasxml')) { Lx.campos.push((c.parameters.SchemaXml.match(/Name="(\w+)"/) || [])[1]); return J({}); }
         const br = sub.match(/^\/breakroleinheritance\(copyRoleAssignments=(true|false)/); if (br) { Lx.unica = true; Lx.copia = br[1] === 'true'; return J({}); }
         const ra = sub.match(/^\/roleassignments\/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (ra) { roles.push([lm[1], +ra[1], +ra[2]]); return J({}); }
+        if (sub === '' && c.Description !== undefined) { Lx.desc = c.Description; return r.fulfill({ status: 204, body: '' }); }
         const mi = sub.match(/^\/items\((\d+)\)$/);
         const conPer = o => { Object.keys(o).forEach(k => { const m = k.match(/^(\w+)Id$/); if (m && o[k] && P[o[k]]) { o[m[1]] = pers(o[k]); } }); return o; };
         if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); if (!it) return ERR(404, 'Item does not exist.'); delete c.__metadata; Object.assign(it, conPer(c), { Modified: new Date().toISOString() }); return r.fulfill({ status: 204, body: '' }); }
@@ -90,7 +91,7 @@ async function abrir(b, id, opc) {
       if (sub.startsWith('/fields')) return J((Lx.campos || ['Persona', 'EMPLEO']).map(n => ({ InternalName: n })));
       const mi = sub.match(/^\/items\((\d+)\)/); if (mi) { const it = Lx.items.find(x => x.Id === +mi[1]); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } }) }); }
       if (sub.startsWith('/items')) return J(Lx.items);
-      return J({ Id: 'g' + lm[1].length, Title: lm[1], ListItemEntityTypeFullName: 'SP.Data.' + lm[1].replace(/\W/g, '') + 'ListItem', HasUniqueRoleAssignments: !!Lx.unica });
+      return J({ Description: Lx.desc || '', Id: 'g' + lm[1].length, Title: lm[1], ListItemEntityTypeFullName: 'SP.Data.' + lm[1].replace(/\W/g, '') + 'ListItem', HasUniqueRoleAssignments: !!Lx.unica });
     }
     return ERR(404, 'GET no simulado: ' + resto);
   });
@@ -222,6 +223,11 @@ async function escenario(verbose) {
   await p.click('#dlg [data-cerrar]'); await p.waitForTimeout(300); await tab(p, 'unidades');
   await p.click('[data-unilectura]'); await p.waitForTimeout(2500);
   ok(['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'].every(n => L2[n].unica && L2[n].copia) && roles.filter(x => x[1] === 999 && x[2] === 1073741826).length === 3, tag + '«Dar lectura a todos»: Leer en las tres listas, sin tocar el resto del sitio', roles);
+  ok(/Sin activar/.test(await texto(p)), tag + 'las unidades de SUIGESUR empiezan sin activar en las aplicaciones');
+  await p.click('[data-unimarca="1"]'); await p.waitForTimeout(2000);
+  ok(/\[UNIDADES EN SUIGESUR\]/.test(L.M3N.desc || '') && /Activadas/.test(await texto(p)), tag + '«▶ Activar» deja la marca en M3N de IGE para que las aplicaciones usen las nuevas', L.M3N.desc);
+  await p.click('[data-unimarca="0"]'); await p.waitForTimeout(2000);
+  ok(!/UNIDADES EN SUIGESUR/.test(L.M3N.desc || '') && /Sin activar/.test(await texto(p)), tag + 'y «Volver a las de IGE» la quita');
   ok(errs.length === 0, tag + 'sin errores de página', errs.join(' | '));
   await c.close(); await b.close();
 }

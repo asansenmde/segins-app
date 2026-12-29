@@ -229,6 +229,7 @@ async function prueba(verbose, escenario) {
     { const af = resto.match(/items\((\d+)\)\/AttachmentFiles/); if (af) { const it = items.find(x => x.Id === +af[1]); return J({ value: ((it && it.Adjuntos) || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/INTRUSIONES/Attachments/' + it.Id + '/' + n })) }); } }
     const mi = resto.match(/items\((\d+)\)/);
     if (mi) { const it = items.find(x => x.Id === +mi[1]); return r.fulfill({ json: { d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } } }); }
+    if (/getbytitle\('M3N'\)\?\$select=Description/.test(resto)) return J({ Description: uniNuevas ? 'Unidades\n[UNIDADES EN SUIGESUR]' : 'Unidades' });
     { const un = resto.match(/getbytitle\('UNIDADES_M([123])N'\)\/items/);
       if (un) { if (!uniNuevas || !u.includes('/et/SUIGESUR/colaborativo/_api/')) return r.fulfill({ status: 404, body: '' });
         const k = 'M' + un[1] + 'N', base0 = AUXL[k].map(x => ({ Id: x.Id + 50, Title: x.Title, IDAPP: x.Id, PADREAPP: k === 'M2N' ? x.ID_M1NId : k === 'M3N' ? x.M2NId : null, M1APP: k === 'M3N' ? x.M1NId : null, ACTIVA: 'SI' }));
@@ -289,6 +290,13 @@ async function prueba(verbose, escenario) {
     const pr0 = posts.filter(x => !/contextinfo/.test(x.ruta)).length;
     console.log(tag, '| solo lectura (no ha escrito nada):', pr0 === 0 ? 'bien' : 'MAL', pr0); if (pr0) console.log('HAY FALLOS: maqueta escribe');
     console.log(tag, '| errores:', errs); if (errs.length) console.log('HAY FALLOS: ' + tag + ' errores de página');
+    await b.close(); return;
+  }
+  if (escenario === 'sin marca') {
+    await p.click('#nuevo'); await p.waitForTimeout(1500);
+    const pide = gets.filter(x => /UNIDADES_M/.test(x)).length, ops = await p.$$eval('[name=m1] option', o => o.length);
+    const bien0 = pide === 0 && ops > 1;
+    console.log(tag, '| sin activar en la consola no pide las unidades de SUIGESUR (nadie recibe la petición de contraseña) y usa las de IGE:', bien0 ? 'bien' : 'MAL', pide, ops); if (!bien0) console.log('HAY FALLOS: sin marca');
     await b.close(); return;
   }
   if (escenario === 'unidades nuevas') {
@@ -797,6 +805,7 @@ console.log('constancia del aviso en las solicitudes:', JSON.stringify(sols.filt
 misGrupos = TODOS; admin = true; await prueba(false, 'portal'); await prueba(false, 'accesos'); await prueba(true, 'accesos'); admin = false;
 misGrupos = TODOS; admin = true; await prueba(false, 'enlace'); await prueba(false, 'ciclo'); await prueba(true, 'ciclo');
 // 30/12/2026: Incidentes con las unidades propias de SUIGESUR y corrección de datos por el administrador
+misGrupos = ['SEGURIDAD_SUIGESUR']; admin = false; await prueba(false, 'sin marca'); await prueba(true, 'sin marca');
 uniNuevas = true; misGrupos = ['SEGURIDAD_SUIGESUR']; admin = true; await prueba(false, 'unidades nuevas'); await prueba(true, 'unidades nuevas'); uniNuevas = false; admin = false;
 // 28/12/2026: RFI (Anexo I): SUIGE pide → unidad contesta → SUIGE remite a IGE → IGE pide más → unidad contesta a IGE → IGE cierra
 for (const vb of [false, true]) {

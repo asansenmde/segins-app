@@ -150,3 +150,11 @@ reales que todo encaja.
 - Las fichas de personas que ya no están en ningún grupo (por ejemplo, las de baja) siguen saliendo. Al darles accesos
   o unidades, la consola las busca en el sitio de IGE.
 - Si queda la lista antigua en IGE, Ajustes ofrece «⇢ Trasladar sus fichas a SUIGESUR», que copia sin borrar.
+
+## 2026-12-30 · 4: activar las unidades en las aplicaciones
+
+- En «🏢 Unidades», cuando las listas tienen unidades, aparece el interruptor **«▶ Activar las unidades de SUIGESUR en las
+  aplicaciones»**, y después «Volver a las de IGE».
+- Pone o quita la marca `[UNIDADES EN SUIGESUR]` en la descripción de M3N del sitio de IGE, que es lo que miran las
+  aplicaciones. Ahora solo Incidentes.
+- Actívalo después de «👁 Dar lectura a todos los usuarios».

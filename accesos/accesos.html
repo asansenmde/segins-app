@@ -515,7 +515,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-30 · 3';
+  var VERSION = '2026-12-30 · 4';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -971,7 +971,7 @@
     m3: [['IDAPP', 'Number', 'Número en las aplicaciones'], ['PADREAPP', 'Number', 'Mando de 2.º nivel (número)'], ['M1APP', 'Number', 'Mando de 1.er nivel (número)'], ['ACTIVA', 'Text', 'Activa (SI / NO)'],
       ['FUSIONADAEN', 'Number', 'Fusionada en (número)'], ['OBSUNI', 'Note', 'Observaciones'], ['HISTORIALUNI', 'Note', 'Historial']]
   };
-  var uni = { leido: false, info: {}, faltan: {}, l: { m1: [], m2: [], m3: [] }, q: '', ver: 'todas', edit: null, msg: '', ige: null };
+  var uni = { leido: false, info: {}, faltan: {}, l: { m1: [], m2: [], m3: [] }, q: '', ver: 'todas', edit: null, msg: '', ige: null, marca: null, descM3: '' };
   var urlUni = function (k) { return uniWeb + "/_api/web/lists/getbytitle('" + encodeURIComponent(UNI_L[k]) + "')"; };
   var activa = function (x) { return String(x.ACTIVA || 'SI').toUpperCase() !== 'NO'; };
   function cargarUni() {
@@ -1008,10 +1008,12 @@
     return l;
   }
   function vUnidades() {
-    if (!uni.leido) { cargarUni().then(render); return '<div class="card"><p class="muted">Leyendo las unidades de SUIGESUR…</p></div>'; }
+    if (!uni.leido) { Promise.all([cargarUni(), leerMarcaUni()]).then(render); return '<div class="card"><p class="muted">Leyendo las unidades de SUIGESUR…</p></div>'; }
     var h = '<div class="card"><h3 style="margin-top:0">🏢 Unidades propias <span class="small muted">· listas en ' + esc(UNI_SITIO) + ' · maqueta: las aplicaciones aún usan las de IGE</span></h3>' +
       '<p class="small">Cada unidad conserva el <b>número que usan las aplicaciones</b> (el de la lista de IGE). Las nuevas reciben números desde ' + BASE_NUEVA + ', que no chocan con los antiguos. Así los partes y las unidades de cada usuario siguen valiendo cuando las aplicaciones pasen a estas listas.</p>' +
       ['m1', 'm2', 'm3'].map(function (k) { var inf = uni.info[k]; return '<div class="small">' + (inf && !uni.faltan[k].length ? '✔' : '✕') + ' «' + esc(UNI_L[k]) + '»' + (inf ? ' · ' + uni.l[k].length + ' elementos' + (uni.faltan[k].length ? ' · faltan ' + uni.faltan[k].length + ' columnas' : '') + (inf.HasUniqueRoleAssignments ? ' · permisos propios' : ' · hereda del sitio') : ' · no existe') + '</div>'; }).join('') +
+      (hayListasUni() && uni.l.m3.length ? '<p class="small">' + (uni.marca ? '🟢 <b>Activadas</b>: las aplicaciones que ya lo admiten (Incidentes) usan estas unidades. <button data-unimarca="0">Volver a las de IGE</button>' :
+        '⚪ <b>Sin activar</b>: las aplicaciones siguen con las de IGE. Cuando estén corregidas y con lectura para todos, <button class="prim" data-unimarca="1">▶ Activar las unidades de SUIGESUR en las aplicaciones</button>') + '</p>' : '') +
       '<div class="acciones">' + (!hayListasUni() ? '<button class="prim" data-unicrear="1">Crear las listas en SUIGESUR</button>' : '') +
       (hayListasUni() && !uni.l.m3.length ? '<button class="prim" data-uniimportar="1">⤓ Importar las unidades de IGE (con su número)</button>' : '') +
       (hayListasUni() ? '<button data-unilectura="1" title="Para que las aplicaciones del sitio de IGE puedan leerlas">👁 Dar lectura a todos los usuarios</button><button data-unicomparar="1">⇄ Comparar con las de IGE</button><button data-uninueva="1">＋ Nueva unidad</button><button data-unicsv="1">⬇ CSV</button>' : '') + '</div><div id="uniMsg">' + (uni.msg || '') + '</div></div>';
@@ -1114,6 +1116,19 @@
         return (uni.info[k].HasUniqueRoleAssignments ? Promise.resolve() : enviarSP(urlUni(k) + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP))
           .then(function () { return enviarSP(urlUni(k) + '/roleassignments/addroleassignment(principalid=' + r0[0].Id + ',roledefid=' + r0[1].Id + ')', {}, msgP); }); }); }, Promise.resolve());
     }).then(cargarUni).then(function () { uni.msg = '<div class="okmsg">✓ Todos los usuarios pueden leer las listas de unidades.</div>'; render(); })
+      .catch(function (e) { boton.disabled = false; uni.msg = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  // Activar las unidades de SUIGESUR en las aplicaciones: una marca en la descripción de M3N del sitio de IGE que las
+  // aplicaciones leen antes de nada. Sin la marca, siguen con M1N, M2N y M3N de IGE. Se activa cuando ya tienen lectura.
+  var MARCA_UNI = '[UNIDADES EN SUIGESUR]';
+  function leerMarcaUni() { return api(urlDe('M3N') + '?$select=Description').then(function (l) { uni.marca = String(l.Description || '').indexOf(MARCA_UNI) >= 0; uni.descM3 = String(l.Description || ''); }, function () { uni.marca = null; }); }
+  function marcarUni(on, boton) {
+    if (on && !window.confirm('Desde ahora, las aplicaciones que ya lo admiten (Incidentes) usarán las unidades de SUIGESUR. Antes debes haber pulsado «👁 Dar lectura a todos los usuarios». ¿Seguir?')) return;
+    boton.disabled = true;
+    var base = uni.descM3.replace(MARCA_UNI, '').trim(), desc = on ? (base ? base + '\n' : '') + MARCA_UNI : base;
+    api(urlDe('M3N') + '?$select=ListItemEntityTypeFullName').then(function () {
+      return enviarSP(urlDe('M3N'), { __metadata: { type: 'SP.List' }, Description: desc }, 'No tienes permiso para cambiar la lista M3N', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+    }).then(leerMarcaUni).then(function () { uni.msg = '<div class="okmsg">✓ ' + (on ? 'Activadas: las aplicaciones usan las unidades de SUIGESUR.' : 'Desactivadas: las aplicaciones vuelven a M1N, M2N y M3N de IGE.') + '</div>'; render(); })
       .catch(function (e) { boton.disabled = false; uni.msg = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; render(); });
   }
   function csvUni() {
@@ -1294,6 +1309,7 @@
     if (el.closest('[data-unilectura]')) { lecturaUni(el.closest('[data-unilectura]')); return; }
     if (el.closest('[data-unicomparar]')) { compararUni(); return; }
     if (el.closest('[data-unicsv]')) { csvUni(); return; }
+    if ((x = el.closest('[data-unimarca]'))) { marcarUni(x.dataset.unimarca === '1', x); return; }
     if (el.closest('[data-uninueva]')) { uni.edit = { k: 'm3', app: null }; uni.msg = ''; render(); return; }
     if ((x = el.closest('[data-uniedit]'))) { var ue = x.dataset.uniedit.split('|'); uni.edit = { k: ue[0], app: Number(ue[1]) }; uni.msg = ''; render(); var uf = $('#uniForm'); if (uf) uf.scrollIntoView({ block: 'start' }); return; }
     if (el.closest('[data-unicancel]')) { uni.edit = null; render(); return; }
