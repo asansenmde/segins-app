@@ -229,6 +229,11 @@ async function prueba(verbose, escenario) {
     { const af = resto.match(/items\((\d+)\)\/AttachmentFiles/); if (af) { const it = items.find(x => x.Id === +af[1]); return J({ value: ((it && it.Adjuntos) || []).map(n => ({ FileName: n, ServerRelativeUrl: WEB + '/Lists/INTRUSIONES/Attachments/' + it.Id + '/' + n })) }); } }
     const mi = resto.match(/items\((\d+)\)/);
     if (mi) { const it = items.find(x => x.Id === +mi[1]); return r.fulfill({ json: { d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } } }); }
+    { const un = resto.match(/getbytitle\('UNIDADES_M([123])N'\)\/items/);
+      if (un) { if (!u.includes('/et/SUIGESUR/colaborativo/_api/')) return r.fulfill({ status: 404, body: '' });
+        const k = 'M' + un[1] + 'N', base0 = AUXL[k].map(x => ({ Id: x.Id + 50, Title: x.Title, IDAPP: x.Id, PADREAPP: k === 'M2N' ? x.ID_M1NId : k === 'M3N' ? x.M2NId : null, M1APP: k === 'M3N' ? x.M1NId : null, ACTIVA: 'SI' }));
+        if (k === 'M3N') { base0.find(x => x.IDAPP === 1).Title = 'ACUARTELAMIENTO X (CÁDIZ)'; base0.find(x => x.IDAPP === 4).ACTIVA = 'NO'; base0.push({ Id: 1, Title: 'DESTACAMENTO NUEVO', IDAPP: 100001, PADREAPP: 1, M1APP: 1, ACTIVA: 'SI' }); }
+        return J({ value: base0 }); } }
     const aux = resto.match(/getbytitle\('(PROVINCIAS|M1N|M2N|M3N|empleos)'\)\/items/);
     if (aux) {
       if (aux[1] === 'empleos' && (sinEmpleos || !u.includes('/et/SUIGESUR/colaborativo/CALIDAD-VIDA/_api/'))) return r.fulfill({ status: 404, body: '' });
@@ -270,6 +275,22 @@ async function prueba(verbose, escenario) {
   const anotacion = id => { const m = posts.filter(x => new RegExp('items\\(' + id + '\\)').test(x.ruta) && x.cab['x-http-method'] === 'MERGE' && esAnotacion(x)).pop(); return m ? JSON.parse(m.cuerpo).ObservacionesDelExpediente.split('\n').pop().slice(0, 220) : 'NINGUNA'; };
   await p.goto(O + '/et/SUIGESUR/JSUIGE/Documentos%20compartidos/incidentes.html' + (escenario === 'enlace' ? '?id=3' : '')); await p.waitForTimeout(900);
   const pestañas = await p.$$eval('#tabs a', a => a.map(x => x.textContent).join(' | '));
+  if (escenario === 'maqueta') {
+    await p.waitForFunction(() => /Partes con unidad/.test((document.querySelector('#maqueta') || {}).textContent || ''), null, { timeout: 25000 }).catch(() => {});
+    const banda = (await p.textContent('#maqueta')).replace(/\s+/g, ' ');
+    const nCon = items.filter(x => x.MANDO3N).length;
+    const bienB = /MAQUETA · solo lectura/.test(banda) && /Partes con unidad: (\d+) · la encuentran: \1(?!\d)/.test(banda) && !/NO la encuentran/.test(banda) && /4 unidades activas/.test(banda) && /nombre corregido en la lista nueva: \d+/.test(banda);
+    console.log(tag, '| banda de la maqueta (todos los partes encuentran su unidad):', bienB ? 'bien' : 'MAL', banda.slice(0, 300)); if (!bienB) console.log('HAY FALLOS: maqueta banda');
+    await p.click('#nuevo'); await p.waitForTimeout(1500);
+    await p.selectOption('[name=m1]', '1').catch(() => {}); await p.waitForTimeout(200); await p.selectOption('[name=m2]', '1').catch(() => {}); await p.waitForTimeout(300);
+    const ops = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent));
+    const bienF = ops.some(x => /ACUARTELAMIENTO X \(CÁDIZ\)/.test(x)) && ops.some(x => /DESTACAMENTO NUEVO/.test(x)) && !ops.some(x => /UNIDAD SIN SUIGE/.test(x));
+    console.log(tag, '| formulario con las unidades nuevas (activas, renombradas y nuevas):', bienF ? 'bien' : 'MAL', ops.join(', ')); if (!bienF) console.log('HAY FALLOS: maqueta formulario');
+    const pr0 = posts.filter(x => !/contextinfo/.test(x.ruta)).length;
+    console.log(tag, '| solo lectura (no ha escrito nada):', pr0 === 0 ? 'bien' : 'MAL', pr0); if (pr0) console.log('HAY FALLOS: maqueta escribe');
+    console.log(tag, '| errores:', errs); if (errs.length) console.log('HAY FALLOS: ' + tag + ' errores de página');
+    await b.close(); return;
+  }
   if (escenario.startsWith('rfi')) {
     const fallo = m => console.log('HAY FALLOS: ' + tag + ' · ' + m), bien = (c, m, extra) => { console.log(tag, '|', m + ':', c ? 'bien' : 'MAL', c ? '' : JSON.stringify(extra || '')); if (!c) fallo(m); };
     const abre1 = async () => { await p.click('#tabs a[data-v=consulta]'); await p.waitForTimeout(400); await p.click('.inc[data-id="1"]'); await p.waitForTimeout(1200); };
@@ -733,6 +754,7 @@ async function prueba(verbose, escenario) {
   console.log(tag, '| errores:', errs);
   await b.close();
 }
+if (/maqueta/.test(process.env.INC_HTML || '')) { misGrupos = ['SEGURIDAD_SUIGESUR']; admin = false; await prueba(false, 'maqueta'); await prueba(true, 'maqueta'); process.exit(0); }
 const TODOS = ['SEGURIDAD_SUIGESUR', 'SEGURIDAD_SUIGENOR', 'SEGURIDAD_SUIGECAN', 'SEGURIDAD_DIAPER', 'SEGURIDAD_IGE', 'Integrantes de la Colaborativo'];
 misGrupos = TODOS; admin = true; respLista = null; await prueba(false, 'responsables'); respLista = null; await prueba(true, 'responsables');
 // La unidad no ve los integrantes de los grupos: sin responsables el aviso a la SUIGE no llega; con ellos, sí

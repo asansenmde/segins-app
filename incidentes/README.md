@@ -381,3 +381,15 @@ Para pedir más información a la unidad sobre un incidente. La unidad **no ve n
   «Editar» y «Diseñar» por «Colaborar sin eliminar».
   - No toca el Control total, a los propietarios ni a quien lo pulsa.
   - Tampoco toca las listas comunes, como la de solicitudes de acceso.
+
+## Maqueta de las unidades nuevas (2026-12-30)
+
+- `maqueta/incidentes-maqueta.html` se genera con `python3 incidentes/maqueta/generar.py` y se cifra con
+  `cd incidentes/proteger && node proteger.mjs maqueta`, que la deja en `maqueta/colabora/incidentes-maqueta.html`.
+- Es igual que Incidentes, pero lee las unidades de `UNIDADES_M1N`, `UNIDADES_M2N` y `UNIDADES_M3N` de
+  `/et/SUIGESUR/colaborativo`, usando el número IDAPP. El formulario solo ofrece las unidades activas.
+- Es **solo de lectura**: no guarda nada ni envía correos.
+- Una banda arriba dice cuántos partes encuentran su unidad en las listas nuevas, cuáles no la encuentran (por su
+  número), cuáles apuntan a una unidad de baja y cuáles tienen el nombre corregido.
+- Prueba: `INC_HTML=incidentes/maqueta/incidentes-maqueta.html node incidentes/pruebas/simulacion.mjs`.
+- `incidentes.html` no cambia.

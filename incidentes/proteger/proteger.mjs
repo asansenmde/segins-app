@@ -5,7 +5,9 @@
 import fs from 'fs';
 import { cifrar } from './cifrado.mjs';   // todo cifrado: textos, campos y expresiones (13/11/2026)
 
-const origen = new URL('../incidentes.html', import.meta.url), destino = new URL('../colabora/incidentes.html', import.meta.url);
+// «node proteger.mjs maqueta» cifra la maqueta de unidades (../maqueta/incidentes-maqueta.html → ../maqueta/colabora/)
+const esMaqueta = process.argv[2] === 'maqueta';
+const origen = new URL(esMaqueta ? '../maqueta/incidentes-maqueta.html' : '../incidentes.html', import.meta.url), destino = new URL(esMaqueta ? '../maqueta/colabora/incidentes-maqueta.html' : '../colabora/incidentes.html', import.meta.url);
 let html = fs.readFileSync(origen, 'utf8');
 
 // Se ofusca el código de la aplicación (el último <script>). Si algún día se incluye una librería de terceros con
@@ -27,7 +29,7 @@ salida = salida.replace(/^<!doctype html>\n<!--[\s\S]*?-->\n/i, '<!doctype html>
 // Fuera los comentarios internos del HTML y del estilo (se queda solo el aviso de autoría del principio)
 const [cab, resto] = [salida.slice(0, salida.indexOf('-->') + 3), salida.slice(salida.indexOf('-->') + 3)];
 salida = cab + resto.replace(/<!--[\s\S]*?-->\n?/g, '').replace(/<style>[\s\S]*?<\/style>/g, st => st.replace(/\/\*[\s\S]*?\*\//g, ''));
-fs.mkdirSync(new URL('../colabora/', import.meta.url), { recursive: true });
+fs.mkdirSync(new URL(esMaqueta ? '../maqueta/colabora/' : '../colabora/', import.meta.url), { recursive: true });
 fs.writeFileSync(destino, salida);
 console.log('Versión ' + version + ' protegida: ' + destino.pathname + ' (' + Math.round(salida.length / 1024) + ' KB; código de la aplicación ' +
   Math.round(codigo.length / 1024) + ' KB → ' + Math.round(ofuscado.length / 1024) + ' KB)');

@@ -103,3 +103,34 @@ Si está en otro sitio, hay que preparar la consola para varios sitios.
   - Si la situación cambia, la alerta vuelve a salir.
 - «Ver también las revisadas» las muestra atenuadas.
 - El número del menú y del resumen cuenta solo las alertas sin revisar.
+
+## 2026-12-30 · 1: «🏢 Unidades» (maqueta de las listas propias de unidades)
+
+Las listas de unidades nuevas van en `/et/SUIGESUR/colaborativo`: `UNIDADES_M1N`, `UNIDADES_M2N` y `UNIDADES_M3N`.
+Tienen la misma forma que las de IGE y, de momento, ninguna aplicación las usa: las de IGE no se tocan.
+
+- **IDAPP:** es el número que usan las aplicaciones. En las importadas es el mismo que tenían en IGE; en las nuevas es
+  100000 + su número. Así los partes y USUARIOS UNIDADES siguen valiendo cuando las aplicaciones pasen a estas listas.
+- **Columnas:**
+  - en las tres listas: `IDAPP`, `ACTIVA` (SI / NO), `OBSUNI` e `HISTORIALUNI`;
+  - en `UNIDADES_M2N` y `UNIDADES_M3N`: `PADREAPP`, el IDAPP del mando superior;
+  - solo en `UNIDADES_M3N`: `M1APP` y `FUSIONADAEN`.
+- **Botones:**
+  - «Crear las listas en SUIGESUR»;
+  - «⤓ Importar las unidades de IGE (con su número)»;
+  - «👁 Dar lectura a todos los usuarios»: da «Leer» en esas tres listas a todos los usuarios autenticados, para que las
+    aplicaciones del sitio de IGE puedan leerlas; no toca el resto del sitio;
+  - «⇄ Comparar con las de IGE»: muestra las renombradas, las de baja y las nuevas;
+  - «＋ Nueva unidad» y «⬇ CSV».
+- **Árbol** M1N › M2N › M3N, con buscador, filtro de activas y de baja, y las personas asignadas a cada unidad.
+- **«⚠ Para corregir»:**
+  - nombres duplicados;
+  - unidades sin mando de 2.º nivel válido;
+  - mandos de 2.º nivel sin 1.er nivel;
+  - unidades de baja que aún tienen personas.
+- **Editar:** cambiar el nombre o el mando superior, dar de baja o reactivar, y **fusionar** una duplicada en la buena.
+  La fusionada queda de baja apuntando a la buena. Todo queda en el historial de la unidad.
+- Escribe en cada sitio con su propio FormDigest.
+
+**Maqueta de Incidentes:** `incidentes/maqueta/`. Es de solo lectura y lee estas listas para comprobar con los partes
+reales que todo encaja.

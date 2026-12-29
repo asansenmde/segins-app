@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
 const fs = require('fs');
 const html = fs.readFileSync(process.env.ACC_HTML ? process.env.ACC_HTML : new URL('../accesos.html', import.meta.url), 'utf8');
-const O = 'https://colabora.mdef.es', WEB = '/et/jige/colaborativo', PAGINA = O + '/et/SUIGESUR/JSUIGE/aplicaciones/accesos.html';
+const O = 'https://colabora.mdef.es', WEB = '/et/jige/colaborativo', WEB2 = '/et/SUIGESUR/colaborativo', PAGINA = O + '/et/SUIGESUR/JSUIGE/aplicaciones/accesos.html';
 let fallos = 0, total = 0;
 const ok = (c, m, extra) => { total++; if (c) console.log('  ✔ ' + m); else { fallos++; console.log('  ✘ ' + m + (extra !== undefined ? ' → ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 400) : '')); } };
 
@@ -20,7 +20,7 @@ const P = {
   50: { Id: 50, Title: 'NUEVA ALTA', Email: 'nueva@et.mde.es', LoginName: 'i:0#.w|et\\nueva' }
 };
 const pers = id => ({ Id: id, Title: P[id].Title, EMail: P[id].Email });
-let G, L, correos, posts, roles, yoId, admin;
+let G, L, L2, correos, posts, roles, yoId, admin;
 function servidor() {
   const nombres = ['INCIDENTES_UNIDADES', 'VSA_BAE', 'CECONSEG_UNIDADES', 'CESION_UNIDADES', 'SINTSEG_CESION', 'MESEINS_UNIDADES', 'DIACU_MESEINS', 'SEGURIDAD_SUIGESUR', 'SEGURIDAD_SUIGENOR', 'SEGURIDAD_IGE', 'OTRO GRUPO'];
   G = {}; nombres.forEach((n, i) => { G[n] = { Id: 100 + i, Title: n, users: [] }; });
@@ -31,9 +31,11 @@ function servidor() {
       { Id: 2, Title: 'LUIS RECHAZO', Solicitante: pers(41), Correo: 'luis@et.mde.es', Empleo: 'CABO', MandoSegundo: 'SUIGENOR', Unidad: 'BASE NORTE', Papel: 'Unidad: partes de MESEINS', Aplicacion: 'MESEINS', EstadoSolicitud: 'PENDIENTE', Created: new Date(Date.now() - 864e5).toISOString() },
       { Id: 3, Title: 'JEFE UNIDAD X', Solicitante: pers(10), Correo: 'jefex@et.mde.es', Empleo: 'TENIENTE', Unidad: 'ACUARTELAMIENTO X', Telefono: '611', Papel: 'Responsable de BAE', Aplicacion: 'VSA', EstadoSolicitud: 'APROBADA', GrupoAsignado: 'VSA_BAE', Created: new Date(Date.now() - 40 * 864e5).toISOString() }], n: 3 },
     'USUARIOS UNIDADES': { items: [{ Id: 1, Persona: pers(10), UNIDADESM3N: '1', NOMBRESM3N: 'ACUARTELAMIENTO X' }], n: 1 },
-    M2N: { items: [{ Id: 1, Title: 'SUIGESUR' }, { Id: 2, Title: 'SUIGENOR' }] },
-    M3N: { items: [{ Id: 1, Title: 'ACUARTELAMIENTO X', M2NId: 1 }, { Id: 2, Title: 'BASE NORTE', M2NId: 2 }] }
+    M1N: { items: [{ Id: 1, Title: 'IGE' }] },
+    M2N: { items: [{ Id: 1, Title: 'SUIGESUR', ID_M1NId: 1 }, { Id: 2, Title: 'SUIGENOR', ID_M1NId: 1 }] },
+    M3N: { items: [{ Id: 1, Title: 'ACUARTELAMIENTO X', M2NId: 1, M1NId: 1 }, { Id: 2, Title: 'BASE NORTE', M2NId: 2, M1NId: 1 }, { Id: 5, Title: 'Base Norte', M2NId: 2, M1NId: 1 }] }
   };
+  L2 = {};   // sitio de SUIGESUR: aún sin las listas de unidades
   correos = []; posts = []; roles = [];
 }
 const lista = n => L[n];
@@ -44,20 +46,22 @@ async function abrir(b, id, opc) {
   await ctx.route(O + '/**', async r => {
     const req = r.request(), u = decodeURIComponent(req.url()), met = req.method();
     if (!u.includes('/_api/')) return r.fulfill({ contentType: 'text/html', body: process.env.PROXY ? html.replace(/<\/head>/gi, '<script>/*filtro*/</script></head>') : html });
-    if (!u.startsWith(O + WEB + '/_api/')) return r.fulfill({ status: 404, body: '' });
+    const enSur = u.startsWith(O + WEB2 + '/_api/'), ST = enSur ? L2 : L;
+    if (!u.startsWith(O + WEB + '/_api/') && !enSur) return r.fulfill({ status: 404, body: '' });
     const resto = u.split('/_api/')[1], acc = req.headers()['accept'] || '';
     if (verbose && met === 'GET' && acc.includes('nometadata')) return r.fulfill({ status: 406, body: '' });
     const J = (x, st) => r.fulfill({ status: st || 200, contentType: 'application/json', body: JSON.stringify(acc.includes('verbose') ? { d: Array.isArray(x) ? { results: x } : x } : Array.isArray(x) ? { value: x } : x) });
     const ERR = (st, m) => r.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify({ error: { message: { value: m } } }) });
-    const lm = resto.match(/^web\/lists\/getbytitle\('([^']+)'\)(.*)$/), Lx = lm && lista(lm[1]), sub = lm ? lm[2] : '';
+    const lm = resto.match(/^web\/lists\/getbytitle\('([^']+)'\)(.*)$/), Lx = lm && ST[lm[1]], sub = lm ? lm[2] : '';
     if (met === 'POST') {
       const c = (() => { try { return JSON.parse(req.postData() || '{}'); } catch (e) { return {}; } })(); posts.push({ resto, c });
       if (resto === 'contextinfo') return J({ GetContextWebInformation: { FormDigestValue: 'D', FormDigestTimeoutSeconds: 1800 } });
       if (resto.startsWith('SP.Utilities.Utility.SendEmail')) { const pr = c.properties; correos.push({ to: pr.To.results, cc: (pr.CC || { results: [] }).results, bcc: (pr.BCC || { results: [] }).results, asunto: pr.Subject, cuerpo: pr.Body }); return J({}); }
+      if (resto === 'web/ensureuser' && c.logonName === 'c:0(.s|true') return J({ Id: 999, Title: 'Todos los usuarios autenticados', LoginName: 'c:0(.s|true' });
       if (resto === 'web/ensureuser') { const pe = Object.values(P).find(x => x.Email === String(c.logonName).toLowerCase() || x.LoginName.endsWith(String(c.logonName).replace(/^et\\/, ''))); return pe ? J({ Id: pe.Id, Title: pe.Title, Email: pe.Email, LoginName: pe.LoginName }) : ERR(404, 'El usuario no existe.'); }
       const ga = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\/users(\/removebyid\((\d+)\))?$/);
       if (ga) { if (!admin) return ERR(403, 'Acceso denegado.'); const g = G[ga[1]]; if (!g) return ERR(404, 'No existe el grupo'); if (ga[3]) g.users = g.users.filter(x => x !== +ga[3]); else { const pe = Object.values(P).find(x => x.LoginName === c.LoginName); if (pe && !g.users.includes(pe.Id)) g.users.push(pe.Id); } return J({}); }
-      if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); L[c.Title] = { items: [], n: 0, campos: [], nuevo: true }; return J({ Title: c.Title }, 201); }
+      if (resto === 'web/lists') { if (!admin) return ERR(403, 'Acceso denegado.'); ST[c.Title] = { items: [], n: 0, campos: [], nuevo: true }; return J({ Title: c.Title }, 201); }
       if (lm) {
         if (!Lx) return ERR(404, 'List does not exist');
         if (sub.includes('createfieldasxml')) { Lx.campos.push((c.parameters.SchemaXml.match(/Name="(\w+)"/) || [])[1]); return J({}); }
@@ -77,6 +81,7 @@ async function abrir(b, id, opc) {
     const gi = resto.match(/^web\/getuserbyid\((\d+)\)/); if (gi) return J({ LoginName: P[+gi[1]].LoginName });
     if (resto.startsWith('web/siteusers')) { const f = (u.match(/Email eq '([^']+)'/) || [])[1]; return J(Object.values(P).filter(x => !f || x.Email === f).map(x => ({ Id: x.Id, Title: x.Title, Email: x.Email, LoginName: x.LoginName }))); }
     if (resto.startsWith('web/roledefinitions/getbytype(5)')) return J({ Id: 1073741829 });
+    if (resto.startsWith('web/roledefinitions/getbytype(2)')) return J({ Id: 1073741826 });
     if (resto.startsWith('web/AssociatedOwnerGroup')) return J({ Id: 99, Title: 'Propietarios Colaborativo' });
     if (lm) {
       if (!Lx) return ERR(404, 'List does not exist');
@@ -102,7 +107,7 @@ async function escenario(verbose) {
   ok(/Solo para el administrador/.test(await texto(p)), tag + 'sin Control total no se abre la consola');
   await c.close();
   ({ c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
-  { const ys = await p.$$eval('#tabs a', a => a.map(x => Math.round(x.getBoundingClientRect().top))); ok(ys.length === 7 && new Set(ys).size <= 2, tag + 'el menú va en horizontal (una o dos filas, no en columna)', ys); }
+  { const ys = await p.$$eval('#tabs a', a => a.map(x => Math.round(x.getBoundingClientRect().top))); ok(ys.length === 8 && new Set(ys).size <= 2, tag + 'el menú va en horizontal (una o dos filas, no en columna)', ys); }
   ok(/personas con acceso/.test(await texto(p)) && /solicitudes pendientes/.test(await texto(p)), tag + 'resumen con las cifras');
   ok(/Incidentes de seguridad/.test(await texto(p)) && /MESEINS/.test(await texto(p)), tag + 'resumen por aplicación');
   // Ajustes: crear la lista de fichas, solo para el administrador
@@ -188,6 +193,25 @@ async function escenario(verbose) {
   await p.uncheck('#verRev'); await p.waitForTimeout(300);
   // Al corregirlo (ponerle unidad) la alerta desaparece sola: PEDRO tenía unidad desde que se aprobó
   ok(!/Es de unidad pero no tiene unidad asignada[\s\S]{0,40}PEDRO/.test(await texto(p)), tag + 'lo ya corregido no sale en alertas');
+  // 🏢 Unidades propias en SUIGESUR
+  await tab(p, 'unidades'); await p.waitForTimeout(1200);
+  ok(/«UNIDADES_M3N» · no existe/.test(await texto(p)), tag + 'unidades: las listas de SUIGESUR aún no existen');
+  await p.click('[data-unicrear]'); await p.waitForTimeout(3000);
+  ok(['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'].every(n => L2[n]) && L2.UNIDADES_M3N.campos.includes('IDAPP') && L2.UNIDADES_M3N.campos.includes('FUSIONADAEN') && !L.UNIDADES_M3N, tag + 'crea las tres listas en el sitio de SUIGESUR (no en el de IGE)', Object.keys(L2));
+  await p.click('[data-uniimportar]'); await p.waitForTimeout(4000);
+  { const u3 = L2.UNIDADES_M3N.items, u2 = L2.UNIDADES_M2N.items;
+    ok(u3.length === 3 && u3.some(x => x.Title === 'ACUARTELAMIENTO X' && x.IDAPP === 1 && x.PADREAPP === 1 && x.M1APP === 1) && u3.some(x => x.IDAPP === 5) && u2.some(x => x.Title === 'SUIGENOR' && x.IDAPP === 2 && x.PADREAPP === 1), tag + 'importa de IGE conservando el número de cada unidad y su mando', u3); }
+  ok(/Unidades con el mismo nombre[\s\S]{0,80}BASE NORTE \(nº 2\)[\s\S]{0,20}Base Norte \(nº 5\)/.test(await texto(p)), tag + 'detecta las unidades duplicadas', (await texto(p)).match(/Para corregir[\s\S]{0,200}/));
+  await p.click('[data-uniedit="m3|5"]'); await p.waitForTimeout(400); await p.selectOption('#ufFus', '2'); await p.fill('#ufObs', 'Duplicada'); await p.click('[data-uniguardar]'); await p.waitForTimeout(2000);
+  { const d5 = L2.UNIDADES_M3N.items.find(x => x.IDAPP === 5); ok(d5.ACTIVA === 'NO' && d5.FUSIONADAEN === 2 && /fusionada en nº 2/.test(d5.HISTORIALUNI || '') && !/Unidades con el mismo nombre/.test(await texto(p)), tag + 'fusionar la duplicada: queda de baja apuntando a la buena, con historial', d5); }
+  await p.click('[data-uniedit="m3|1"]'); await p.waitForTimeout(400); await p.fill('#ufNom', 'ACUARTELAMIENTO X (CÁDIZ)'); await p.click('[data-uniguardar]'); await p.waitForTimeout(2000);
+  ok(L2.UNIDADES_M3N.items.find(x => x.IDAPP === 1).Title === 'ACUARTELAMIENTO X (CÁDIZ)' && L.M3N.items.find(x => x.Id === 1).Title === 'ACUARTELAMIENTO X', tag + 'corregir el nombre en la lista nueva sin tocar la de IGE');
+  await p.click('[data-uninueva]'); await p.waitForTimeout(400); await p.fill('#ufNom', 'DESTACAMENTO NUEVO'); await p.selectOption('#ufPadre', '1'); await p.click('[data-uniguardar]'); await p.waitForTimeout(2500);
+  { const nu = L2.UNIDADES_M3N.items.find(x => x.Title === 'DESTACAMENTO NUEVO'); ok(nu && nu.IDAPP === 100000 + nu.Id && nu.PADREAPP === 1 && nu.M1APP === 1, tag + 'unidad nueva con número desde 100000 (no choca con los de IGE)', nu); }
+  await p.click('[data-unicomparar]'); await p.waitForTimeout(1500);
+  ok(/M3N nº 1: «ACUARTELAMIENTO X» → «ACUARTELAMIENTO X \(CÁDIZ\)»/.test(await texto(p)) && /nº 5 «Base Norte»: de baja/.test(await texto(p)) && /«DESTACAMENTO NUEVO»: nueva/.test(await texto(p)), tag + 'compara con las listas de IGE (renombradas, de baja y nuevas)');
+  await p.click('[data-unilectura]'); await p.waitForTimeout(2500);
+  ok(['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'].every(n => L2[n].unica && L2[n].copia) && roles.filter(x => x[1] === 999 && x[2] === 1073741826).length === 3, tag + '«Dar lectura a todos»: Leer en las tres listas, sin tocar el resto del sitio', roles);
   ok(errs.length === 0, tag + 'sin errores de página', errs.join(' | '));
   await c.close(); await b.close();
 }

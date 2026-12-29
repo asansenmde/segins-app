@@ -349,16 +349,18 @@
     var pag = function (u) { return api(u).then(function (d) { acc = acc.concat(lista(d.value)); var s = d['odata.nextLink'] || d['@odata.nextLink']; return s ? pag(s) : acc; }); };
     return pag(url);
   }
-  var digest = null, digestHasta = 0;
-  function obtenerDigest() {
-    if (digest && Date.now() < digestHasta) return Promise.resolve(digest);
-    return fetch(web + '/_api/contextinfo', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
+  var digests = {};
+  // FormDigest del sitio al que se escribe (cada sitio tiene el suyo)
+  function obtenerDigest(base) {
+    base = base || web; var dg0 = digests[base];
+    if (dg0 && Date.now() < dg0.hasta) return Promise.resolve(dg0.v);
+    return fetch(base + '/_api/contextinfo', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } })
       .then(function (r) { if (!r.ok) throw new Error('Colabora no da permiso de escritura (HTTP ' + r.status + ')'); return r.json(); })
-      .then(function (d) { var i = d.d ? d.d.GetContextWebInformation : d; digest = i.FormDigestValue; digestHasta = Date.now() + ((i.FormDigestTimeoutSeconds || 1800) - 60) * 1000; return digest; });
+      .then(function (d) { var i = d.d ? d.d.GetContextWebInformation : d; digests[base] = { v: i.FormDigestValue, hasta: Date.now() + ((i.FormDigestTimeoutSeconds || 1800) - 60) * 1000 }; return i.FormDigestValue; });
   }
   var CONFLICTO = 'Otra persona ha cambiado este elemento mientras lo tenías abierto. Pulsa Actualizar y repite la acción.';
   function enviarSP(url, cuerpo, sinPermiso, extra) {
-    return obtenerDigest().then(function (dg) {
+    return obtenerDigest(String(url).split('/_api/')[0]).then(function (dg) {
       return fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(cuerpo),
         headers: Object.assign({ Accept: 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose', 'X-RequestDigest': dg }, extra || {}) });
     }).then(function (r) {
@@ -513,7 +515,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-29 · 4';
+  var VERSION = '2026-12-30 · 1';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -684,14 +686,14 @@
   }
 
   // ---------- Pantallas ----------
-  var VISTAS = [['inicio', '📊 Resumen'], ['solicitudes', '📥 Solicitudes'], ['personas', '👥 Personas'], ['porapp', '🧩 Por aplicación'], ['correo', '✉ Correo'], ['alertas', '🔔 Alertas'], ['ajustes', '⚙ Ajustes']];
+  var VISTAS = [['inicio', '📊 Resumen'], ['solicitudes', '📥 Solicitudes'], ['personas', '👥 Personas'], ['porapp', '🧩 Por aplicación'], ['unidades', '🏢 Unidades'], ['correo', '✉ Correo'], ['alertas', '🔔 Alertas'], ['ajustes', '⚙ Ajustes']];
   var fp = { q: '', app: '', papel: '', sit: 'ALTA', sel: {} }, fs0 = { estado: 'PENDIENTE', app: '' };
   function render() {
     if (!cargadoEn) return;
     var na = alertasVivas().length, np = sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length;
     $('#tabs').className = 'tabs';
     $('#tabs').innerHTML = VISTAS.map(function (v) { var n = v[0] === 'solicitudes' ? np : v[0] === 'alertas' ? na : 0; return '<a data-v="' + v[0] + '" class="' + (vista === v[0] ? 'on' : '') + (n ? ' alerta' : '') + '"><span class="tx">' + v[1] + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>'; }).join('');
-    $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, porapp: vPorApp, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
+    $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, porapp: vPorApp, unidades: vUnidades, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
   }
   function vInicio() {
     var ps = Object.keys(personas).map(function (k) { return personas[k]; }), act = ps.filter(function (x) { return !x.baja && x.grupos.length; });
@@ -936,6 +938,168 @@
   }
   var textoGrupo = function (g) { var p = papelDe(g); return p.comun ? p.papel : p.apps.join('/') + ' (' + p.papel + ')'; };
 
+
+  // =====================================================================================================================
+  // ---------- 🏢 UNIDADES: listas propias en SUIGESUR (29/12/2026, maqueta) ----------
+  // Tres listas nuevas en /et/SUIGESUR/colaborativo (UNIDADES_M1N, UNIDADES_M2N, UNIDADES_M3N) con la misma forma que las de
+  // IGE. Cada unidad lleva IDAPP: el número que usan las aplicaciones (el de IGE para las importadas; 100000 + su número
+  // para las nuevas), así los partes y USUARIOS UNIDADES siguen valiendo. Las de IGE no se tocan.
+  var UNI_SITIO = '/et/SUIGESUR/colaborativo', uniWeb = location.origin + UNI_SITIO, BASE_NUEVA = 100000;
+  var UNI_L = { m1: 'UNIDADES_M1N', m2: 'UNIDADES_M2N', m3: 'UNIDADES_M3N' };
+  var COLS_UNI = {
+    m1: [['IDAPP', 'Number', 'Número en las aplicaciones'], ['ACTIVA', 'Text', 'Activa (SI / NO)'], ['OBSUNI', 'Note', 'Observaciones'], ['HISTORIALUNI', 'Note', 'Historial']],
+    m2: [['IDAPP', 'Number', 'Número en las aplicaciones'], ['PADREAPP', 'Number', 'Mando de 1.er nivel (número)'], ['ACTIVA', 'Text', 'Activa (SI / NO)'], ['OBSUNI', 'Note', 'Observaciones'], ['HISTORIALUNI', 'Note', 'Historial']],
+    m3: [['IDAPP', 'Number', 'Número en las aplicaciones'], ['PADREAPP', 'Number', 'Mando de 2.º nivel (número)'], ['M1APP', 'Number', 'Mando de 1.er nivel (número)'], ['ACTIVA', 'Text', 'Activa (SI / NO)'],
+      ['FUSIONADAEN', 'Number', 'Fusionada en (número)'], ['OBSUNI', 'Note', 'Observaciones'], ['HISTORIALUNI', 'Note', 'Historial']]
+  };
+  var uni = { leido: false, info: {}, faltan: {}, l: { m1: [], m2: [], m3: [] }, q: '', ver: 'todas', edit: null, msg: '', ige: null };
+  var urlUni = function (k) { return uniWeb + "/_api/web/lists/getbytitle('" + encodeURIComponent(UNI_L[k]) + "')"; };
+  var activa = function (x) { return String(x.ACTIVA || 'SI').toUpperCase() !== 'NO'; };
+  function cargarUni() {
+    var ks = ['m1', 'm2', 'm3'];
+    return Promise.all(ks.map(function (k) {
+      return api(urlUni(k) + '?$select=Id,ListItemEntityTypeFullName,HasUniqueRoleAssignments').then(function (l) {
+        uni.info[k] = l;
+        return todas(urlUni(k) + '/fields?$select=InternalName&$top=500').then(function (fs) {
+          var n = fs.map(function (f) { return f.InternalName; }); uni.faltan[k] = COLS_UNI[k].filter(function (c) { return n.indexOf(c[0]) < 0; });
+          if (uni.faltan[k].length) return [];
+          return todas(urlUni(k) + '/items?$top=5000&$select=Id,Title,Modified,' + COLS_UNI[k].map(function (c) { return c[0]; }).join(','));
+        });
+      }).then(function (l) { uni.l[k] = (l || []).map(function (x) { x.app = Number(x.IDAPP) || (BASE_NUEVA + x.Id); return x; }); }, function () { uni.info[k] = null; uni.faltan[k] = COLS_UNI[k].slice(); uni.l[k] = []; });
+    })).then(function () { uni.leido = true; });
+  }
+  var uniPorApp = function (k, id) { return uni.l[k].find(function (x) { return x.app === Number(id); }) || null; };
+  var hayListasUni = function () { return ['m1', 'm2', 'm3'].every(function (k) { return uni.info[k] && !uni.faltan[k].length; }); };
+  // Cuántas personas tienen asignada cada unidad (USUARIOS UNIDADES)
+  var usoUni = function (id) { return Object.keys(uu).filter(function (k) { return uu[k].ids.indexOf(Number(id)) >= 0; }).length; };
+  function problemasUni() {
+    var l = [], nm = {};
+    uni.l.m3.filter(activa).forEach(function (x) { var k = sinTildes(x.Title).replace(/[^a-z0-9ñ]+/g, ' ').trim(); (nm[k] = nm[k] || []).push(x); });
+    Object.keys(nm).forEach(function (k) { if (nm[k].length > 1) l.push({ t: 'Unidades con el mismo nombre', q: nm[k].map(function (x) { return x.Title + ' (nº ' + x.app + ')'; }).join(' · '), ids: nm[k].map(function (x) { return x.app; }) }); });
+    uni.l.m3.filter(activa).forEach(function (x) { if (!uniPorApp('m2', x.PADREAPP)) l.push({ t: 'Unidad sin mando de 2.º nivel válido', q: x.Title + ' (nº ' + x.app + ')', ids: [x.app] }); });
+    uni.l.m2.filter(activa).forEach(function (x) { if (!uniPorApp('m1', x.PADREAPP)) l.push({ t: 'Mando de 2.º nivel sin mando de 1.er nivel', q: x.Title + ' (nº ' + x.app + ')', ids: [x.app] }); });
+    uni.l.m3.filter(function (x) { return !activa(x) && usoUni(x.app); }).forEach(function (x) { l.push({ t: 'Unidad de baja con personas asignadas', q: x.Title + ' (nº ' + x.app + '): ' + usoUni(x.app) + ' personas' + (x.FUSIONADAEN ? ' · fusionada en nº ' + x.FUSIONADAEN : ''), ids: [x.app] }); });
+    return l;
+  }
+  function vUnidades() {
+    if (!uni.leido) { cargarUni().then(render); return '<div class="card"><p class="muted">Leyendo las unidades de SUIGESUR…</p></div>'; }
+    var h = '<div class="card"><h3 style="margin-top:0">🏢 Unidades propias <span class="small muted">· listas en ' + esc(UNI_SITIO) + ' · maqueta: las aplicaciones aún usan las de IGE</span></h3>' +
+      '<p class="small">Cada unidad conserva el <b>número que usan las aplicaciones</b> (el de la lista de IGE). Las nuevas reciben números desde ' + BASE_NUEVA + ', que no chocan con los antiguos. Así los partes y las unidades de cada usuario siguen valiendo cuando las aplicaciones pasen a estas listas.</p>' +
+      ['m1', 'm2', 'm3'].map(function (k) { var inf = uni.info[k]; return '<div class="small">' + (inf && !uni.faltan[k].length ? '✔' : '✕') + ' «' + esc(UNI_L[k]) + '»' + (inf ? ' · ' + uni.l[k].length + ' elementos' + (uni.faltan[k].length ? ' · faltan ' + uni.faltan[k].length + ' columnas' : '') + (inf.HasUniqueRoleAssignments ? ' · permisos propios' : ' · hereda del sitio') : ' · no existe') + '</div>'; }).join('') +
+      '<div class="acciones">' + (!hayListasUni() ? '<button class="prim" data-unicrear="1">Crear las listas en SUIGESUR</button>' : '') +
+      (hayListasUni() && !uni.l.m3.length ? '<button class="prim" data-uniimportar="1">⤓ Importar las unidades de IGE (con su número)</button>' : '') +
+      (hayListasUni() ? '<button data-unilectura="1" title="Para que las aplicaciones del sitio de IGE puedan leerlas">👁 Dar lectura a todos los usuarios</button><button data-unicomparar="1">⇄ Comparar con las de IGE</button><button data-uninueva="1">＋ Nueva unidad</button><button data-unicsv="1">⬇ CSV</button>' : '') + '</div><div id="uniMsg">' + (uni.msg || '') + '</div></div>';
+    if (!hayListasUni()) return h;
+    if (uni.ige) h += '<div class="card"><h3 style="margin-top:0">⇄ Diferencias con las listas de IGE</h3><div class="small">' + (uni.ige.length ? uni.ige.map(function (d) { return '<div>' + esc(d) + '</div>'; }).join('') : '✔ Iguales (mismos números y nombres).') + '</div></div>';
+    var pr = problemasUni();
+    if (pr.length) h += '<div class="card"><h3 style="margin-top:0">⚠ Para corregir (' + pr.length + ')</h3>' + pr.map(function (x) { return '<div class="small"><b>' + esc(x.t) + '</b>: ' + esc(x.q) + ' ' + x.ids.map(function (i) { return '<button class="small" data-uniedit="m3|' + i + '">✎ nº ' + i + '</button>'; }).join(' ') + '</div>'; }).join('') + '</div>';
+    if (uni.edit) h += formUni();
+    var q = sinTildes(uni.q), ver = function (x) { return (uni.ver === 'todas' || (uni.ver === 'activas' ? activa(x) : !activa(x))) && (!q || sinTildes(x.Title + ' ' + x.app).indexOf(q) >= 0); };
+    h += '<div class="card"><div class="grid"><div><label class="lbl">Buscar</label><input id="uQ" type="search" value="' + esc(uni.q) + '" placeholder="Nombre o número"></div><div><label class="lbl">Ver</label><select id="uVer">' + opsHtml([['todas', 'Todas'], ['activas', 'Activas'], ['baja', 'De baja']], uni.ver) + '</select></div></div></div>';
+    return h + uni.l.m1.slice().sort(function (a, b) { return a.Title.localeCompare(b.Title, 'es'); }).map(function (a1) {
+      var hijos2 = uni.l.m2.filter(function (x) { return Number(x.PADREAPP) === a1.app; }).sort(function (a, b) { return a.Title.localeCompare(b.Title, 'es'); });
+      var cuerpo = hijos2.map(function (a2) {
+        var h3 = uni.l.m3.filter(function (x) { return Number(x.PADREAPP) === a2.app && ver(x); }).sort(function (a, b) { return a.Title.localeCompare(b.Title, 'es'); });
+        if (!h3.length && q) return '';
+        return '<div class="sec"><span>' + esc(a2.Title) + ' <span class="muted">nº ' + a2.app + (activa(a2) ? '' : ' · BAJA') + '</span> <button class="small" data-uniedit="m2|' + a2.app + '">✎</button></span><span>' + h3.length + '</span></div>' +
+          (h3.length ? '<div class="tabla"><table class="t small"><tr><th>Unidad</th><th class="n">Nº</th><th class="n">Personas</th><th>Situación</th><th></th></tr>' + h3.map(function (x) {
+            return '<tr' + (activa(x) ? '' : ' style="opacity:.6"') + '><td>' + esc(x.Title) + '</td><td class="n">' + x.app + '</td><td class="n">' + usoUni(x.app) + '</td><td>' + (activa(x) ? '<span class="badge f5">activa</span>' : '<span class="badge f6">baja' + (x.FUSIONADAEN ? ' · fusionada en nº ' + esc(x.FUSIONADAEN) : '') + '</span>') + '</td><td><button class="small" data-uniedit="m3|' + x.app + '">✎</button></td></tr>';
+          }).join('') + '</table></div>' : '');
+      }).join('');
+      return '<div class="card"><h3 style="margin-top:0">' + esc(a1.Title) + ' <span class="small muted">nº ' + a1.app + '</span> <button class="small" data-uniedit="m1|' + a1.app + '">✎</button></h3>' + (cuerpo || '<p class="small muted">Sin mandos de 2.º nivel.</p>') + '</div>';
+    }).join('');
+  }
+  function formUni() {
+    var e = uni.edit, k = e.k, x = e.app ? uniPorApp(k, e.app) : null, padres = k === 'm3' ? uni.l.m2 : k === 'm2' ? uni.l.m1 : [];
+    var t = (x ? 'Editar' : 'Nueva') + ' ' + (k === 'm3' ? 'unidad (3.er nivel)' : k === 'm2' ? 'mando de 2.º nivel' : 'mando de 1.er nivel');
+    return '<div class="card turno" id="uniForm"><h3 style="margin-top:0">' + esc(t) + (x ? ' · nº ' + x.app : '') + '</h3><div class="grid">' +
+      (!x ? '<div><label class="lbl">Nivel</label><select id="ufK">' + opsHtml([['m3', 'Unidad (3.er nivel)'], ['m2', 'Mando de 2.º nivel'], ['m1', 'Mando de 1.er nivel']], k) + '</select></div>' : '') +
+      '<div><label class="lbl">Nombre</label><input id="ufNom" value="' + esc(x ? x.Title : '') + '"></div>' +
+      (padres.length ? '<div><label class="lbl">' + (k === 'm3' ? 'Mando de 2.º nivel' : 'Mando de 1.er nivel') + '</label><select id="ufPadre">' + opsHtml(padres.filter(activa).map(function (y) { return [String(y.app), y.Title]; }), x ? String(x.PADREAPP || '') : '', 'Elegir…') + '</select></div>' : '') +
+      (x ? '<div><label class="lbl">Situación</label><select id="ufAct">' + opsHtml([['SI', 'Activa'], ['NO', 'De baja']], activa(x) ? 'SI' : 'NO') + '</select></div>' : '') +
+      (x && k === 'm3' ? '<div><label class="lbl">Fusionar en (si está duplicada)</label><select id="ufFus">' + opsHtml(uni.l.m3.filter(function (y) { return activa(y) && y.app !== x.app; }).map(function (y) { return [String(y.app), y.Title + ' (nº ' + y.app + ')']; }), String(x.FUSIONADAEN || ''), '(no)') + '</select></div>' : '') + '</div>' +
+      '<label class="lbl">Observaciones</label><textarea id="ufObs" style="min-height:2.5em">' + esc(x ? x.OBSUNI || '' : '') + '</textarea>' +
+      (x && x.HISTORIALUNI ? '<details><summary class="small">Historial</summary><div class="texto small">' + aHtml(x.HISTORIALUNI) + '</div></details>' : '') +
+      '<div class="acciones"><button data-unicancel="1">Cancelar</button><button class="prim" data-uniguardar="1">💾 Guardar</button></div></div>';
+  }
+  function guardarUni(boton) {
+    var e = uni.edit, k = ($('#ufK') && $('#ufK').value) || e.k, x = e.app ? uniPorApp(k, e.app) : null;
+    var nom = $('#ufNom').value.trim(), padre = $('#ufPadre') ? Number($('#ufPadre').value) || null : null, act = $('#ufAct') ? $('#ufAct').value : 'SI', fus = $('#ufFus') ? Number($('#ufFus').value) || null : null, obs = $('#ufObs').value.trim();
+    var msg = function (m) { uni.msg = '<div class="error">' + esc(m) + '</div>'; render(); };
+    if (!nom) return msg('Escribe el nombre.');
+    if (k !== 'm1' && !padre) return msg('Elige su mando superior.');
+    if (fus) act = 'NO';
+    var c = { __metadata: { type: uni.info[k].ListItemEntityTypeFullName }, Title: nom, ACTIVA: act, OBSUNI: obs };
+    if (k !== 'm1') c.PADREAPP = padre;
+    if (k === 'm3') { var p2 = uniPorApp('m2', padre); c.M1APP = p2 ? Number(p2.PADREAPP) || null : null; c.FUSIONADAEN = fus; }
+    var cambios = x ? [x.Title !== nom ? 'nombre «' + x.Title + '» → «' + nom + '»' : '', k !== 'm1' && Number(x.PADREAPP) !== padre ? 'superior nº ' + (x.PADREAPP || '—') + ' → nº ' + padre : '', activa(x) !== (act === 'SI') ? (act === 'SI' ? 'reactivada' : 'de baja') : '', fus && Number(x.FUSIONADAEN) !== fus ? 'fusionada en nº ' + fus : ''].filter(Boolean).join(' · ') : 'ALTA';
+    boton.disabled = true;
+    var paso = x ? enviarSP(urlUni(k) + '/items(' + x.Id + ')', Object.assign(c, { HISTORIALUNI: (x.HISTORIALUNI ? x.HISTORIALUNI + '\n' : '') + anotacion(cambios || 'sin cambios') }), 'No tienes permiso para modificar la lista ' + UNI_L[k], { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' })
+      : enviarSP(urlUni(k) + '/items', Object.assign(c, { HISTORIALUNI: anotacion('ALTA') }), 'No tienes permiso para escribir en ' + UNI_L[k]).then(function (r0) {
+        // Número para las aplicaciones: 100000 + su número en esta lista (no choca con los de IGE)
+        return enviarSP(urlUni(k) + '/items(' + r0.Id + ')', { __metadata: c.__metadata, IDAPP: BASE_NUEVA + r0.Id }, 'No tienes permiso', { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' });
+      });
+    paso.then(cargarUni).then(function () { uni.edit = null; uni.msg = '<div class="okmsg">✓ ' + esc(nom) + (x ? ': ' + (cambios || 'guardado') : ': dada de alta') + '.</div>'; render(); })
+      .catch(function (er) { boton.disabled = false; msg('No se pudo guardar: ' + (er.message || er)); });
+  }
+  function crearListasUni(boton) {
+    var msgP = 'No tienes permiso para crear listas en ' + UNI_SITIO;
+    boton.disabled = true; toast('Creando las listas de unidades en SUIGESUR…');
+    ['m1', 'm2', 'm3'].reduce(function (p0, k) {
+      return p0.then(function () { return uni.info[k] ? null : enviarSP(uniWeb + '/_api/web/lists', { __metadata: { type: 'SP.List' }, Title: UNI_L[k], BaseTemplate: 100, Description: 'Unidades (' + k.toUpperCase() + ') para las aplicaciones de seguridad · consola central de accesos' }, msgP); })
+        .then(function () { return todas(urlUni(k) + '/fields?$select=InternalName&$top=500'); })
+        .then(function (fs) { var n = fs.map(function (f) { return f.InternalName; });
+          return COLS_UNI[k].filter(function (c) { return n.indexOf(c[0]) < 0; }).reduce(function (p1, c) { return p1.then(function () {
+            return enviarSP(urlUni(k) + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : '') + ' />', Options: 24 } }, msgP); }); }, Promise.resolve()); });
+    }, Promise.resolve()).then(cargarUni).then(function () { uni.msg = '<div class="okmsg">✓ Listas creadas. Ahora importa las unidades de IGE.</div>'; render(); })
+      .catch(function (e) { boton.disabled = false; uni.msg = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  function leerIge() {
+    var u = function (n, sel) { return todas(urlDe(n) + '/items?$top=5000&$select=' + sel).catch(function () { return todas(urlDe(n) + '/items?$top=5000&$select=Id,Title'); }); };
+    return Promise.all([u('M1N', 'Id,Title'), u('M2N', 'Id,Title,ID_M1NId'), u('M3N', 'Id,Title,M1NId,M2NId')]);
+  }
+  function importarUni(boton) {
+    if (!window.confirm('Se copiarán a SUIGESUR las unidades de las listas M1N, M2N y M3N de IGE, cada una con su número. Las de IGE no se tocan. ¿Seguir?')) return;
+    boton.disabled = true; var n = 0;
+    leerIge().then(function (r0) {
+      var paso = function (k, l, extra) { return l.reduce(function (p0, x) { return p0.then(function () {
+        n++; if (n % 20 === 0) toast('Importando… ' + n);
+        return enviarSP(urlUni(k) + '/items', Object.assign({ __metadata: { type: uni.info[k].ListItemEntityTypeFullName }, Title: x.Title, IDAPP: x.Id, ACTIVA: 'SI', HISTORIALUNI: anotacion('IMPORTADA de ' + ['M1N', 'M2N', 'M3N'][['m1', 'm2', 'm3'].indexOf(k)] + ' de IGE (nº ' + x.Id + ')') }, extra(x)), 'No tienes permiso para escribir en ' + UNI_L[k]); }); }, Promise.resolve()); };
+      return paso('m1', r0[0], function () { return {}; })
+        .then(function () { return paso('m2', r0[1], function (x) { return { PADREAPP: x.ID_M1NId || null }; }); })
+        .then(function () { return paso('m3', r0[2], function (x) { return { PADREAPP: x.M2NId || null, M1APP: x.M1NId || null }; }); });
+    }).then(cargarUni).then(function () { uni.msg = '<div class="okmsg">✓ Importadas ' + n + ' unidades y mandos, con el número que usan las aplicaciones.</div>'; render(); })
+      .catch(function (e) { boton.disabled = false; uni.msg = '<div class="error">Se cortó la importación (' + n + '): ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  function compararUni() {
+    leerIge().then(function (r0) {
+      var d = [], k3 = ['m1', 'm2', 'm3'];
+      r0.forEach(function (l, i) { l.forEach(function (x) { var y = uniPorApp(k3[i], x.Id); if (!y) d.push(['M1N', 'M2N', 'M3N'][i] + ' nº ' + x.Id + ' «' + x.Title + '»: no está en las listas nuevas'); else if (sinTildes(y.Title) !== sinTildes(x.Title)) d.push(['M1N', 'M2N', 'M3N'][i] + ' nº ' + x.Id + ': «' + x.Title + '» → «' + y.Title + '»'); else if (!activa(y)) d.push(['M1N', 'M2N', 'M3N'][i] + ' nº ' + x.Id + ' «' + x.Title + '»: de baja en las nuevas'); }); });
+      k3.forEach(function (k, i) { uni.l[k].filter(function (y) { return y.app >= BASE_NUEVA; }).forEach(function (y) { d.push(['M1N', 'M2N', 'M3N'][i] + ' nº ' + y.app + ' «' + y.Title + '»: nueva (no está en IGE)'); }); });
+      uni.ige = d; render();
+    }, function (e) { uni.msg = '<div class="error">No se pudieron leer las listas de IGE: ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  // Lectura para todos (las aplicaciones del sitio de IGE leen estas listas): «Leer» a todos los usuarios autenticados
+  function lecturaUni(boton) {
+    if (!window.confirm('Se dará el permiso «Leer» en las tres listas de unidades a todos los usuarios (no en el resto del sitio de SUIGESUR). ¿Seguir?')) return;
+    boton.disabled = true; var msgP = 'No tienes permiso para cambiar los permisos';
+    Promise.all([enviarSP(uniWeb + '/_api/web/ensureuser', { logonName: 'c:0(.s|true' }, msgP), api(uniWeb + '/_api/web/roledefinitions/getbytype(2)?$select=Id')]).then(function (r0) {
+      return ['m1', 'm2', 'm3'].reduce(function (p0, k) { return p0.then(function () {
+        return (uni.info[k].HasUniqueRoleAssignments ? Promise.resolve() : enviarSP(urlUni(k) + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP))
+          .then(function () { return enviarSP(urlUni(k) + '/roleassignments/addroleassignment(principalid=' + r0[0].Id + ',roledefid=' + r0[1].Id + ')', {}, msgP); }); }); }, Promise.resolve());
+    }).then(cargarUni).then(function () { uni.msg = '<div class="okmsg">✓ Todos los usuarios pueden leer las listas de unidades.</div>'; render(); })
+      .catch(function (e) { boton.disabled = false; uni.msg = '<div class="error">No se pudo: ' + esc(e.message || e) + '</div>'; render(); });
+  }
+  function csvUni() {
+    var q = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var nombre = function (k, id) { var y = uniPorApp(k, id); return y ? y.Title : ''; };
+    var filas = [['Nivel', 'Número', 'Nombre', 'Mando de 2.º nivel', 'Mando de 1.er nivel', 'Situación', 'Fusionada en', 'Personas asignadas', 'Observaciones']];
+    uni.l.m1.forEach(function (x) { filas.push(['1', x.app, x.Title, '', '', activa(x) ? 'ACTIVA' : 'BAJA', '', '', x.OBSUNI || '']); });
+    uni.l.m2.forEach(function (x) { filas.push(['2', x.app, x.Title, '', nombre('m1', x.PADREAPP), activa(x) ? 'ACTIVA' : 'BAJA', '', '', x.OBSUNI || '']); });
+    uni.l.m3.forEach(function (x) { filas.push(['3', x.app, x.Title, nombre('m2', x.PADREAPP), nombre('m1', x.M1APP), activa(x) ? 'ACTIVA' : 'BAJA', x.FUSIONADAEN || '', usoUni(x.app), x.OBSUNI || '']); });
+    descargar('unidades-' + hoy() + '.csv', '\ufeff' + filas.map(function (rr) { return rr.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+
   // --- Alertas ---
   // ---------- Por aplicación: quién está en cada grupo de SharePoint de esa aplicación (29/12/2026) ----------
   var fa = { app: '', bajas: false };
@@ -1075,6 +1239,15 @@
     if (el.closest('[data-alta]')) { altaPersona(); return; }
     if (el.closest('[data-abuscar]')) { buscarAlta(el.closest('[data-abuscar]')); return; }
     if ((x = el.closest('[data-alrev]'))) { var la = alertas().filter(function (a) { return verRev || !revisadaDe(a); }); var al = la[Number(x.dataset.alrev)]; if (al) marcarRevisada(al, x); return; }
+    if (el.closest('[data-unicrear]')) { crearListasUni(el.closest('[data-unicrear]')); return; }
+    if (el.closest('[data-uniimportar]')) { importarUni(el.closest('[data-uniimportar]')); return; }
+    if (el.closest('[data-unilectura]')) { lecturaUni(el.closest('[data-unilectura]')); return; }
+    if (el.closest('[data-unicomparar]')) { compararUni(); return; }
+    if (el.closest('[data-unicsv]')) { csvUni(); return; }
+    if (el.closest('[data-uninueva]')) { uni.edit = { k: 'm3', app: null }; uni.msg = ''; render(); return; }
+    if ((x = el.closest('[data-uniedit]'))) { var ue = x.dataset.uniedit.split('|'); uni.edit = { k: ue[0], app: Number(ue[1]) }; uni.msg = ''; render(); var uf = $('#uniForm'); if (uf) uf.scrollIntoView({ block: 'start' }); return; }
+    if (el.closest('[data-unicancel]')) { uni.edit = null; render(); return; }
+    if (el.closest('[data-uniguardar]')) { guardarUni(el.closest('[data-uniguardar]')); return; }
     if (el.closest('[data-percsv]')) { csvPersonas(); return; }
     if (el.closest('[data-appcsv]')) { csvPorApp(); return; }
     if (el.closest('[data-appimp]')) { imprimirPorApp(); return; }
@@ -1090,12 +1263,14 @@
     if (t.matches('[data-psel]')) { fp.sel[t.dataset.psel] = t.checked; return; }
     var k = { pApp: 'app', pPapel: 'papel', pSit: 'sit' }[t.id]; if (k) { fp[k] = t.value; render(); return; }
     var s = { sEstado: 'estado', sApp: 'app' }[t.id]; if (s) { fs0[s] = t.value; render(); return; }
+    if (t.id === 'uVer') { uni.ver = t.value; render(); return; }
+    if (t.id === 'ufK') { uni.edit = { k: t.value, app: null }; render(); return; }
     if (t.id === 'verRev') { verRev = t.checked; render(); return; }
     if (t.id === 'aApp') { fa.app = t.value; render(); return; }
     if (t.id === 'aBajas') { fa.bajas = t.checked; render(); return; }
     var c = { cA: 'a', cApp: 'app', cPapel: 'papel', cUni: 'uni' }[t.id]; if (c) { fc[c] = t.value; if (c === 'a') fc.app = ''; render(); return; }
   });
-  document.addEventListener('input', function (e) { if (e.target.id === 'pQ') { fp.q = e.target.value; clearTimeout(window.__pq); window.__pq = setTimeout(function () { var pos = e.target.selectionStart; render(); var i = $('#pQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) { /* */ } } }, 250); } });
+  document.addEventListener('input', function (e) { if (e.target.id === 'uQ') { uni.q = e.target.value; clearTimeout(window.__uq); window.__uq = setTimeout(function () { var pos = e.target.selectionStart; render(); var i = $('#uQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) { /* */ } } }, 250); return; } if (e.target.id === 'pQ') { fp.q = e.target.value; clearTimeout(window.__pq); window.__pq = setTimeout(function () { var pos = e.target.selectionStart; render(); var i = $('#pQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) { /* */ } } }, 250); } });
   $('#verPie').textContent = 'versión ' + VERSION;
   cargar();
 })();
