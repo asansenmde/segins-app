@@ -102,6 +102,7 @@ async function escenario(verbose) {
   ok(/Solo para el administrador/.test(await texto(p)), tag + 'sin Control total no se abre la consola');
   await c.close();
   ({ c, p, errs } = await abrir(b, 1, { verbose, admin: true }));
+  { const ys = await p.$$eval('#tabs a', a => a.map(x => Math.round(x.getBoundingClientRect().top))); ok(ys.length === 7 && new Set(ys).size <= 2, tag + 'el menú va en horizontal (una o dos filas, no en columna)', ys); }
   ok(/personas con acceso/.test(await texto(p)) && /solicitudes pendientes/.test(await texto(p)), tag + 'resumen con las cifras');
   ok(/Incidentes de seguridad/.test(await texto(p)) && /MESEINS/.test(await texto(p)), tag + 'resumen por aplicación');
   // Ajustes: crear la lista de fichas, solo para el administrador

@@ -89,3 +89,7 @@ Si está en otro sitio, hay que preparar la consola para varios sitios.
 - **⬇ CSV (Excel)** con estas columnas: Aplicación, Papel, Grupo de SharePoint, Persona, Empleo, Unidades, Correo,
   Cuenta, Teléfono y Situación.
 - **🖨 Imprimir / PDF** saca el listado apaisado con «USO OFICIAL».
+
+## 2026-12-29 · 3: menú en horizontal
+
+- Las pestañas van en una fila, como en las demás aplicaciones; antes salían una debajo de otra.

@@ -513,7 +513,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-29 · 2';
+  var VERSION = '2026-12-29 · 3';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -675,7 +675,7 @@
     if (!cargadoEn) return;
     var na = alertas().length, np = sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length;
     $('#tabs').className = 'tabs';
-    $('#tabs').innerHTML = '<div class="fila">' + VISTAS.map(function (v) { var n = v[0] === 'solicitudes' ? np : v[0] === 'alertas' ? na : 0; return '<a data-v="' + v[0] + '" class="' + (vista === v[0] ? 'on' : '') + (n ? ' alerta' : '') + '"><span class="tx">' + v[1] + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>'; }).join('') + '</div>';
+    $('#tabs').innerHTML = VISTAS.map(function (v) { var n = v[0] === 'solicitudes' ? np : v[0] === 'alertas' ? na : 0; return '<a data-v="' + v[0] + '" class="' + (vista === v[0] ? 'on' : '') + (n ? ' alerta' : '') + '"><span class="tx">' + v[1] + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>'; }).join('');
     $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, porapp: vPorApp, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
   }
   function vInicio() {
