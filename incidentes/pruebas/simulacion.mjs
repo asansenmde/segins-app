@@ -18,7 +18,7 @@ let biblioOculta = false;
 let buzonMal = [], enviados = [], correoDenegado = false, listaDesc = '', soloCuentas = false;
 let reciclados = [];
 // 28/12/2026: lista «INCIDENTES RFI» (null = no existe); rfiRoles = permisos copiados; rfiUnidadYo = el usuario es la unidad del nº 1
-let rfiLista = null, rfiRoles = [], rfiUnidadYo = false;
+let rfiLista = null, rfiRoles = [], rfiUnidadYo = false, rolSB = null, conSB = {}, sinCol = {};
 // Responsables de los avisos: null = falta la lista; gruposOcultos = quien tramita no puede ver los integrantes de los grupos
 let respLista = null, gruposOcultos = false, sinDirectorio = false;   // sinDirectorio: como una unidad, no puede buscar cuentas
 const NOMBRE_DE = { 'sur1@et.mde.es': 'SUR UNO', 'sur2@et.mde.es': 'SUR DOS', 'nor1@et.mde.es': 'NOR UNO', 'can1@et.mde.es': 'CAN UNO', 'diacu1@et.mde.es': 'DIACU UNO', 'ige1@et.mde.es': 'IGE UNO', 'admin1@et.mde.es': 'ADMIN UNO' };
@@ -154,6 +154,9 @@ async function prueba(verbose, escenario) {
         return r.fulfill({ status: 204, body: '' });
       }
       if (resto.includes("getbytitle('INCIDENTES DE SEGURIDAD')/breakroleinheritance")) return r.fulfill({ status: 200, json: { d: {} } });
+      if (resto === 'web/roledefinitions') { rolSB = { Id: 1073741930 }; return r.fulfill({ status: 201, json: { d: rolSB } }); }
+      { const rs = resto.match(/getbytitle\('INCIDENTES DE SEGURIDAD'\)\/roleassignments\/(add|remove)roleassignment\(principalid=(5\d\d),roledefid=(\d+)\)/);
+        if (rs) { const nom = Object.keys(rolesInc)[+rs[2] - 500]; if (rs[1] === 'add' && +rs[3] === 1073741930) conSB[nom] = true; if (rs[1] === 'remove') sinCol[nom] = true; return r.fulfill({ json: { d: {} } }); } }
       const ra = resto.match(/getbytitle\('INCIDENTES DE SEGURIDAD'\)\/roleassignments\/addroleassignment\(principalid=(\d+),roledefid=(\d+)\)/);
       if (ra) { const nom = Object.keys(GRUPOS).concat(['INCIDENTES_UNIDADES', 'Propietarios Colaborativo'])[+ra[1] - 1]; rolesInc[nom] = 3; permisosDados.push(nom + ':' + ra[2]); return r.fulfill({ status: 200, json: { d: {} } }); }
       if (soloLectura && resto.includes("getbytitle('INCIDENTES DE SEGURIDAD')/items")) return r.fulfill({ status: 401, json: { error: { message: { value: 'Acceso denegado. No tiene el permiso necesario para realizar esta acción o tener acceso a este recurso.' } } } });
@@ -193,9 +196,10 @@ async function prueba(verbose, escenario) {
     if (gid) return J({ LoginName: 'i:0#.w|et\\usuario' + gid[1] });
     if (resto.startsWith('web/sitegroups?')) return J({ value: Object.keys(GRUPOS).concat(['INCIDENTES_UNIDADES', 'Propietarios Colaborativo']).map((t, i) => ({ Id: i + 1, Title: t })) });
     { const gi = resto.match(/^web\/sitegroups\/getbyname\('([^']+)'\)\?/); if (gi) return J({ Id: Object.keys(GRUPOS).concat(['INCIDENTES_UNIDADES', 'Propietarios Colaborativo']).indexOf(decodeURIComponent(gi[1])) + 1 }); }
+    if (resto.startsWith('web/roledefinitions/getbyname')) return rolSB ? J({ Id: rolSB.Id, Name: 'Colaborar sin eliminar' }) : r.fulfill({ status: 404, body: '' });
     if (resto.startsWith('web/roledefinitions/getbytype(3)')) return J({ Id: 1073741827 });
     { const gt = resto.match(/^web\/roledefinitions\/getbytype\((\d+)\)/); if (gt) return J({ Id: 1073741824 + +gt[1] }); }
-    if (resto.includes("getbytitle('INCIDENTES DE SEGURIDAD')/roleassignments")) return J({ value: Object.keys(rolesInc).map((g, i) => ({ PrincipalId: 500 + i, Member: { Id: 500 + i, Title: g, LoginName: g }, RoleDefinitionBindings: verbose ? { results: [{ RoleTypeKind: rolesInc[g] }] } : [{ RoleTypeKind: rolesInc[g] }] })) });
+    if (resto.includes("getbytitle('INCIDENTES DE SEGURIDAD')/roleassignments")) return J({ value: Object.keys(rolesInc).map((g, i) => ({ PrincipalId: 500 + i, Member: { Id: 500 + i, Title: g, LoginName: g }, RoleDefinitionBindings: (b => verbose ? { results: b } : b)((sinCol[g] ? [] : [{ RoleTypeKind: rolesInc[g] }]).concat(conSB[g] ? [{ RoleTypeKind: 0, Name: 'Colaborar_sin_eliminar', Id: 1073741930 }] : [])) })) });
     if (resto.startsWith("web/sitegroups/getbyname('INCIDENTES_UNIDADES')/users")) return J({ value: unidades });
     if (resto.startsWith("web/lists/getbytitle('SOLICITUDES ACCESO APLICACIONES')")) {
       if (resto.includes('/roleassignments')) return J({ value: [{ PrincipalId: 7, Member: { Id: 7, Title: 'MDEF\\usuarios del dominio', LoginName: 'c:0+.w|s-1-5-21-513' }, RoleDefinitionBindings: verbose ? { results: [{ RoleTypeKind: 3 }] } : [{ RoleTypeKind: 3 }] }] });
@@ -453,6 +457,11 @@ async function prueba(verbose, escenario) {
     console.log(tag, '| en Accesos, constancia del aviso:', (await p.$$eval('[data-sol]', n => n.map(x => (x.textContent.match(/✉[^]*?(?=Dar acceso)/) || ['?'])[0].trim().slice(0, 140)).join(' / '))));
     console.log(tag, '| enlaces de la lista:', await p.$$eval('#vista a[href*="SubNew.aspx"], #vista a[href*="/Lists/"]', n => n.map(x => x.textContent.slice(0, 40) + ' → ' + x.getAttribute('href').replace(/^https:\/\/colabora\.mdef\.es/, '').slice(0, 90)).join(' · ')));
     console.log(tag, '| pestaña:', await p.textContent('#tabs a[data-v=accesos]'), '| pendientes (solo INCIDENTES):', await p.$$eval('[data-sol]', n => n.length), '| grupo propuesto:', await p.$eval('.accGrupo', s => s.value));
+    { conSB = {}; sinCol = {}; rolSB = null; const qb = await p.$('[data-quitarborrar]');
+      if (qb) { await qb.click(); await p.waitForTimeout(3000); }
+      const bien = !!qb && rolSB && conSB.SEGURIDAD_SUIGESUR && sinCol.SEGURIDAD_SUIGESUR && conSB.INCIDENTES_UNIDADES === undefined;
+      console.log(tag, '| «🛡 Que nadie pueda borrar» (Colaborar → Colaborar sin eliminar; Leer no cambia):', bien ? 'bien' : 'MAL', JSON.stringify({ conSB, sinCol })); if (!bien) console.log('HAY FALLOS: quitar borrar');
+      rolesInc.SEGURIDAD_SUIGESUR = 3; conSB = {}; sinCol = {}; }
     posts.length = 0; await p.click('[data-accprueba]'); await p.waitForTimeout(800);
     { const m = correos().pop(); console.log(tag, '| prueba del aviso:', m && m.To.results, '|', m && m.Subject, '|', (await p.textContent('#accPrueba')).replace(/\s+/g, ' ').slice(0, 110)); }
     posts.length = 0; await p.click('[data-accaprobar]'); await p.waitForTimeout(1500);

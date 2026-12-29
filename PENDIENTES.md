@@ -27,7 +27,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
    2026-11-17 · 3, y **abrir cada una una vez con la cuenta del administrador** (deja su cuenta guardada en la descripción
    de la lista de solicitudes; en Accesos sale «✔ guardada»). Probar con alguien sin acceso: le debe llegar el aviso o
    salirle «Falta un paso» con el botón de Outlook.
-   - **28/12/2026 · Incidentes 2026-12-28 · 2**: «✉ Comunicar por correo» según el nivel (SUIGE → unidad y SUIGE; DIACU/IGE → todos) y la valoración de IGE a toda la cadena.
+   - **29/12/2026 · Incidentes 2026-12-29 · 1**: «Colaborar sin eliminar» y botón «🛡 Que nadie pueda borrar» (incidentes y RFI). **Pendiente del usuario:** subir la copia y pulsar «🛡 Que nadie pueda borrar» en Accesos › Preparación.
+- **28/12/2026 · Incidentes 2026-12-28 · 2**: «✉ Comunicar por correo» según el nivel (SUIGE → unidad y SUIGE; DIACU/IGE → todos) y la valoración de IGE a toda la cadena.
 - **28/12/2026 · Incidentes 2026-12-28 · 1**: módulo RFI (Anexo I): la SUIGE pide información a la unidad (14 preguntas básicas genéricas + las suyas), la unidad contesta tipificando cada respuesta, la SUIGE remite a IGE, IGE puede pedir más (la unidad contesta directo a IGE con copia a la SUIGE) y adjuntar documentos siempre; PDF del Anexo I. **Pendiente del usuario:** subir la copia y crear la lista «INCIDENTES RFI» en Accesos › Preparación.
 - **Incidentes 2026-11-20 · 1 (20/11/2026):** al entrar con Control total sale el recuadro de solicitudes pendientes
      (de todas las aplicaciones) y en «Accesos» cada solicitud dice si su aviso salió o por qué no. Subirla y mirar en

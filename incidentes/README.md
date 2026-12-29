@@ -371,3 +371,13 @@ Para pedir más información a la unidad sobre un incidente. La unidad **no ve n
   Queda anotado en el historial del incidente y no cambia su fase.
 - **Valoración de IGE:** el aviso llega ahora a toda la cadena (unidad, SUIGE, DIACU e IGE) con el texto de la
   valoración, para que cada escalón sepa cómo actuar.
+
+## 2026-12-29 · 1: «Colaborar sin eliminar» y «Que nadie pueda borrar»
+
+- Nivel de permiso propio **«Colaborar sin eliminar»**: leer, añadir y modificar, sin borrar elementos ni versiones. Es
+  el mismo que en MESEINS y también se reconoce escrito «Colaborar_sin_eliminar». La aplicación lo da cuando concede
+  permiso: en «Dar Colaborar a los grupos» y en el grupo de DIACU.
+- **Accesos › Preparación › «🛡 Que nadie pueda borrar»**: en la lista de incidentes y en la de RFI cambia «Colaborar»,
+  «Editar» y «Diseñar» por «Colaborar sin eliminar».
+  - No toca el Control total, a los propietarios ni a quien lo pulsa.
+  - Tampoco toca las listas comunes, como la de solicitudes de acceso.

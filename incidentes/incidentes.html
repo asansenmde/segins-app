@@ -327,7 +327,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = '2026-12-28 · 2';
+  var VERSION = '2026-12-29 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -391,7 +391,7 @@
       .then(function (g) {
         return api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }).then(function (l) {
           return l.HasUniqueRoleAssignments ? null : enviarSP(urlLista() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, 'No tienes permiso para cambiar los permisos de la lista');
-        }).then(function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); })
+        }).then(function () { return rolColaborar(); })
           .then(function (rd) { return enviarSP(urlLista() + '/roleassignments/addroleassignment(principalid=' + Number(g.Id) + ',roledefid=' + Number(rd.Id) + ')', {}, 'No tienes permiso para cambiar los permisos de la lista'); });
       })
       .then(leerGrupoDiacu).then(function () { return cargarAccesos(); }).then(function () { toast('Grupo ' + GRUPO_DIACU + ' creado: añade a sus personas'); render(); })
@@ -2574,7 +2574,7 @@
     if (!listasProp.length) return '';
     var ocultas = listasProp.filter(function (l) { return l.Hidden; }).length;
     return '<div class="small" style="margin:6px 0"><b>📋 Listas de la aplicación en «Contenido del sitio»</b> (' + ocultas + ' de ' + listasProp.length + ' ocultas) ' +
-      (ocultas < listasProp.length ? '<button type="button" class="btn" data-listasprop="1|*">Ocultar todas</button> ' : '') + (ocultas ? '<button type="button" class="btn" data-listasprop="0|*">Mostrar todas</button>' : '') +
+      (ocultas < listasProp.length ? '<button type="button" class="btn" data-listasprop="1|*">Ocultar todas</button> ' : '') + ' <button type="button" class="btn" data-quitarborrar="1" title="Lista de incidentes y de RFI: Colaborar pasa a «Colaborar sin eliminar»">🛡 Que nadie pueda borrar</button> ' + (ocultas ? '<button type="button" class="btn" data-listasprop="0|*">Mostrar todas</button>' : '') +
       '<ul style="margin:4px 0;padding-left:18px">' + listasProp.map(function (l) {
         var url = l.RootFolder && l.RootFolder.ServerRelativeUrl ? location.origin + l.RootFolder.ServerRelativeUrl + '/AllItems.aspx' : '';
         return '<li>' + esc(l.Title) + (l.Title === 'SOLICITUDES ACCESO APLICACIONES' ? ' <span class="muted">(común a todas las aplicaciones)</span>' : '') + ' · ' +
@@ -2853,6 +2853,51 @@
   var TODOS_LOGIN = /^c:0\(\.s\|true$|^c:0!\.s\|windows$/i;
   var esTodos = function (m) { return m && (TODOS.test(m.Title || '') || TODOS.test(m.LoginName || '') || TODOS_LOGIN.test(m.LoginName || '')); };
   var PUEDE_ESCRIBIR = [3, 4, 5, 6];  // Colaborar, Diseño, Control total, Editar
+  // 29/12/2026 (como MESEINS): nivel propio «Colaborar sin eliminar» = leer, añadir y modificar sin borrar elementos ni versiones.
+  // Se crea en el sitio si no existe (Colabora lo muestra a veces como «Colaborar_sin_eliminar»); si no se puede, «Colaborar».
+  var ROL_SINBORRAR = 'Colaborar sin eliminar', rolSB = null;
+  var esSinBorrar = function (nm) { return /^colaborar[ _]sin[ _]eliminar$/i.test(String(nm || '').trim()); };
+  var escribe = function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0 || esSinBorrar(b.Name); };
+  function rolColaborar() {
+    if (rolSB) return Promise.resolve(rolSB);
+    var tipo3 = function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); };
+    var porNombre = function (nm) { return api(web + "/_api/web/roledefinitions/getbyname('" + encodeURIComponent(nm) + "')?$select=Id,Name").then(function (x) { return x && x.Id ? x : Promise.reject(); }); };
+    return porNombre(ROL_SINBORRAR).catch(function () { return porNombre('Colaborar_sin_eliminar'); }).catch(function () {
+      return enviarSP(web + '/_api/web/roledefinitions', { __metadata: { type: 'SP.RoleDefinition' }, Name: ROL_SINBORRAR, Description: 'Leer, añadir y modificar elementos, sin eliminarlos (aplicaciones de Colabora)',
+        BasePermissions: { __metadata: { type: 'SP.BasePermissions' }, High: '432', Low: '1011030631' } }, 'No tienes permiso para crear niveles de permiso').then(function (x) { return x && x.Id ? x : tipo3(); }, tipo3);
+    }).then(function (x) { rolSB = { Id: x.Id }; return rolSB; });
+  }
+  // «🛡 Que nadie pueda borrar»: en la lista de incidentes y en la de RFI, quien tenga Colaborar, Editar o Diseñar pasa a
+  // «Colaborar sin eliminar». No se tocan el Control total, los propietarios ni quien lo pulsa. Las listas comunes, tampoco.
+  function quitarBorrar(boton) {
+    var nombres = [pref.lista, RFI_LISTA];
+    if (!window.confirm('En la lista de incidentes y en la de RFI, quien tenga «Colaborar», «Editar» o «Diseñar» pasará a «' + ROL_SINBORRAR + '» (podrá leer, añadir y modificar, pero no borrar). El Control total y los propietarios no cambian. ¿Seguir?')) return;
+    boton.disabled = true; toast('Quitando el permiso de borrar…');
+    var msgP = 'No tienes permiso para cambiar los permisos de la lista', cambios = 0, malas = [];
+    Promise.all([rolColaborar(), api(web + '/_api/web/AssociatedOwnerGroup?$select=Id').catch(function () { return null; })]).then(function (r0) {
+      var rol = r0[0], own = r0[1] && r0[1].Id;
+      return nombres.reduce(function (pr, n) {
+        var u = web + "/_api/web/lists/getbytitle('" + encodeURIComponent(n.replace(/'/g, "''")) + "')";
+        return pr.then(function () { return api(u + '?$select=HasUniqueRoleAssignments'); })
+          .then(function (x) { return x && x.HasUniqueRoleAssignments ? null : enviarSP(u + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, msgP); })
+          .then(function () { return asignaciones(u); })
+          .then(function (ras) {
+            return (ras || []).reduce(function (p2, ra) {
+              var pid = ra.PrincipalId || (ra.Member && ra.Member.Id), bs = lista(ra.RoleDefinitionBindings);
+              var quitar = bs.filter(function (b) { return [3, 4, 6].indexOf(Number(b.RoleTypeKind)) >= 0 && !esSinBorrar(b.Name); });
+              if (!pid || pid === own || (yo && pid === yo.Id) || !quitar.length || bs.some(function (b) { return Number(b.RoleTypeKind) === 5; })) return p2;
+              var idDe = function (b) { return b.Id ? Promise.resolve(b.Id) : api(web + '/_api/web/roledefinitions/getbytype(' + Number(b.RoleTypeKind) + ')?$select=Id').then(function (d) { return d.Id; }); };
+              return p2.then(function () { return bs.some(function (b) { return esSinBorrar(b.Name); }) ? null : enviarSP(u + '/roleassignments/addroleassignment(principalid=' + pid + ',roledefid=' + rol.Id + ')', {}, msgP); })
+                .then(function () { return quitar.reduce(function (p3, b) { return p3.then(function () { return idDe(b).then(function (bid) { return enviarSP(u + '/roleassignments/removeroleassignment(principalid=' + pid + ',roledefid=' + bid + ')', {}, msgP); }); }); }, Promise.resolve()); })
+                .then(function () { cambios++; });
+            }, Promise.resolve());
+          }).catch(function (e) { malas.push(n + ': ' + (e.message || e)); });
+      }, Promise.resolve());
+    }).then(function () {
+      boton.disabled = false; accEstado = ''; if (pref.vista === 'accesos') render();
+      toast(malas.length ? '⚠ No se pudo en: ' + malas.join(' · ') : '✓ Ya nadie puede borrar en la lista de incidentes ni en la de RFI (' + cambios + ' permisos cambiados)');
+    }, function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
+  }
   function asignaciones(url) {
     return todas(url + '/roleassignments?$expand=Member,RoleDefinitionBindings&$select=PrincipalId,Member/Title,Member/LoginName,Member/Id,RoleDefinitionBindings/RoleTypeKind,RoleDefinitionBindings/Name');
   }
@@ -2929,7 +2974,7 @@
   }
   function leerApertura() {
     return Promise.all([api(urlAcc() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlAcc())]).then(function (r) {
-      var a = r[1].find(function (x) { return esTodos(x.Member) && lista(x.RoleDefinitionBindings).some(function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0; }); });
+      var a = r[1].find(function (x) { return esTodos(x.Member) && lista(x.RoleDefinitionBindings).some(escribe); });
       accAbierta = { abierta: !!a, quien: a ? a.Member.Title || a.Member.LoginName : '', propios: !!r[0].HasUniqueRoleAssignments };
     }, function (e) { accAbierta = { abierta: false, error: e.message || String(e) }; });
   }
@@ -2956,7 +3001,7 @@
   // lista de incidentes. Sin él, las unidades acreditadas entran pero Colabora les rechaza el borrador («Acceso denegado»).
   function leerEscritura() {
     return Promise.all([api(urlLista() + '?$select=HasUniqueRoleAssignments').catch(function () { return {}; }), asignaciones(urlLista())]).then(function (r) {
-      var puede = function (x) { return lista(x.RoleDefinitionBindings).some(function (b) { return PUEDE_ESCRIBIR.indexOf(Number(b.RoleTypeKind)) >= 0; }); };
+      var puede = function (x) { return lista(x.RoleDefinitionBindings).some(escribe); };
       var conPermiso = r[1].filter(puede).map(function (x) { return x.Member.Title || x.Member.LoginName; });
       var todos = r[1].some(function (x) { return esTodos(x.Member) && puede(x); });
       var grupos = [ACCESO.grupoBae].concat(accGrupos.filter(function (g) { return /^SEGURIDAD_/i.test(g) || g === GRUPO_DIACU; })).filter(function (g, i, a) { return a.indexOf(g) === i && accGrupos.indexOf(g) >= 0; });
@@ -2980,7 +3025,7 @@
     if (!window.confirm('Se dará el permiso «Colaborar» en la lista «' + pref.lista + '» a: ' + faltan.join(', ') + '. ¿Seguir?')) return;
     boton.disabled = true; toast('Dando permiso para guardar partes…');
     (accEscritura.propios ? Promise.resolve() : enviarSP(urlLista() + '/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=false)', {}, 'No tienes permiso para cambiar los permisos de la lista'))
-      .then(function () { return api(web + '/_api/web/roledefinitions/getbytype(3)?$select=Id'); })
+      .then(function () { return rolColaborar(); })
       .then(function (rd) {
         return faltan.reduce(function (pr, g) {
           return pr.then(function () { return api(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(g) + "')?$select=Id"); })
@@ -3267,6 +3312,7 @@
     var ak = el.closest('[data-accok]');
     if (ak) { var tk = items.find(function (x) { return x.id === dlgId; }); if (tk) accion(tk, ak.dataset.accok, ak, true); return; }
     if (el.closest('[data-rfi]')) { var tr = items.find(function (x) { return x.id === dlgId; }); if (tr) accionRfi(tr, el.closest('[data-rfi]').dataset.rfi, el.closest('[data-rfi]')); return; }
+    if (el.closest('[data-quitarborrar]')) { quitarBorrar(el.closest('[data-quitarborrar]')); return; }
     if (el.closest('[data-rficrear]')) { crearListaRfi(el.closest('[data-rficrear]')); return; }
     if (el.closest('[data-acccancel]')) { var cc = el.closest('.confirma'); if (cc) cc.remove(); Array.prototype.forEach.call(document.querySelectorAll('#detAcc .acciones'), function (x) { x.hidden = false; }); return; }
     var ac = el.closest('[data-acc]');
