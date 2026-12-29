@@ -18,6 +18,7 @@
 | `[MESEINS]` | `meseins/` | Partes de MESEINS (averías y trabajos de los medios electrónicos de seguridad): plazos del contrato, reclamaciones a la empresa (Outlook + oficio PDF con AutoFirma), elevación a IGE (acuerdo marco), estadillo mensual y cumplimiento por empresa (Colabora, sitio de IGE) |
 | `[SUIGESUR]` | `suigesur/` | Centro de Control NLT: obligaciones, entregas y cumplimiento de las unidades de SUIGESUR (Colabora, sitio JSUIGE) |
 | `[CUSTODIA]` | `custodia/` | Custodia de aplicaciones: solo tú ves y gestionas la carpeta de los HTML, también frente a quien tiene Control total (Colabora, sitio JSUIGE) |
+| `[ACCESOS]` | `accesos/` | Consola central de accesos: solicitudes de todas las aplicaciones, ficha de cada persona, altas, bajas, unidades, correos y alertas (Colabora, sitio JSUIGE/aplicaciones) |
 
 Para el desarrollo, las piezas reutilizables y las pruebas están en `SHAREPOINT.md`.
 

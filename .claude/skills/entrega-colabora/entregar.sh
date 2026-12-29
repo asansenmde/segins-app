@@ -8,7 +8,7 @@ set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
 P="${1:?Indica la carpeta del proyecto (meseins, incidentes, vsa…)}"; M="${2:-todo}"
 declare -A VAR=([ceconseg]=CEC_HTML [cesion]=CES_HTML [colabora]=TAREAS_HTML [cuadrante]=CUAD_HTML [custodia]=CUS_HTML
-  [incidentes]=INC_HTML [meseins]=MES_HTML [perdidas]=PER_HTML [permisos]=PERM_HTML [suigesur]=SG_HTML [vsa]=VSA_HTML)
+  [incidentes]=INC_HTML [meseins]=MES_HTML [perdidas]=PER_HTML [permisos]=PERM_HTML [suigesur]=SG_HTML [vsa]=VSA_HTML [accesos]=ACC_HTML)
 SIM="$P/pruebas/simulacion.mjs"; [ -f "$SIM" ] || { echo "No existe $SIM"; exit 2; }
 OUT="${TMPDIR:-/tmp}/entrega-$P"; mkdir -p "$OUT"
 resumen() { local f=$1; echo "── $(basename "$f" .txt): $(grep -c '✔' "$f") ✔ · $(grep -c '✘' "$f") ✘ · $(grep -E 'TODO BIEN|HAY FALLOS' "$f" | tail -1)"; grep '✘' "$f" | head -8 | cut -c1-300; grep -m3 -E 'Error|Timeout' "$f" | cut -c1-300; }
