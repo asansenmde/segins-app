@@ -140,3 +140,13 @@ reales que todo encaja.
 - Cuando las listas de SUIGESUR tienen unidades, la consola las usa para los nombres y para asignar unidades a las
   personas: solo ofrece las activas, y las de baja salen marcadas «(de baja)».
 - Incidentes ya lee estas listas. Las demás aplicaciones siguen con las de IGE hasta pasarlas.
+
+## 2026-12-30 · 3: la ficha de personal va en SUIGESUR
+
+- La lista «PERSONAL APLICACIONES» se crea y se usa en `/et/SUIGESUR/colaborativo`, como las unidades. Ya no va en
+  IGE. Tiene permisos solo para ti y los propietarios de ese sitio.
+- Cada sitio numera a las personas a su manera, así que la ficha lleva también la **CUENTA** (et\usuario). Por ella, o
+  por el correo, se empareja con los grupos, las solicitudes y USUARIOS UNIDADES del sitio de las aplicaciones.
+- Las fichas de personas que ya no están en ningún grupo (por ejemplo, las de baja) siguen saliendo. Al darles accesos
+  o unidades, la consola las busca en el sitio de IGE.
+- Si queda la lista antigua en IGE, Ajustes ofrece «⇢ Trasladar sus fichas a SUIGESUR», que copia sin borrar.

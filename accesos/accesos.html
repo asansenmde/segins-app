@@ -515,7 +515,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-30 · 2';
+  var VERSION = '2026-12-30 · 3';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -530,7 +530,12 @@
   var G_IGE = 'SEGURIDAD_IGE';
   var gSuige = function (s) { return 'SEGURIDAD_' + (s === 'SECOORCEN' ? 'SECORCEN' : s); };
   var SOL_LISTA = 'SOLICITUDES ACCESO APLICACIONES', UU_LISTA = 'USUARIOS UNIDADES', PER_LISTA = 'PERSONAL APLICACIONES';
-  var COLS_PER = [['Persona', 'User', 'Persona'], ['EMPLEO', 'Text', 'Empleo'], ['TELEFONO', 'Text', 'Teléfono'], ['CORREO', 'Text', 'Correo'], ['UNIDADTXT', 'Text', 'Unidad (texto)'],
+  // 30/12/2026: la ficha de cada persona va en SUIGESUR, no en IGE. Cada sitio numera a las personas a su manera, así que
+  // la ficha lleva también la CUENTA (et\usuario) y por ella se empareja con los grupos y solicitudes del sitio de IGE.
+  var PER_SITIO = '/et/SUIGESUR/colaborativo', perWeb = location.origin + PER_SITIO;
+  var urlPer = function () { return perWeb + "/_api/web/lists/getbytitle('" + encodeURIComponent(PER_LISTA) + "')"; };
+  var claveCuenta = function (lg) { return String(lg || '').toLowerCase().split('|').pop(); };
+  var COLS_PER = [['Persona', 'User', 'Persona'], ['CUENTA', 'Text', 'Cuenta (et\\usuario)'], ['EMPLEO', 'Text', 'Empleo'], ['TELEFONO', 'Text', 'Teléfono'], ['CORREO', 'Text', 'Correo'], ['UNIDADTXT', 'Text', 'Unidad (texto)'],
     ['SITUACION', 'Text', 'Situación (ALTA / BAJA)'], ['FECHAALTA', 'DateTime', 'Alta'], ['FECHABAJA', 'DateTime', 'Baja'], ['MOTIVOBAJA', 'Note', 'Motivo de la baja'],
     ['OBSERVACIONES', 'Note', 'Observaciones'], ['HISTORIALP', 'Note', 'Historial']];
   var COL_REV = ['ALERTASREV', 'Note', 'Alertas revisadas'], hayRev = false;
@@ -612,13 +617,13 @@
   }
   function cargarFichas() {
     fichas = {};
-    return api(urlDe(PER_LISTA) + '?$select=Id,ListItemEntityTypeFullName,HasUniqueRoleAssignments').then(function (l) { perInfo = l;
-      return todas(urlDe(PER_LISTA) + '/fields?$select=InternalName&$top=500').then(function (fs) {
+    return api(urlPer() + '?$select=Id,ListItemEntityTypeFullName,HasUniqueRoleAssignments').then(function (l) { perInfo = l;
+      return todas(urlPer() + '/fields?$select=InternalName&$top=500').then(function (fs) {
         var n = fs.map(function (f) { return f.InternalName; }); perFaltan = COLS_PER.filter(function (c) { return n.indexOf(c[0]) < 0; }); hayRev = n.indexOf(COL_REV[0]) >= 0;
         if (perFaltan.length) return [];
-        return todas(urlDe(PER_LISTA) + '/items?$top=5000&$select=Id,Modified,' + COLS_PER.filter(function (c) { return c[1] !== 'User'; }).map(function (c) { return c[0]; }).concat(hayRev ? [COL_REV[0]] : []).join(',') + ',Persona/Id,Persona/Title,Persona/EMail&$expand=Persona');
+        return todas(urlPer() + '/items?$top=5000&$select=Id,Modified,' + COLS_PER.filter(function (c) { return c[1] !== 'User'; }).map(function (c) { return c[0]; }).concat(hayRev ? [COL_REV[0]] : []).join(',') + ',Persona/Id,Persona/Title,Persona/EMail&$expand=Persona');
       });
-    }).then(function (l) { (l || []).forEach(function (x) { if (x.Persona && x.Persona.Id) fichas[x.Persona.Id] = { id: x.Id, modificado: x.Modified, empleo: x.EMPLEO || '', tel: x.TELEFONO || '', correo: x.CORREO || '', unidadTxt: x.UNIDADTXT || '',
+    }).then(function (l) { (l || []).forEach(function (x) { var k = claveCuenta(x.CUENTA) || ('m:' + String(x.CORREO || (x.Persona && x.Persona.EMail) || '').toLowerCase()); if (k && k !== 'm:') fichas[k] = { id: x.Id, cuenta: x.CUENTA || '', modificado: x.Modified, empleo: x.EMPLEO || '', tel: x.TELEFONO || '', correo: x.CORREO || '', unidadTxt: x.UNIDADTXT || '',
       situacion: x.SITUACION || 'ALTA', fAlta: x.FECHAALTA || '', fBaja: x.FECHABAJA || '', motivoBaja: x.MOTIVOBAJA || '', obs: x.OBSERVACIONES || '', hist: x.HISTORIALP || '', rev: x.ALERTASREV || '', p: persona(x.Persona) }; }); },
       function () { perInfo = null; perFaltan = COLS_PER.slice(); });
   }
@@ -639,8 +644,10 @@
     var p = function (u) { if (!u || !u.Id) return null; var x = personas[u.Id] = personas[u.Id] || { Id: u.Id, Title: u.Title || '', Email: u.Email || u.EMail || '', LoginName: u.LoginName || '', grupos: [], sols: [], unidades: [] }; if (!x.Email && (u.Email || u.EMail)) x.Email = u.Email || u.EMail; if (!x.LoginName && u.LoginName) x.LoginName = u.LoginName; if (!x.Title && u.Title) x.Title = u.Title; return x; };
     Object.keys(grupos).forEach(function (g) { grupos[g].users.forEach(function (u) { if (u.PrincipalType === 4 || /^c:0/.test(u.LoginName || '')) return; var x = p(u); if (x && x.grupos.indexOf(g) < 0) x.grupos.push(g); }); });
     Object.keys(uu).forEach(function (id) { var x = p(uu[id].p); if (x) x.unidades = uu[id].ids.slice(); });
-    Object.keys(fichas).forEach(function (id) { var x = p(fichas[id].p); if (x) x.ficha = fichas[id]; });
     sols.forEach(function (s) { var x = p(s.sol); if (x) { x.sols.push(s); if (!x.Email && s.correo) x.Email = s.correo; } });
+    var usadas = {};
+    Object.keys(personas).forEach(function (k) { var x = personas[k], c1 = claveCuenta(x.LoginName), c2 = 'm:' + String(x.Email || '').toLowerCase(); var f = (c1 && fichas[c1]) || (x.Email && fichas[c2]); if (f) { x.ficha = f; usadas[f.id] = 1; } });
+    Object.keys(fichas).forEach(function (k) { var f = fichas[k]; if (usadas[f.id] || !f.p) return; personas['f' + f.id] = { Id: 'f' + f.id, Title: f.p.Title, Email: f.correo || f.p.Email, LoginName: f.cuenta, grupos: [], sols: [], unidades: [], ficha: f }; });
     Object.keys(personas).forEach(function (k) { var x = personas[k]; apuntarPersona(x); x.empleo = (x.ficha && x.ficha.empleo) || (x.sols[0] && x.sols[0].empleo) || ''; x.tel = (x.ficha && x.ficha.tel) || (x.sols[0] && x.sols[0].tel) || ''; x.baja = !!(x.ficha && x.ficha.situacion === 'BAJA'); });
   }
   // Aplicaciones y papel de una persona
@@ -683,7 +690,7 @@
     var x = personas[a.per]; if (!x) return;
     if (!perInfo || perFaltan.length) { toast('Antes crea la lista «' + PER_LISTA + '» en Ajustes.'); return; }
     boton.disabled = true;
-    (hayRev ? Promise.resolve() : enviarSP(urlDe(PER_LISTA) + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="Note" Name="' + COL_REV[0] + '" StaticName="' + COL_REV[0] + '" DisplayName="' + COL_REV[2] + '" NumLines="6" RichText="FALSE" />', Options: 24 } }, 'No tienes permiso para crear columnas').then(function () { hayRev = true; }))
+    (hayRev ? Promise.resolve() : enviarSP(urlPer() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="Note" Name="' + COL_REV[0] + '" StaticName="' + COL_REV[0] + '" DisplayName="' + COL_REV[2] + '" NumLines="6" RichText="FALSE" />', Options: 24 } }, 'No tienes permiso para crear columnas').then(function () { hayRev = true; }))
       .then(function () { var ln = a.k.replace(/[|\n]/g, ' ') + '|' + new Date().toISOString() + '|' + yo.Title; return guardarFicha(x, { ALERTASREV: ((x.ficha && x.ficha.rev) ? x.ficha.rev + '\n' : '') + ln }, 'ALERTA REVISADA: ' + a.t); })
       .then(recargar).then(function () { toast('✓ Alerta revisada: ' + a.t); })
       .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
@@ -757,7 +764,11 @@
       .catch(function (e) { boton.disabled = false; msg('error', 'No se pudo completar: ' + esc(e.message || e)); });
   }
   // --- Grupos, unidades y ficha ---
-  function loginDePersona(x) { return x.LoginName ? Promise.resolve(x.LoginName) : api(web + '/_api/web/getuserbyid(' + x.Id + ')?$select=LoginName').then(function (u) { x.LoginName = u.LoginName; return u.LoginName; }); }
+  function idEnIge(x) {
+    if (typeof x.Id === 'number') return Promise.resolve(x.Id);
+    return enviarSP(web + '/_api/web/ensureuser', { logonName: x.LoginName || x.Email }, 'No se encontró a la persona en el sitio de las aplicaciones').then(function (u) { x.jId = u.Id; return u.Id; });
+  }
+  function loginDePersona(x) { return x.LoginName ? Promise.resolve(x.LoginName) : api(web + '/_api/web/getuserbyid(' + Number(x.Id) + ')?$select=LoginName').then(function (u) { x.LoginName = u.LoginName; return u.LoginName; }); }
   function entrarGrupo(x, g) {
     if (x.grupos.indexOf(g) >= 0) return Promise.resolve();
     return loginDePersona(x).then(function (lg) { return enviarSP(web + "/_api/web/sitegroups/getbyname('" + encodeURIComponent(g.replace(/'/g, "''")) + "')/users", { __metadata: { type: 'SP.User' }, LoginName: lg }, 'No tienes permiso para añadir personas al grupo ' + g); })
@@ -772,18 +783,22 @@
     if (!uuInfo) return Promise.reject(new Error('Falta la lista común «' + UU_LISTA + '» (se crea desde una aplicación, en Accesos)'));
     var c = { __metadata: { type: uuInfo.ListItemEntityTypeFullName }, UNIDADESM3N: ids.join(';'), NOMBRESM3N: ids.map(nomUni).join('; ') }, f = uu[x.Id];
     return (f ? enviarSP(urlDe(UU_LISTA) + '/items(' + f.id + ')', c, 'No tienes permiso para modificar ' + UU_LISTA, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' }) :
-      enviarSP(urlDe(UU_LISTA) + '/items', Object.assign({ Title: x.Title, PersonaId: x.Id }, c), 'No tienes permiso para escribir en ' + UU_LISTA)).then(function (r) {
+      idEnIge(x).then(function (jid) { return enviarSP(urlDe(UU_LISTA) + '/items', Object.assign({ Title: x.Title, PersonaId: jid }, c), 'No tienes permiso para escribir en ' + UU_LISTA); })).then(function (r) {
       uu[x.Id] = { id: f ? f.id : r && r.Id, ids: ids.slice(), nombres: c.NOMBRESM3N, p: x }; x.unidades = ids.slice();
     });
   }
   function guardarFicha(x, campos, nota) {
     if (!perInfo || perFaltan.length) return Promise.reject(new Error('Falta la lista «' + PER_LISTA + '» (Ajustes)'));
-    var f = fichas[x.Id], c = { __metadata: { type: perInfo.ListItemEntityTypeFullName } };
+    var f = x.ficha, c = { __metadata: { type: perInfo.ListItemEntityTypeFullName } };
     Object.keys(campos).forEach(function (k) { if (campos[k] !== undefined) c[k] = campos[k]; });
-    if (!f) return enviarSP(urlDe(PER_LISTA) + '/items', Object.assign({ Title: x.Title, PersonaId: x.Id, SITUACION: 'ALTA', HISTORIALP: anotacion(nota || 'FICHA CREADA') }, c), 'No tienes permiso para escribir en ' + PER_LISTA);
-    return fetch(urlDe(PER_LISTA) + '/items(' + f.id + ')?$select=Id,HISTORIALP', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!f) return loginDePersona(x).catch(function () { return x.Email; }).then(function (lg) {
+      return enviarSP(perWeb + '/_api/web/ensureuser', { logonName: lg || x.Email }, 'No se encontró a la persona en el sitio de SUIGESUR').then(function (u) {
+        return enviarSP(urlPer() + '/items', Object.assign({ Title: x.Title, PersonaId: u.Id, CUENTA: lg || '', SITUACION: 'ALTA', HISTORIALP: anotacion(nota || 'FICHA CREADA') }, c), 'No tienes permiso para escribir en ' + PER_LISTA);
+      });
+    });
+    return fetch(urlPer() + '/items(' + f.id + ')?$select=Id,HISTORIALP', { credentials: 'same-origin', headers: { Accept: 'application/json;odata=verbose' } }).then(function (r) { return r.json(); }).then(function (d) {
       d = d.d || d; c.HISTORIALP = (d.HISTORIALP ? d.HISTORIALP + '\n' : '') + anotacion(nota || 'Ficha modificada');
-      return enviarSP(urlDe(PER_LISTA) + '/items(' + f.id + ')', c, 'No tienes permiso para modificar ' + PER_LISTA, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': (d.__metadata && d.__metadata.etag) || '*' });
+      return enviarSP(urlPer() + '/items(' + f.id + ')', c, 'No tienes permiso para modificar ' + PER_LISTA, { 'X-HTTP-Method': 'MERGE', 'IF-MATCH': (d.__metadata && d.__metadata.etag) || '*' });
     });
   }
   function recargar() { return Promise.all([cargarGrupos(), cargarSols(), cargarUU(), cargarFichas()]).then(function () { consolidar(); cargadoEn = new Date(); $('#estadoCarga').textContent = resumenCarga(); render(); if (perAbierta) abrirPer(perAbierta); }); }
@@ -1189,12 +1204,36 @@
       }).join('') : '<div class="card vacio">✔ Sin alertas' + (nRev ? ' pendientes (' + nRev + ' revisadas)' : '') + '.</div>');
   }
   // --- Ajustes ---
+  // Traslado de las fichas de la lista antigua (en IGE) a la de SUIGESUR
+  var perVieja = null;
+  function leerPerVieja() { return api(urlDe(PER_LISTA) + '?$select=Id,ItemCount').then(function (l) { perVieja = l; }, function () { perVieja = false; }); }
+  function trasladarFichas(boton) {
+    if (!perInfo || perFaltan.length) { toast('Antes crea la lista en SUIGESUR.'); return; }
+    if (!window.confirm('Se copiarán a ' + PER_SITIO + ' las fichas de la lista «' + PER_LISTA + '» de ' + SITIO_APPS + ' (no se borra nada). ¿Seguir?')) return;
+    boton.disabled = true; var n = 0;
+    var cols = COLS_PER.filter(function (c) { return c[1] !== 'User' && c[0] !== 'CUENTA'; }).map(function (c) { return c[0]; });
+    todas(urlDe(PER_LISTA) + '/items?$top=5000&$select=Id,' + cols.join(',') + ',Persona/Id,Persona/Title,Persona/EMail,Persona/Name&$expand=Persona').then(function (l) {
+      return l.reduce(function (p0, x) { return p0.then(function () {
+        var lg = x.Persona && (x.Persona.Name || x.Persona.EMail); if (!lg) return null;
+        var k = claveCuenta(x.Persona.Name); if (k && fichas[k]) return null;   // ya está
+        return enviarSP(perWeb + '/_api/web/ensureuser', { logonName: lg }, 'No se encontró a la persona en SUIGESUR').then(function (u) {
+          var c = { __metadata: { type: perInfo.ListItemEntityTypeFullName }, Title: x.Persona.Title || '', PersonaId: u.Id, CUENTA: x.Persona.Name || '' };
+          cols.forEach(function (k2) { if (x[k2] != null) c[k2] = x[k2]; });
+          c.HISTORIALP = (x.HISTORIALP ? x.HISTORIALP + '\n' : '') + anotacion('FICHA TRASLADADA de ' + SITIO_APPS + ' a ' + PER_SITIO);
+          return enviarSP(urlPer() + '/items', c, 'No tienes permiso para escribir en ' + PER_LISTA).then(function () { n++; });
+        }).catch(function () {});
+      }); }, Promise.resolve());
+    }).then(recargar).then(function () { toast('✓ ' + n + ' fichas trasladadas a SUIGESUR. Comprueba y después borra a mano la lista antigua de IGE.'); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
+  }
   function vAjustes() {
+    if (perVieja === null) { leerPerVieja().then(render); }
     var sinFicha = Object.keys(personas).filter(function (k) { return !personas[k].ficha && personas[k].grupos.length; }).length;
     return '<div class="card"><h3 style="margin-top:0">⚙ Listas</h3>' +
       '<p class="small">' + (solInfo ? '✔' : '✕') + ' «' + esc(SOL_LISTA) + '» (común; la crean las aplicaciones) · ' + (uuInfo ? '✔' : '✕') + ' «' + esc(UU_LISTA) + '» (común)</p>' +
-      '<p class="small">' + (perInfo && !perFaltan.length ? '✔ «' + esc(PER_LISTA) + '»' + (perInfo.HasUniqueRoleAssignments ? ' <span class="badge f5">🔒 solo tú y los propietarios</span>' : ' <span class="badge f6">⚠ hereda los permisos del sitio</span> <button data-perproteger="1">🔒 Dejarla solo para mí</button>') :
+      '<p class="small">Ficha de personal en <b>' + esc(PER_SITIO) + '</b>: ' + (perInfo && !perFaltan.length ? '✔ «' + esc(PER_LISTA) + '»' + (perInfo.HasUniqueRoleAssignments ? ' <span class="badge f5">🔒 solo tú y los propietarios</span>' : ' <span class="badge f6">⚠ hereda los permisos del sitio</span> <button data-perproteger="1">🔒 Dejarla solo para mí</button>') :
         '✕ ' + (perInfo ? 'A «' + esc(PER_LISTA) + '» le faltan ' + perFaltan.length + ' columnas. ' : 'Falta la lista «' + esc(PER_LISTA) + '» con la ficha de cada persona. ') + '<button class="prim" data-percrear="1">' + (perInfo ? 'Crearlas' : 'Crear la lista (solo para ti)') + '</button>') + '</p>' +
+      (perVieja && perInfo && !perFaltan.length ? '<p class="small">⚠ Queda la lista antigua «' + esc(PER_LISTA) + '» en ' + esc(SITIO_APPS) + ' (' + (perVieja.ItemCount || 0) + ' fichas). <button data-pertrasladar="1">⇢ Trasladar sus fichas a SUIGESUR</button> Después bórrala a mano en SharePoint.</p>' : '') +
       (perInfo && !perFaltan.length && sinFicha ? '<p class="small">' + sinFicha + ' personas con acceso aún no tienen ficha. <button data-perrellenar="1">Crear sus fichas con los datos de sus solicitudes</button></p>' : '') + '</div>' +
       '<div class="card"><h3 style="margin-top:0">Aplicaciones que gestiona la consola</h3><p class="small muted">Sitio: ' + esc(SITIO_APPS) + '. Para añadir otra aplicación (Permisos, Cuadrante, META, PSIT…) hay que añadir su fila a la consola.</p><div class="tabla"><table class="t small"><tr><th>Aplicación</th><th>Unidades</th><th>DIACU</th><th>Otros</th><th>Solicitudes como</th></tr>' +
       APPS.map(function (a) { return '<tr><td>' + esc(a.n) + '</td><td>' + esc(a.bae) + (grupos[a.bae] ? '' : ' ✕') + '</td><td>' + esc(a.diacu) + (grupos[a.diacu] ? '' : ' (no existe: hace de DIACU ' + G_IGE + ')') + '</td><td>' + esc((a.extra || []).map(function (e) { return e[0]; }).join(', ')) + '</td><td>' + esc(a.sol.join(', ') || '(las de Incidentes)') + '</td></tr>'; }).join('') + '</table></div></div>';
@@ -1202,22 +1241,22 @@
   function crearListaPer(boton) {
     var msgP = 'No tienes permiso para crear la lista';
     boton.disabled = true; toast('Creando «' + PER_LISTA + '»…');
-    (perInfo ? Promise.resolve() : enviarSP(web + '/_api/web/lists', { __metadata: { type: 'SP.List' }, Title: PER_LISTA, BaseTemplate: 100, Description: 'Ficha de cada persona de las aplicaciones de seguridad (consola central de accesos)' }, msgP))
-      .then(function () { return todas(urlDe(PER_LISTA) + '/fields?$select=InternalName&$top=500'); })
+    (perInfo ? Promise.resolve() : enviarSP(perWeb + '/_api/web/lists', { __metadata: { type: 'SP.List' }, Title: PER_LISTA, BaseTemplate: 100, Description: 'Ficha de cada persona de las aplicaciones de seguridad (consola central de accesos)' }, msgP))
+      .then(function () { return todas(urlPer() + '/fields?$select=InternalName&$top=500'); })
       .then(function (fs) { var n = fs.map(function (f) { return f.InternalName; });
         return COLS_PER.filter(function (c) { return n.indexOf(c[0]) < 0; }).reduce(function (p, c) { return p.then(function () {
-          return enviarSP(urlDe(PER_LISTA) + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : c[1] === 'User' ? ' UserSelectionMode="PeopleOnly"' : '') + ' />', Options: 24 } }, msgP); }); }, Promise.resolve()); })
+          return enviarSP(urlPer() + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="' + c[1] + '" Name="' + c[0] + '" StaticName="' + c[0] + '" DisplayName="' + c[2] + '"' + (c[1] === 'Note' ? ' NumLines="6" RichText="FALSE"' : c[1] === 'User' ? ' UserSelectionMode="PeopleOnly"' : '') + ' />', Options: 24 } }, msgP); }); }, Promise.resolve()); })
       .then(function () { return perInfo && perInfo.HasUniqueRoleAssignments ? null : protegerPer(); })
       .then(recargar).then(function () { toast('✓ Lista «' + PER_LISTA + '» preparada (solo para ti y los propietarios)'); })
       .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
   }
   // Solo tú (y los propietarios del sitio): contiene datos personales
   function protegerPer() {
-    var u = urlDe(PER_LISTA), msgP = 'No tienes permiso para cambiar los permisos de la lista';
-    return Promise.all([api(web + '/_api/web/roledefinitions/getbytype(5)?$select=Id'), api(web + '/_api/web/AssociatedOwnerGroup?$select=Id').catch(function () { return null; })]).then(function (r) {
-      var fc0 = r[0].Id, own = r[1] && r[1].Id;
+    var u = urlPer(), msgP = 'No tienes permiso para cambiar los permisos de la lista';
+    return Promise.all([api(perWeb + '/_api/web/roledefinitions/getbytype(5)?$select=Id'), api(perWeb + '/_api/web/AssociatedOwnerGroup?$select=Id').catch(function () { return null; }), enviarSP(perWeb + '/_api/web/ensureuser', { logonName: yo.LoginName }, 'sin permiso').catch(function () { return { Id: yo.Id }; })]).then(function (r) {
+      var fc0 = r[0].Id, own = r[1] && r[1].Id, yoAqui = r[2] && r[2].Id;
       return enviarSP(u + '/breakroleinheritance(copyRoleAssignments=false,clearSubscopes=true)', {}, msgP)
-        .then(function () { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + yo.Id + ',roledefid=' + fc0 + ')', {}, msgP).catch(function () {}); })
+        .then(function () { return enviarSP(u + '/roleassignments/addroleassignment(principalid=' + yoAqui + ',roledefid=' + fc0 + ')', {}, msgP).catch(function () {}); })
         .then(function () { return own ? enviarSP(u + '/roleassignments/addroleassignment(principalid=' + own + ',roledefid=' + fc0 + ')', {}, msgP).catch(function () {}) : null; });
     });
   }
@@ -1236,7 +1275,7 @@
     if ((x = el.closest('[data-ir]'))) { vista = x.dataset.ir; render(); return; }
     if (el.closest('[data-irsol]')) { vista = 'solicitudes'; render(); return; }
     if (el.closest('[data-cerrar]')) { $('#dlg').close(); perAbierta = null; return; }
-    if ((x = el.closest('[data-per]'))) { e.preventDefault(); abrirPer(Number(x.dataset.per)); return; }
+    if ((x = el.closest('[data-per]'))) { e.preventDefault(); abrirPer(/^\d+$/.test(x.dataset.per) ? Number(x.dataset.per) : x.dataset.per); return; }
     if ((x = el.closest('[data-solok]'))) { resolverSol(Number(x.dataset.solok), true, x); return; }
     if ((x = el.closest('[data-solno]'))) { resolverSol(Number(x.dataset.solno), false, x); return; }
     if (el.closest('[data-faccesos]')) { guardarAccesos(el.closest('[data-faccesos]')); return; }
@@ -1266,6 +1305,7 @@
     if (el.closest('[data-cenviar]')) { correoMasivo(el.closest('[data-cenviar]')); return; }
     if (el.closest('[data-percrear]')) { crearListaPer(el.closest('[data-percrear]')); return; }
     if (el.closest('[data-perproteger]')) { var bp = el.closest('[data-perproteger]'); bp.disabled = true; protegerPer().then(recargar).then(function () { toast('✓ Lista protegida'); }, function (er) { bp.disabled = false; toast(er.message || er); }); return; }
+    if (el.closest('[data-pertrasladar]')) { trasladarFichas(el.closest('[data-pertrasladar]')); return; }
     if (el.closest('[data-perrellenar]')) { rellenarFichas(el.closest('[data-perrellenar]')); return; }
     if (el.id === 'recargar') { recargar(); return; }
   });

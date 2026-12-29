@@ -35,7 +35,9 @@ function servidor() {
     M2N: { items: [{ Id: 1, Title: 'SUIGESUR', ID_M1NId: 1 }, { Id: 2, Title: 'SUIGENOR', ID_M1NId: 1 }] },
     M3N: { items: [{ Id: 1, Title: 'ACUARTELAMIENTO X', M2NId: 1, M1NId: 1 }, { Id: 2, Title: 'BASE NORTE', M2NId: 2, M1NId: 1 }, { Id: 5, Title: 'Base Norte', M2NId: 2, M1NId: 1 }] }
   };
-  L2 = {};   // sitio de SUIGESUR: aún sin las listas de unidades
+  L2 = {};   // sitio de SUIGESUR: aún sin las listas de unidades ni la ficha de personal
+  // Lista antigua de fichas en IGE (versiones anteriores): se traslada a SUIGESUR
+  L['PERSONAL APLICACIONES'] = { items: [{ Id: 1, Title: 'ANALISTA IGE', Persona: pers(30), EMPLEO: 'COMANDANTE', SITUACION: 'ALTA', HISTORIALP: 'alta antigua' }], n: 1, campos: ['Persona', 'EMPLEO'] };
   correos = []; posts = []; roles = [];
 }
 const lista = n => L[n];
@@ -114,8 +116,12 @@ async function escenario(verbose) {
   await tab(p, 'ajustes');
   ok(/Falta la lista «PERSONAL APLICACIONES»/.test(await texto(p)), tag + 'Ajustes avisa de que falta la lista de fichas');
   await p.click('[data-percrear]'); await p.waitForTimeout(2500);
-  const LP = L['PERSONAL APLICACIONES'];
-  ok(LP && LP.campos.length === 11 && LP.unica && LP.copia === false && roles.some(x => x[0] === 'PERSONAL APLICACIONES' && x[1] === 1 && x[2] === 1073741829) && roles.some(x => x[1] === 99), tag + 'crea «PERSONAL APLICACIONES» con sus columnas, solo para ti y los propietarios', { c: LP && LP.campos, roles });
+  const LP = L2['PERSONAL APLICACIONES'];
+  ok(LP && LP.campos.length === 12 && LP.unica && LP.copia === false && roles.some(x => x[0] === 'PERSONAL APLICACIONES' && x[1] === 1 && x[2] === 1073741829) && roles.some(x => x[1] === 99), tag + 'crea «PERSONAL APLICACIONES» con sus columnas, solo para ti y los propietarios', { c: LP && LP.campos, roles });
+  ok(LP && !L['PERSONAL APLICACIONES'].campos.includes('CUENTA'), tag + 'la ficha de personal se crea en SUIGESUR, no en IGE');
+  ok(/Queda la lista antigua «PERSONAL APLICACIONES»/.test(await texto(p)), tag + 'avisa de la lista antigua en IGE');
+  await p.click('[data-pertrasladar]'); await p.waitForTimeout(2500);
+  ok(LP.items.some(x => x.Persona && x.Persona.Id === 30 && x.EMPLEO === 'COMANDANTE' && /FICHA TRASLADADA/.test(x.HISTORIALP || '')), tag + 'traslada las fichas de IGE a SUIGESUR', LP.items);
   await p.click('[data-perrellenar]'); await p.waitForTimeout(2500);
   ok(LP.items.length >= 4 && LP.items.some(x => x.Persona && x.Persona.Id === 10 && x.EMPLEO === 'TENIENTE'), tag + 'crea las fichas de quien ya tiene acceso con los datos de sus solicitudes', LP.items.map(x => [x.Title, x.EMPLEO]));
   // Solicitudes
@@ -186,8 +192,8 @@ async function escenario(verbose) {
   ok(/Es de unidad pero no tiene unidad asignada/.test(await texto(p)) && /COMPAÑERO X/.test(await texto(p)), tag + 'alertas: de unidad sin unidad asignada', (await texto(p)).slice(0, 300));
   { const card = p.locator('.card', { hasText: 'Es de unidad pero no tiene unidad asignada' }).filter({ hasText: 'COMPAÑERO X' }).first();
     await card.locator('[data-alrev]').click(); await p.waitForTimeout(2500);
-    const f11 = L['PERSONAL APLICACIONES'].items.find(x => x.Persona && x.Persona.Id === 11);
-    ok(!/COMPAÑERO X/.test(await texto(p)) && L['PERSONAL APLICACIONES'].campos.includes('ALERTASREV') && /^sinunidad:COMPAÑERO X\|/.test(f11.ALERTASREV || '') && /ALERTA REVISADA/.test(f11.HISTORIALP || ''), tag + '«✔ Revisado» quita la alerta y lo anota en su ficha', f11); }
+    const f11 = L2['PERSONAL APLICACIONES'].items.find(x => x.Persona && x.Persona.Id === 11);
+    ok(!/COMPAÑERO X/.test(await texto(p)) && L2['PERSONAL APLICACIONES'].campos.includes('ALERTASREV') && /^sinunidad:COMPAÑERO X\|/.test(f11.ALERTASREV || '') && /ALERTA REVISADA/.test(f11.HISTORIALP || ''), tag + '«✔ Revisado» quita la alerta y lo anota en su ficha', f11); }
   await p.check('#verRev'); await p.waitForTimeout(400);
   ok(/COMPAÑERO X/.test(await texto(p)) && /Revisada el/.test(await texto(p)), tag + 'se pueden volver a ver las revisadas (con quién y cuándo)');
   await p.uncheck('#verRev'); await p.waitForTimeout(300);
