@@ -78,3 +78,14 @@ Si está en otro sitio, hay que preparar la consola para varios sitios.
 - `PERSONAL APLICACIONES`: nueva, de la consola. Columnas: Persona, EMPLEO, TELEFONO, CORREO, UNIDADTXT, SITUACION,
   FECHAALTA, FECHABAJA, MOTIVOBAJA, OBSERVACIONES e HISTORIALP.
 - `M2N` y `M3N`: para los nombres de las unidades y su SUIGE.
+
+## 2026-12-29 · 2: pestaña «🧩 Por aplicación»
+
+- Eliges una aplicación, o todas, y para cada una ves sus grupos de SharePoint con las personas que hay en cada uno:
+  unidad, DIACU propio, SINTSEG y cada SUIGE (comunes), e IGE (común; hace también de DIACU si la aplicación no tiene DIACU
+  propio).
+- Cada fila lleva la persona (con enlace a su ficha), el empleo, las unidades, el correo y la situación. Se puede
+  incluir a quien está de baja.
+- **⬇ CSV (Excel)** con estas columnas: Aplicación, Papel, Grupo de SharePoint, Persona, Empleo, Unidades, Correo,
+  Cuenta, Teléfono y Situación.
+- **🖨 Imprimir / PDF** saca el listado apaisado con «USO OFICIAL».

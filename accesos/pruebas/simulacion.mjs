@@ -168,6 +168,13 @@ async function escenario(verbose) {
   await p.selectOption('#cPapel', ''); await p.waitForTimeout(300);
   await p.fill('#cAsunto', 'Aviso'); await p.fill('#cMsg', 'Mantenimiento el lunes'); correos.length = 0; await p.click('[data-cenviar]'); await p.waitForTimeout(2500);
   ok(correos.length === 1 && correos[0].bcc.length === 4 && /asansen/.test(correos[0].to.join(' ')), tag + 'correo masivo en copia oculta', correos);
+  // Por aplicación: quién está en cada grupo de esa aplicación
+  await tab(p, 'porapp'); await p.selectOption('#aApp', 'INCIDENTES'); await p.waitForTimeout(400);
+  { const tx = await texto(p); ok(/Unidad · INCIDENTES_UNIDADES/.test(tx) && /PEDRO SOLICITA/.test(tx) && /SUIGE SUIGESUR · SEGURIDAD_SUIGESUR/.test(tx) && /NEGOCIADO SUR/.test(tx) && /IGE.*SEGURIDAD_IGE/.test(tx) && /ANALISTA IGE/.test(tx), tag + 'por aplicación: cada grupo de SharePoint con sus personas y su papel', tx.slice(0, 400)); }
+  { const dl2 = p.waitForEvent('download'); await p.click('[data-appcsv]'); const csv2 = fs.readFileSync(await (await dl2).path(), 'utf8');
+    ok(/Aplicación;Papel;Grupo de SharePoint;Persona/.test(csv2) && /Incidentes de seguridad;Unidad;INCIDENTES_UNIDADES;PEDRO SOLICITA/.test(csv2) && /SEGURIDAD_SUIGESUR;NEGOCIADO SUR/.test(csv2), tag + 'CSV por aplicación y grupo', csv2.slice(0, 300)); }
+  { const pop = p.waitForEvent('popup'); await p.click('[data-appimp]'); const w = await pop; await w.waitForLoadState(); const t2 = await w.textContent('body'); await w.close();
+    ok(/POR APLICACIÓN Y GRUPO/.test(t2) && /PEDRO SOLICITA/.test(t2) && /USO OFICIAL/.test(t2), tag + 'listado imprimible por aplicación'); }
   // Alertas
   await tab(p, 'alertas');
   ok(/Es de unidad pero no tiene unidad asignada/.test(await texto(p)) && /COMPAÑERO X/.test(await texto(p)), tag + 'alertas: de unidad sin unidad asignada', (await texto(p)).slice(0, 300));

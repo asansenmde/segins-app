@@ -513,7 +513,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-29 · 1';
+  var VERSION = '2026-12-29 · 2';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -669,14 +669,14 @@
   }
 
   // ---------- Pantallas ----------
-  var VISTAS = [['inicio', '📊 Resumen'], ['solicitudes', '📥 Solicitudes'], ['personas', '👥 Personas'], ['correo', '✉ Correo'], ['alertas', '🔔 Alertas'], ['ajustes', '⚙ Ajustes']];
+  var VISTAS = [['inicio', '📊 Resumen'], ['solicitudes', '📥 Solicitudes'], ['personas', '👥 Personas'], ['porapp', '🧩 Por aplicación'], ['correo', '✉ Correo'], ['alertas', '🔔 Alertas'], ['ajustes', '⚙ Ajustes']];
   var fp = { q: '', app: '', papel: '', sit: 'ALTA', sel: {} }, fs0 = { estado: 'PENDIENTE', app: '' };
   function render() {
     if (!cargadoEn) return;
     var na = alertas().length, np = sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length;
     $('#tabs').className = 'tabs';
     $('#tabs').innerHTML = '<div class="fila">' + VISTAS.map(function (v) { var n = v[0] === 'solicitudes' ? np : v[0] === 'alertas' ? na : 0; return '<a data-v="' + v[0] + '" class="' + (vista === v[0] ? 'on' : '') + (n ? ' alerta' : '') + '"><span class="tx">' + v[1] + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>'; }).join('') + '</div>';
-    $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
+    $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, porapp: vPorApp, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
   }
   function vInicio() {
     var ps = Object.keys(personas).map(function (k) { return personas[k]; }), act = ps.filter(function (x) { return !x.baja && x.grupos.length; });
@@ -922,6 +922,71 @@
   var textoGrupo = function (g) { var p = papelDe(g); return p.comun ? p.papel : p.apps.join('/') + ' (' + p.papel + ')'; };
 
   // --- Alertas ---
+  // ---------- Por aplicación: quién está en cada grupo de SharePoint de esa aplicación (29/12/2026) ----------
+  var fa = { app: '', bajas: false };
+  // Grupos de una aplicación, en orden, con el papel que dan: unidad, DIACU, otros, cada SUIGE e IGE
+  function gruposDeApp(a) {
+    return [[a.bae, 'Unidad']].concat([[a.diacu, 'DIACU (propio de la aplicación)']], (a.extra || []).map(function (e) { return [e[0], e[1]]; }),
+      SUIGES.map(function (su) { return [gSuige(su), 'SUIGE ' + su]; }), [[G_IGE, 'IGE' + (grupos[a.diacu] ? '' : ' (también hace de DIACU)')]]);
+  }
+  function filasApp(a) {
+    var r0 = [];
+    gruposDeApp(a).forEach(function (gp) {
+      var g = grupos[gp[0]]; if (!g) return;
+      g.users.map(function (u) { return personas[u.Id]; }).filter(function (x) { return x && (fa.bajas || !x.baja); }).sort(function (x, y) { return x.Title.localeCompare(y.Title, 'es'); })
+        .forEach(function (x) { r0.push({ app: a, grupo: gp[0], papel: gp[1], x: x }); });
+    });
+    return r0;
+  }
+  function vPorApp() {
+    var apps = fa.app ? APPS.filter(function (a) { return a.k === fa.app; }) : APPS;
+    var h = '<div class="card"><div class="grid"><div><label class="lbl">Aplicación</label><select id="aApp">' + opsHtml(APPS.map(function (a) { return [a.k, a.n]; }), fa.app, 'Todas') + '</select></div>' +
+      '<div><label class="check" style="margin-top:1.6em"><input type="checkbox" id="aBajas"' + (fa.bajas ? ' checked' : '') + '> Incluir a quien está de baja</label></div></div>' +
+      '<p class="small muted">Para cada aplicación, quién está en cada uno de sus grupos de SharePoint y qué papel le da. Los grupos de las SUIGE y de IGE son comunes a todas las aplicaciones.</p>' +
+      '<div class="acciones"><button data-appcsv="1">⬇ CSV (Excel)</button><button data-appimp="1">🖨 Imprimir / PDF</button></div></div>';
+    return h + apps.map(function (a) {
+      var fs = filasApp(a), porG = {};
+      fs.forEach(function (f) { (porG[f.grupo] = porG[f.grupo] || { papel: f.papel, l: [] }).l.push(f.x); });
+      var nPer = fs.map(function (f) { return f.x.Id; }).filter(function (v, i, l) { return l.indexOf(v) === i; }).length;
+      return '<div class="card"><h3 style="margin-top:0">' + esc(a.n) + ' <span class="small muted">· ' + nPer + ' personas' + (a.nota ? ' · ' + esc(a.nota) : '') + '</span></h3>' +
+        gruposDeApp(a).map(function (gp) {
+          var g = grupos[gp[0]], b0 = porG[gp[0]];
+          if (!g) return gp[0] === a.diacu || gp[0] === a.bae ? '<div class="small muted">' + esc(gp[1]) + ': el grupo <b>' + esc(gp[0]) + '</b> no existe.</div>' : '';
+          if (!b0) return '';
+          return '<div class="sec"><span>' + esc(gp[1]) + ' · <span class="muted">' + esc(gp[0]) + '</span></span><span>' + b0.l.length + '</span></div><div class="tabla"><table class="t small"><tr><th>Persona</th><th>Empleo</th><th>Unidad(es)</th><th>Correo</th><th>Situación</th></tr>' +
+            b0.l.map(function (x) { return '<tr><td><a href="#" data-per="' + x.Id + '"><b>' + esc(x.Title) + '</b></a></td><td>' + esc(x.empleo) + '</td><td>' + esc(x.unidades.map(nomUni).join(', ') || (x.ficha && x.ficha.unidadTxt) || '') + '</td><td>' + esc(x.Email || '—') + '</td><td>' + (x.baja ? '<span class="badge f6">BAJA</span>' : '<span class="badge f5">ALTA</span>') + '</td></tr>'; }).join('') + '</table></div>';
+        }).join('') + (fs.length ? '' : '<p class="small muted">Nadie en sus grupos.</p>') + '</div>';
+    }).join('');
+  }
+  function filasPorApp() {
+    var apps = fa.app ? APPS.filter(function (a) { return a.k === fa.app; }) : APPS, out = [];
+    apps.forEach(function (a) { filasApp(a).forEach(function (f) { out.push(f); }); });
+    return out;
+  }
+  function csvPorApp() {
+    var q = function (v) { v = String(v == null ? '' : v); return /[";\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var filas = [['Aplicación', 'Papel', 'Grupo de SharePoint', 'Persona', 'Empleo', 'Unidades', 'Correo', 'Cuenta', 'Teléfono', 'Situación']].concat(filasPorApp().map(function (f) {
+      return [f.app.n, f.papel, f.grupo, f.x.Title, f.x.empleo, f.x.unidades.map(nomUni).join(', '), f.x.Email, f.x.LoginName, f.x.tel, f.x.baja ? 'BAJA' : 'ALTA'];
+    }));
+    descargar('accesos-por-aplicacion-' + (fa.app || 'todas').toLowerCase() + '-' + hoy() + '.csv', '\ufeff' + filas.map(function (rr) { return rr.map(q).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  function imprimirPorApp() {
+    var apps = fa.app ? APPS.filter(function (a) { return a.k === fa.app; }) : APPS;
+    var cuerpo = apps.map(function (a) {
+      var fs = filasApp(a);
+      return '<h3>' + esc(a.n) + ' · ' + fs.map(function (f) { return f.x.Id; }).filter(function (v, i, l) { return l.indexOf(v) === i; }).length + ' personas</h3>' + (fs.length ? '<table class="r"><tr><th>Papel</th><th>Grupo</th><th>Persona</th><th>Empleo</th><th>Unidad(es)</th><th>Correo</th></tr>' +
+        fs.map(function (f) { return '<tr><td>' + esc(f.papel) + '</td><td>' + esc(f.grupo) + '</td><td>' + esc(f.x.Title) + (f.x.baja ? ' (BAJA)' : '') + '</td><td>' + esc(f.x.empleo) + '</td><td>' + esc(f.x.unidades.map(nomUni).join(', ')) + '</td><td>' + esc(f.x.Email) + '</td></tr>'; }).join('') + '</table>' : '<p>Nadie en sus grupos.</p>');
+    }).join('');
+    var doc = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Accesos por aplicación</title><style>@page{size:A4 landscape;margin:1cm}body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111}' +
+      '.banda{background:#1b3a5c;color:#fff;border-bottom:3px solid #b8962e;padding:6px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.banda b{font-size:13pt}' +
+      'h3{color:#1b3a5c;border-bottom:1px solid #b8962e;margin:14px 0 4px}table.r{width:100%;border-collapse:collapse}table.r th{background:#e8eef6;text-align:left;padding:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}table.r td{border:1px solid #bbb;padding:3px}' +
+      '.pie{margin-top:14px;font-size:8pt;color:#555;text-align:center}</style></head><body><div style="text-align:center;font-weight:bold;letter-spacing:1px;margin-bottom:6px">USO OFICIAL</div>' +
+      '<div class="banda"><div style="font-size:7.5pt;letter-spacing:1.5px">EJÉRCITO DE TIERRA · INSPECCIÓN GENERAL DEL EJÉRCITO</div><b>ACCESOS A LAS APLICACIONES DE SEGURIDAD · POR APLICACIÓN Y GRUPO</b></div>' + cuerpo +
+      '<div class="pie">USO OFICIAL · Emitido por ' + esc(yo.Title) + ' el ' + esc(fHora(new Date())) + ' · Consola central de accesos</div><scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},400)}</scr' + 'ipt></body></html>';
+    var w = null; try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (w && w.document) { w.document.open(); w.document.write(doc); w.document.close(); return; }
+    descargar('accesos-por-aplicacion.html', doc, 'text/html;charset=utf-8');
+  }
   function vAlertas() {
     var l = alertas();
     return '<div class="card"><h3 style="margin-top:0">🔔 Alertas</h3><p class="small muted">Situaciones que conviene revisar. Pulsa en una para abrir la ficha o la solicitud.</p></div>' +
@@ -989,6 +1054,8 @@
     if (el.closest('[data-alta]')) { altaPersona(); return; }
     if (el.closest('[data-abuscar]')) { buscarAlta(el.closest('[data-abuscar]')); return; }
     if (el.closest('[data-percsv]')) { csvPersonas(); return; }
+    if (el.closest('[data-appcsv]')) { csvPorApp(); return; }
+    if (el.closest('[data-appimp]')) { imprimirPorApp(); return; }
     if (el.closest('[data-correosel]')) { fc.a = 'sel'; vista = 'correo'; render(); return; }
     if (el.closest('[data-cenviar]')) { correoMasivo(el.closest('[data-cenviar]')); return; }
     if (el.closest('[data-percrear]')) { crearListaPer(el.closest('[data-percrear]')); return; }
@@ -1001,6 +1068,8 @@
     if (t.matches('[data-psel]')) { fp.sel[t.dataset.psel] = t.checked; return; }
     var k = { pApp: 'app', pPapel: 'papel', pSit: 'sit' }[t.id]; if (k) { fp[k] = t.value; render(); return; }
     var s = { sEstado: 'estado', sApp: 'app' }[t.id]; if (s) { fs0[s] = t.value; render(); return; }
+    if (t.id === 'aApp') { fa.app = t.value; render(); return; }
+    if (t.id === 'aBajas') { fa.bajas = t.checked; render(); return; }
     var c = { cA: 'a', cApp: 'app', cPapel: 'papel', cUni: 'uni' }[t.id]; if (c) { fc[c] = t.value; if (c === 'a') fc.app = ''; render(); return; }
   });
   document.addEventListener('input', function (e) { if (e.target.id === 'pQ') { fp.q = e.target.value; clearTimeout(window.__pq); window.__pq = setTimeout(function () { var pos = e.target.selectionStart; render(); var i = $('#pQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (er) { /* */ } } }, 250); } });
