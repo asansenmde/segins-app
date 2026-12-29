@@ -93,3 +93,13 @@ Si está en otro sitio, hay que preparar la consola para varios sitios.
 ## 2026-12-29 · 3: menú en horizontal
 
 - Las pestañas van en una fila, como en las demás aplicaciones; antes salían una debajo de otra.
+
+## 2026-12-29 · 4: alertas revisadas
+
+- Cuando corriges algo y guardas (por ejemplo, le pones la unidad), la alerta desaparece sola.
+- Si la situación es correcta tal como está (varias SUIGE, sin correo…), **«✔ Revisado»** la quita.
+  - Queda anotado en su ficha (columna `ALERTASREV`, que se crea sola la primera vez) y en su historial, con quién y
+    cuándo.
+  - Si la situación cambia, la alerta vuelve a salir.
+- «Ver también las revisadas» las muestra atenuadas.
+- El número del menú y del resumen cuenta solo las alertas sin revisar.

@@ -513,7 +513,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-29 · 3';
+  var VERSION = '2026-12-29 · 4';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -531,6 +531,7 @@
   var COLS_PER = [['Persona', 'User', 'Persona'], ['EMPLEO', 'Text', 'Empleo'], ['TELEFONO', 'Text', 'Teléfono'], ['CORREO', 'Text', 'Correo'], ['UNIDADTXT', 'Text', 'Unidad (texto)'],
     ['SITUACION', 'Text', 'Situación (ALTA / BAJA)'], ['FECHAALTA', 'DateTime', 'Alta'], ['FECHABAJA', 'DateTime', 'Baja'], ['MOTIVOBAJA', 'Note', 'Motivo de la baja'],
     ['OBSERVACIONES', 'Note', 'Observaciones'], ['HISTORIALP', 'Note', 'Historial']];
+  var COL_REV = ['ALERTASREV', 'Note', 'Alertas revisadas'], hayRev = false;
   var ACCESO = { avisarCorreos: ['asansen@et.mde.es'] };
   var pref = { correo: true };
 
@@ -611,12 +612,12 @@
     fichas = {};
     return api(urlDe(PER_LISTA) + '?$select=Id,ListItemEntityTypeFullName,HasUniqueRoleAssignments').then(function (l) { perInfo = l;
       return todas(urlDe(PER_LISTA) + '/fields?$select=InternalName&$top=500').then(function (fs) {
-        var n = fs.map(function (f) { return f.InternalName; }); perFaltan = COLS_PER.filter(function (c) { return n.indexOf(c[0]) < 0; });
+        var n = fs.map(function (f) { return f.InternalName; }); perFaltan = COLS_PER.filter(function (c) { return n.indexOf(c[0]) < 0; }); hayRev = n.indexOf(COL_REV[0]) >= 0;
         if (perFaltan.length) return [];
-        return todas(urlDe(PER_LISTA) + '/items?$top=5000&$select=Id,Modified,' + COLS_PER.filter(function (c) { return c[1] !== 'User'; }).map(function (c) { return c[0]; }).join(',') + ',Persona/Id,Persona/Title,Persona/EMail&$expand=Persona');
+        return todas(urlDe(PER_LISTA) + '/items?$top=5000&$select=Id,Modified,' + COLS_PER.filter(function (c) { return c[1] !== 'User'; }).map(function (c) { return c[0]; }).concat(hayRev ? [COL_REV[0]] : []).join(',') + ',Persona/Id,Persona/Title,Persona/EMail&$expand=Persona');
       });
     }).then(function (l) { (l || []).forEach(function (x) { if (x.Persona && x.Persona.Id) fichas[x.Persona.Id] = { id: x.Id, modificado: x.Modified, empleo: x.EMPLEO || '', tel: x.TELEFONO || '', correo: x.CORREO || '', unidadTxt: x.UNIDADTXT || '',
-      situacion: x.SITUACION || 'ALTA', fAlta: x.FECHAALTA || '', fBaja: x.FECHABAJA || '', motivoBaja: x.MOTIVOBAJA || '', obs: x.OBSERVACIONES || '', hist: x.HISTORIALP || '', p: persona(x.Persona) }; }); },
+      situacion: x.SITUACION || 'ALTA', fAlta: x.FECHAALTA || '', fBaja: x.FECHABAJA || '', motivoBaja: x.MOTIVOBAJA || '', obs: x.OBSERVACIONES || '', hist: x.HISTORIALP || '', rev: x.ALERTASREV || '', p: persona(x.Persona) }; }); },
       function () { perInfo = null; perFaltan = COLS_PER.slice(); });
   }
   function cargarUnidades() {
@@ -656,16 +657,30 @@
     var baes = APPS.map(function (a) { return a.bae; });
     sols.filter(function (s) { return s.estado === 'PENDIENTE' && diasDesde(s.creado) > 3; }).forEach(function (s) { l.push({ t: 'Solicitud pendiente desde hace ' + diasDesde(s.creado) + ' días', q: s.nombre + ' · ' + s.app + ' · ' + s.papel, sol: s.id, g: 2 }); });
     ps.forEach(function (x) {
-      if (x.baja && x.grupos.length) l.push({ t: 'Dada de BAJA pero sigue en ' + x.grupos.length + ' grupo(s)', q: x.Title + ': ' + x.grupos.join(', '), per: x.Id, g: 3 });
-      if (!x.baja && uuInfo && x.grupos.some(function (g) { return baes.indexOf(g) >= 0; }) && !x.unidades.length) l.push({ t: 'Es de unidad pero no tiene unidad asignada (no podrá dar de alta)', q: x.Title, per: x.Id, g: 2 });
-      var su = SUIGES.filter(function (s) { return x.grupos.indexOf(gSuige(s)) >= 0; }); if (su.length > 1) l.push({ t: 'Está en varias SUIGE', q: x.Title + ': ' + su.join(', '), per: x.Id, g: 1 });
-      if (!x.baja && x.unidades.length && !x.grupos.length) l.push({ t: 'Tiene unidad asignada pero ningún acceso', q: x.Title, per: x.Id, g: 1 });
-      if (!x.Email) l.push({ t: 'Sin correo en Colabora (no le llegarán los avisos)', q: x.Title, per: x.Id, g: 1 });
-      x.sols.filter(function (s) { return s.estado === 'APROBADA' && s.grupo && x.grupos.indexOf(s.grupo) < 0 && !x.baja; }).forEach(function (s) { l.push({ t: 'Solicitud aprobada pero no está en el grupo', q: x.Title + ' · ' + s.grupo, per: x.Id, g: 2 }); });
+      if (x.baja && x.grupos.length) l.push({ c: 'bajagrupo', t: 'Dada de BAJA pero sigue en ' + x.grupos.length + ' grupo(s)', q: x.Title + ': ' + x.grupos.join(', '), per: x.Id, g: 3 });
+      if (!x.baja && uuInfo && x.grupos.some(function (g) { return baes.indexOf(g) >= 0; }) && !x.unidades.length) l.push({ c: 'sinunidad', t: 'Es de unidad pero no tiene unidad asignada (no podrá dar de alta)', q: x.Title, per: x.Id, g: 2 });
+      var su = SUIGES.filter(function (s) { return x.grupos.indexOf(gSuige(s)) >= 0; }); if (su.length > 1) l.push({ c: 'variassuige', t: 'Está en varias SUIGE', q: x.Title + ': ' + su.join(', '), per: x.Id, g: 1 });
+      if (!x.baja && x.unidades.length && !x.grupos.length) l.push({ c: 'unisinacceso', t: 'Tiene unidad asignada pero ningún acceso', q: x.Title, per: x.Id, g: 1 });
+      if (!x.Email) l.push({ c: 'sincorreo', t: 'Sin correo en Colabora (no le llegarán los avisos)', q: x.Title, per: x.Id, g: 1 });
+      x.sols.filter(function (s) { return s.estado === 'APROBADA' && s.grupo && x.grupos.indexOf(s.grupo) < 0 && !x.baja; }).forEach(function (s) { l.push({ c: 'aprobnogrupo', t: 'Solicitud aprobada pero no está en el grupo', q: x.Title + ' · ' + s.grupo, per: x.Id, g: 2 }); });
     });
     Object.keys(grupos).forEach(function (g) { if (grupos[g].err) l.push({ t: 'No se pueden leer los integrantes del grupo', q: g + ' (revisa «Quién puede ver los integrantes del grupo»)', g: 2 }); });
     gruposConocidos().filter(function (g) { return !grupos[g] && APPS.some(function (a) { return a.bae === g; }); }).forEach(function (g) { l.push({ t: 'No existe el grupo de unidades', q: g, g: 1 }); });
+    l.forEach(function (a) { if (a.per && a.c) a.k = a.c + ':' + a.q; });
     return l.sort(function (a, b) { return b.g - a.g; });
+  }
+  // Alertas revisadas: en la ficha de la persona («clave|fecha|quién» por línea)
+  var revisadaDe = function (a) { var x = a.per && personas[a.per], rv = x && x.ficha && x.ficha.rev; if (!rv || !a.k) return null; var ln = rv.split('\n').filter(function (y) { return y.split('|')[0] === a.k; }).pop(); return ln ? ln.split('|') : null; };
+  var alertasVivas = function () { return alertas().filter(function (a) { return !revisadaDe(a); }); };
+  var verRev = false;
+  function marcarRevisada(a, boton) {
+    var x = personas[a.per]; if (!x) return;
+    if (!perInfo || perFaltan.length) { toast('Antes crea la lista «' + PER_LISTA + '» en Ajustes.'); return; }
+    boton.disabled = true;
+    (hayRev ? Promise.resolve() : enviarSP(urlDe(PER_LISTA) + '/fields/createfieldasxml', { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: '<Field Type="Note" Name="' + COL_REV[0] + '" StaticName="' + COL_REV[0] + '" DisplayName="' + COL_REV[2] + '" NumLines="6" RichText="FALSE" />', Options: 24 } }, 'No tienes permiso para crear columnas').then(function () { hayRev = true; }))
+      .then(function () { var ln = a.k.replace(/[|\n]/g, ' ') + '|' + new Date().toISOString() + '|' + yo.Title; return guardarFicha(x, { ALERTASREV: ((x.ficha && x.ficha.rev) ? x.ficha.rev + '\n' : '') + ln }, 'ALERTA REVISADA: ' + a.t); })
+      .then(recargar).then(function () { toast('✓ Alerta revisada: ' + a.t); })
+      .catch(function (e) { boton.disabled = false; toast('No se pudo: ' + (e.message || e)); });
   }
 
   // ---------- Pantallas ----------
@@ -673,7 +688,7 @@
   var fp = { q: '', app: '', papel: '', sit: 'ALTA', sel: {} }, fs0 = { estado: 'PENDIENTE', app: '' };
   function render() {
     if (!cargadoEn) return;
-    var na = alertas().length, np = sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length;
+    var na = alertasVivas().length, np = sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length;
     $('#tabs').className = 'tabs';
     $('#tabs').innerHTML = VISTAS.map(function (v) { var n = v[0] === 'solicitudes' ? np : v[0] === 'alertas' ? na : 0; return '<a data-v="' + v[0] + '" class="' + (vista === v[0] ? 'on' : '') + (n ? ' alerta' : '') + '"><span class="tx">' + v[1] + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>'; }).join('');
     $('#vista').innerHTML = (errores.length ? '<div class="aviso small">' + errores.map(esc).join('<br>') + '</div>' : '') + ({ inicio: vInicio, solicitudes: vSolicitudes, personas: vPersonas, porapp: vPorApp, correo: vCorreo, alertas: vAlertas, ajustes: vAjustes }[vista] || vInicio)();
@@ -682,7 +697,7 @@
     var ps = Object.keys(personas).map(function (k) { return personas[k]; }), act = ps.filter(function (x) { return !x.baja && x.grupos.length; });
     var tarj = function (n, t, v) { return '<div class="card" style="flex:1 1 160px;min-width:150px;cursor:' + (v ? 'pointer' : 'default') + '"' + (v ? ' data-ir="' + v + '"' : '') + '><div style="font-size:2rem;font-weight:700">' + n + '</div><div class="small muted">' + esc(t) + '</div></div>'; };
     var h = '<div style="display:flex;flex-wrap:wrap;gap:10px">' + tarj(act.length, 'personas con acceso', 'personas') + tarj(sols.filter(function (s) { return s.estado === 'PENDIENTE'; }).length, 'solicitudes pendientes', 'solicitudes') +
-      tarj(alertas().length, 'alertas', 'alertas') + tarj(ps.filter(function (x) { return x.baja; }).length, 'personas de baja', '') + '</div>';
+      tarj(alertasVivas().length, 'alertas sin revisar', 'alertas') + tarj(ps.filter(function (x) { return x.baja; }).length, 'personas de baja', '') + '</div>';
     h += '<div class="card"><h3 style="margin-top:0">Por aplicación</h3><div class="tabla"><table class="t small"><tr><th>Aplicación</th><th class="n">Unidades</th><th class="n">DIACU propio</th><th class="n">Solicitudes pendientes</th><th>Grupos</th></tr>' + APPS.map(function (a) {
       var nb = grupos[a.bae] ? grupos[a.bae].users.length : 0, nd = grupos[a.diacu] ? grupos[a.diacu].users.length : 0, npnd = sols.filter(function (s) { return s.estado === 'PENDIENTE' && a.sol.indexOf(s.app) >= 0; }).length;
       return '<tr><td><b>' + esc(a.n) + '</b>' + (a.nota ? '<div class="small muted">' + esc(a.nota) + '</div>' : '') + '</td><td class="n">' + nb + '</td><td class="n">' + (grupos[a.diacu] ? nd : '—') + '</td><td class="n">' + npnd + '</td><td class="small">' + esc([a.bae, grupos[a.diacu] ? a.diacu : ''].concat((a.extra || []).map(function (e) { return e[0]; })).filter(Boolean).join(', ')) + '</td></tr>';
@@ -988,9 +1003,15 @@
     descargar('accesos-por-aplicacion.html', doc, 'text/html;charset=utf-8');
   }
   function vAlertas() {
-    var l = alertas();
-    return '<div class="card"><h3 style="margin-top:0">🔔 Alertas</h3><p class="small muted">Situaciones que conviene revisar. Pulsa en una para abrir la ficha o la solicitud.</p></div>' +
-      (l.length ? l.map(function (a) { return '<div class="card" ' + (a.per ? 'data-per="' + a.per + '" style="cursor:pointer"' : a.sol ? 'data-irsol="1" style="cursor:pointer"' : '') + '><span class="badge ' + (a.g >= 3 ? 'f6' : a.g === 2 ? 'f1' : 'f0') + '">' + (a.g >= 3 ? 'urgente' : a.g === 2 ? 'revisar' : 'aviso') + '</span> <b>' + esc(a.t) + '</b><div class="small">' + esc(a.q) + '</div></div>'; }).join('') : '<div class="card vacio">✔ Sin alertas.</div>');
+    var todas0 = alertas(), l = todas0.filter(function (a) { return verRev || !revisadaDe(a); }), nRev = todas0.length - alertasVivas().length;
+    return '<div class="card"><h3 style="margin-top:0">🔔 Alertas</h3><p class="small muted">Situaciones que conviene revisar. Pulsa en una para abrir la ficha o la solicitud. Al corregirlo y guardar, la alerta desaparece sola; si está bien así, pulsa «✔ Revisado» (queda anotado en su ficha y vuelve a salir si la situación cambia).</p>' +
+      (nRev ? '<label class="check"><input type="checkbox" id="verRev"' + (verRev ? ' checked' : '') + '> Ver también las ' + nRev + ' ya revisadas</label>' : '') + '</div>' +
+      (l.length ? l.map(function (a, i) {
+        var rv = revisadaDe(a);
+        return '<div class="card"' + (rv ? ' style="opacity:.6"' : '') + '><span class="badge ' + (a.g >= 3 ? 'f6' : a.g === 2 ? 'f1' : 'f0') + '">' + (a.g >= 3 ? 'urgente' : a.g === 2 ? 'revisar' : 'aviso') + '</span> <b>' + esc(a.t) + '</b><div class="small">' + esc(a.q) + '</div>' +
+          (rv ? '<div class="small muted">✔ Revisada el ' + esc(fHora(rv[1])) + ' por ' + esc(rv[2] || '') + '</div>' : '') +
+          '<div class="acciones">' + (a.per ? '<button data-per="' + a.per + '">👤 Abrir la ficha</button>' : a.sol ? '<button data-irsol="1">📥 Ir a la solicitud</button>' : '') + (a.k && !rv ? '<button class="verde" data-alrev="' + i + '">✔ Revisado</button>' : '') + '</div></div>';
+      }).join('') : '<div class="card vacio">✔ Sin alertas' + (nRev ? ' pendientes (' + nRev + ' revisadas)' : '') + '.</div>');
   }
   // --- Ajustes ---
   function vAjustes() {
@@ -1053,6 +1074,7 @@
       correoPersona(xc, 'libre', { asunto: as, txt: mm }).then(function (r) { if (r.ok) guardarFicha(xc, {}, 'CORREO: ' + (as || '') + ' · ' + mm).catch(function () {}); msgF(claseCorreo(r), r.ok ? '✓ Enviado.' + detalleCorreo(r) : 'No se envió: ' + esc(r.motivo)); }); return; }
     if (el.closest('[data-alta]')) { altaPersona(); return; }
     if (el.closest('[data-abuscar]')) { buscarAlta(el.closest('[data-abuscar]')); return; }
+    if ((x = el.closest('[data-alrev]'))) { var la = alertas().filter(function (a) { return verRev || !revisadaDe(a); }); var al = la[Number(x.dataset.alrev)]; if (al) marcarRevisada(al, x); return; }
     if (el.closest('[data-percsv]')) { csvPersonas(); return; }
     if (el.closest('[data-appcsv]')) { csvPorApp(); return; }
     if (el.closest('[data-appimp]')) { imprimirPorApp(); return; }
@@ -1068,6 +1090,7 @@
     if (t.matches('[data-psel]')) { fp.sel[t.dataset.psel] = t.checked; return; }
     var k = { pApp: 'app', pPapel: 'papel', pSit: 'sit' }[t.id]; if (k) { fp[k] = t.value; render(); return; }
     var s = { sEstado: 'estado', sApp: 'app' }[t.id]; if (s) { fs0[s] = t.value; render(); return; }
+    if (t.id === 'verRev') { verRev = t.checked; render(); return; }
     if (t.id === 'aApp') { fa.app = t.value; render(); return; }
     if (t.id === 'aBajas') { fa.bajas = t.checked; render(); return; }
     var c = { cA: 'a', cApp: 'app', cPapel: 'papel', cUni: 'uni' }[t.id]; if (c) { fc[c] = t.value; if (c === 'a') fc.app = ''; render(); return; }

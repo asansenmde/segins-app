@@ -179,6 +179,15 @@ async function escenario(verbose) {
   // Alertas
   await tab(p, 'alertas');
   ok(/Es de unidad pero no tiene unidad asignada/.test(await texto(p)) && /COMPAÑERO X/.test(await texto(p)), tag + 'alertas: de unidad sin unidad asignada', (await texto(p)).slice(0, 300));
+  { const card = p.locator('.card', { hasText: 'Es de unidad pero no tiene unidad asignada' }).filter({ hasText: 'COMPAÑERO X' }).first();
+    await card.locator('[data-alrev]').click(); await p.waitForTimeout(2500);
+    const f11 = L['PERSONAL APLICACIONES'].items.find(x => x.Persona && x.Persona.Id === 11);
+    ok(!/COMPAÑERO X/.test(await texto(p)) && L['PERSONAL APLICACIONES'].campos.includes('ALERTASREV') && /^sinunidad:COMPAÑERO X\|/.test(f11.ALERTASREV || '') && /ALERTA REVISADA/.test(f11.HISTORIALP || ''), tag + '«✔ Revisado» quita la alerta y lo anota en su ficha', f11); }
+  await p.check('#verRev'); await p.waitForTimeout(400);
+  ok(/COMPAÑERO X/.test(await texto(p)) && /Revisada el/.test(await texto(p)), tag + 'se pueden volver a ver las revisadas (con quién y cuándo)');
+  await p.uncheck('#verRev'); await p.waitForTimeout(300);
+  // Al corregirlo (ponerle unidad) la alerta desaparece sola: PEDRO tenía unidad desde que se aprobó
+  ok(!/Es de unidad pero no tiene unidad asignada[\s\S]{0,40}PEDRO/.test(await texto(p)), tag + 'lo ya corregido no sale en alertas');
   ok(errs.length === 0, tag + 'sin errores de página', errs.join(' | '));
   await c.close(); await b.close();
 }

@@ -27,7 +27,8 @@ Ordenada el 14/11/2026 (lo hecho, resumido al final). SENDERO y Puntos de Situac
    2026-11-17 · 3, y **abrir cada una una vez con la cuenta del administrador** (deja su cuenta guardada en la descripción
    de la lista de solicitudes; en Accesos sale «✔ guardada»). Probar con alguien sin acceso: le debe llegar el aviso o
    salirle «Falta un paso» con el botón de Outlook.
-   - **29/12/2026 · ACCESOS 2026-12-29 · 3**: menú en horizontal. **Pendiente del usuario:** subir la copia.
+   - **29/12/2026 · ACCESOS 2026-12-29 · 4**: «✔ Revisado» en las alertas (se anota en la ficha; vuelve a salir si cambia la situación). **Pendiente del usuario:** subir la copia.
+- **29/12/2026 · ACCESOS 2026-12-29 · 3**: menú en horizontal. **Pendiente del usuario:** subir la copia.
 - **29/12/2026 · ACCESOS 2026-12-29 · 2**: pestaña «🧩 Por aplicación» (cada grupo de SharePoint de la aplicación con sus personas y papel), CSV e impresión. **Pendiente del usuario:** subir la copia.
 - **29/12/2026 · ACCESOS 2026-12-29 · 1** (nuevo, `accesos/`): consola central de accesos de las seis aplicaciones de IGE (solicitudes, personas, fichas, altas, bajas, unidades, correos y alertas). **Pendiente del usuario:** subir `accesos/colabora/accesos.html` a JSUIGE/aplicaciones; en Ajustes crear «PERSONAL APLICACIONES» y pulsar «Crear sus fichas»; después decir dónde están PSIT, META, Permisos y Cuadrante (sitio y grupos) para añadirlas.
 - **29/12/2026 · Incidentes 2026-12-29 · 1**: «Colaborar sin eliminar» y botón «🛡 Que nadie pueda borrar» (incidentes y RFI). **Pendiente del usuario:** subir la copia y pulsar «🛡 Que nadie pueda borrar» en Accesos › Preparación.
