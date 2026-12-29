@@ -393,3 +393,18 @@ Para pedir más información a la unidad sobre un incidente. La unidad **no ve n
   número), cuáles apuntan a una unidad de baja y cuáles tienen el nombre corregido.
 - Prueba: `INC_HTML=incidentes/maqueta/incidentes-maqueta.html node incidentes/pruebas/simulacion.mjs`.
 - `incidentes.html` no cambia.
+
+## 2026-12-30 · 1: unidades propias de SUIGESUR y corrección de datos
+
+- **Unidades:** Incidentes lee las unidades de las listas propias de `/et/SUIGESUR/colaborativo`: `UNIDADES_M1N`, `M2N`
+  y `M3N`. Las gestiona la Consola central de accesos, en «🏢 Unidades».
+  - Usa el número IDAPP, que es el mismo de IGE en las importadas, así que los partes y USUARIOS UNIDADES siguen
+    valiendo.
+  - El formulario solo ofrece las unidades activas.
+  - Si esas listas no existen o están vacías, sigue con M1N, M2N y M3N de IGE, como antes.
+  - Con las listas propias, «＋ Añadir una unidad» de Accesos remite a la consola.
+- **«✎ Corregir los datos del parte»**, solo para el administrador y en cualquier fase. Se pueden corregir el tipo, la
+  fecha, la provincia, la unidad (con su cadena de mando), la SUIGE, la probabilidad, si es reiterada, el empleo, el
+  responsable del parte, «otro», el nº de denuncia y el estado.
+  - Exige un motivo.
+  - En el historial queda cada dato con su valor anterior y el nuevo.

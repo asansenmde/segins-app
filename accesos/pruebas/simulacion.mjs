@@ -210,6 +210,10 @@ async function escenario(verbose) {
   { const nu = L2.UNIDADES_M3N.items.find(x => x.Title === 'DESTACAMENTO NUEVO'); ok(nu && nu.IDAPP === 100000 + nu.Id && nu.PADREAPP === 1 && nu.M1APP === 1, tag + 'unidad nueva con número desde 100000 (no choca con los de IGE)', nu); }
   await p.click('[data-unicomparar]'); await p.waitForTimeout(1500);
   ok(/M3N nº 1: «ACUARTELAMIENTO X» → «ACUARTELAMIENTO X \(CÁDIZ\)»/.test(await texto(p)) && /nº 5 «Base Norte»: de baja/.test(await texto(p)) && /«DESTACAMENTO NUEVO»: nueva/.test(await texto(p)), tag + 'compara con las listas de IGE (renombradas, de baja y nuevas)');
+  // Con las listas propias, la consola asigna las unidades nuevas a las personas
+  await tab(p, 'personas'); await p.click('[data-per="11"]'); await p.waitForTimeout(800);
+  { const ops = await p.$$eval('#fUni option', o => o.map(x => x.textContent)); ok(ops.some(x => /ACUARTELAMIENTO X \(CÁDIZ\)/.test(x)) && ops.some(x => /DESTACAMENTO NUEVO/.test(x)) && !ops.some(x => /^Base Norte/.test(x)), tag + 'la ficha ofrece las unidades propias activas (corregidas, nuevas y sin la fusionada)', ops); }
+  await p.click('#dlg [data-cerrar]'); await p.waitForTimeout(300); await tab(p, 'unidades');
   await p.click('[data-unilectura]'); await p.waitForTimeout(2500);
   ok(['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'].every(n => L2[n].unica && L2[n].copia) && roles.filter(x => x[1] === 999 && x[2] === 1073741826).length === 3, tag + '«Dar lectura a todos»: Leer en las tres listas, sin tocar el resto del sitio', roles);
   ok(errs.length === 0, tag + 'sin errores de página', errs.join(' | '));

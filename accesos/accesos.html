@@ -515,7 +515,7 @@
   //   · alta, modificación y baja (quitando accesos y dejando constancia), correos y alertas.
   // Las aplicaciones se describen en APPS: para añadir otra, se añade una fila.
   // =====================================================================================================================
-  var VERSION = '2026-12-30 · 1';
+  var VERSION = '2026-12-30 · 2';
   var SITIO_APPS = '/et/jige/colaborativo';
   var APPS = [
     { k: 'INCIDENTES', n: 'Incidentes de seguridad', bae: 'INCIDENTES_UNIDADES', diacu: 'DIACU_INCIDENTES', sol: ['INCIDENTES'], pagina: 'incidentes.html' },
@@ -622,11 +622,15 @@
       situacion: x.SITUACION || 'ALTA', fAlta: x.FECHAALTA || '', fBaja: x.FECHABAJA || '', motivoBaja: x.MOTIVOBAJA || '', obs: x.OBSERVACIONES || '', hist: x.HISTORIALP || '', rev: x.ALERTASREV || '', p: persona(x.Persona) }; }); },
       function () { perInfo = null; perFaltan = COLS_PER.slice(); });
   }
+  // Unidades: las propias de SUIGESUR si existen (con el número de las aplicaciones); si no, las de IGE
   function cargarUnidades() {
+    return cargarUni().then(function () { if (!uni.l.m3.length) return cargarUnidadesIge(); }, cargarUnidadesIge);
+  }
+  function cargarUnidadesIge() {
     return Promise.all([todas(urlDe('M2N') + '/items?$top=5000&$select=Id,Title').catch(function () { return []; }), todas(urlDe('M3N') + '/items?$top=5000&$select=Id,Title,M2NId').catch(function () { return todas(urlDe('M3N') + '/items?$top=5000&$select=Id,Title').catch(function () { return []; }); })])
       .then(function (r) { m2 = r[0]; m3 = r[1].sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); }); });
   }
-  var nomUni = function (id) { var x = m3.find(function (u) { return Number(u.Id) === Number(id); }); return x ? x.Title : 'unidad ' + id; };
+  var nomUni = function (id) { var x = m3.find(function (u) { return Number(u.Id) === Number(id); }) || (uni.l.m3 || []).find(function (u) { return u.app === Number(id); }); return x ? x.Title + (x.app && !activa(x) ? ' (de baja)' : '') : 'unidad ' + id; };
   var suigeDeUni = function (id) { var x = m3.find(function (u) { return Number(u.Id) === Number(id); }), y = x && m2.find(function (z) { return Number(z.Id) === Number(x.M2NId); }); return y ? y.Title : ''; };
 
   // Una persona por usuario: grupos, unidades, ficha y solicitudes
@@ -966,7 +970,14 @@
           return todas(urlUni(k) + '/items?$top=5000&$select=Id,Title,Modified,' + COLS_UNI[k].map(function (c) { return c[0]; }).join(','));
         });
       }).then(function (l) { uni.l[k] = (l || []).map(function (x) { x.app = Number(x.IDAPP) || (BASE_NUEVA + x.Id); return x; }); }, function () { uni.info[k] = null; uni.faltan[k] = COLS_UNI[k].slice(); uni.l[k] = []; });
-    })).then(function () { uni.leido = true; });
+    })).then(function () {
+      uni.leido = true;
+      // Con unidades propias, la consola usa estas (también al asignar unidades a las personas)
+      if (uni.l.m3.length) {
+        m2 = uni.l.m2.map(function (x) { return { Id: x.app, Title: x.Title }; });
+        m3 = uni.l.m3.filter(activa).map(function (x) { return { Id: x.app, Title: x.Title, M2NId: Number(x.PADREAPP) || null }; }).sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); });
+      }
+    });
   }
   var uniPorApp = function (k, id) { return uni.l[k].find(function (x) { return x.app === Number(id); }) || null; };
   var hayListasUni = function () { return ['m1', 'm2', 'm3'].every(function (k) { return uni.info[k] && !uni.faltan[k].length; }); };

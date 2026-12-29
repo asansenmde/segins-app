@@ -134,3 +134,9 @@ Tienen la misma forma que las de IGE y, de momento, ninguna aplicación las usa:
 
 **Maqueta de Incidentes:** `incidentes/maqueta/`. Es de solo lectura y lee estas listas para comprobar con los partes
 reales que todo encaja.
+
+## 2026-12-30 · 2: la consola usa las unidades propias
+
+- Cuando las listas de SUIGESUR tienen unidades, la consola las usa para los nombres y para asignar unidades a las
+  personas: solo ofrece las activas, y las de baja salen marcadas «(de baja)».
+- Incidentes ya lee estas listas. Las demás aplicaciones siguen con las de IGE hasta pasarlas.

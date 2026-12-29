@@ -18,7 +18,7 @@ let biblioOculta = false;
 let buzonMal = [], enviados = [], correoDenegado = false, listaDesc = '', soloCuentas = false;
 let reciclados = [];
 // 28/12/2026: lista «INCIDENTES RFI» (null = no existe); rfiRoles = permisos copiados; rfiUnidadYo = el usuario es la unidad del nº 1
-let rfiLista = null, rfiRoles = [], rfiUnidadYo = false, rolSB = null, conSB = {}, sinCol = {};
+let uniNuevas = false, rfiLista = null, rfiRoles = [], rfiUnidadYo = false, rolSB = null, conSB = {}, sinCol = {};
 // Responsables de los avisos: null = falta la lista; gruposOcultos = quien tramita no puede ver los integrantes de los grupos
 let respLista = null, gruposOcultos = false, sinDirectorio = false;   // sinDirectorio: como una unidad, no puede buscar cuentas
 const NOMBRE_DE = { 'sur1@et.mde.es': 'SUR UNO', 'sur2@et.mde.es': 'SUR DOS', 'nor1@et.mde.es': 'NOR UNO', 'can1@et.mde.es': 'CAN UNO', 'diacu1@et.mde.es': 'DIACU UNO', 'ige1@et.mde.es': 'IGE UNO', 'admin1@et.mde.es': 'ADMIN UNO' };
@@ -230,7 +230,7 @@ async function prueba(verbose, escenario) {
     const mi = resto.match(/items\((\d+)\)/);
     if (mi) { const it = items.find(x => x.Id === +mi[1]); return r.fulfill({ json: { d: { __metadata: { etag: '"' + it.Modified + '"' }, ...it } } }); }
     { const un = resto.match(/getbytitle\('UNIDADES_M([123])N'\)\/items/);
-      if (un) { if (!u.includes('/et/SUIGESUR/colaborativo/_api/')) return r.fulfill({ status: 404, body: '' });
+      if (un) { if (!uniNuevas || !u.includes('/et/SUIGESUR/colaborativo/_api/')) return r.fulfill({ status: 404, body: '' });
         const k = 'M' + un[1] + 'N', base0 = AUXL[k].map(x => ({ Id: x.Id + 50, Title: x.Title, IDAPP: x.Id, PADREAPP: k === 'M2N' ? x.ID_M1NId : k === 'M3N' ? x.M2NId : null, M1APP: k === 'M3N' ? x.M1NId : null, ACTIVA: 'SI' }));
         if (k === 'M3N') { base0.find(x => x.IDAPP === 1).Title = 'ACUARTELAMIENTO X (CÁDIZ)'; base0.find(x => x.IDAPP === 4).ACTIVA = 'NO'; base0.push({ Id: 1, Title: 'DESTACAMENTO NUEVO', IDAPP: 100001, PADREAPP: 1, M1APP: 1, ACTIVA: 'SI' }); }
         return J({ value: base0 }); } }
@@ -289,6 +289,26 @@ async function prueba(verbose, escenario) {
     const pr0 = posts.filter(x => !/contextinfo/.test(x.ruta)).length;
     console.log(tag, '| solo lectura (no ha escrito nada):', pr0 === 0 ? 'bien' : 'MAL', pr0); if (pr0) console.log('HAY FALLOS: maqueta escribe');
     console.log(tag, '| errores:', errs); if (errs.length) console.log('HAY FALLOS: ' + tag + ' errores de página');
+    await b.close(); return;
+  }
+  if (escenario === 'unidades nuevas') {
+    const fl = m => console.log('HAY FALLOS: ' + tag + ' · ' + m), bien = (c0, m, extra) => { console.log(tag, '|', m + ':', c0 ? 'bien' : 'MAL', c0 ? '' : JSON.stringify(extra || '').slice(0, 300)); if (!c0) fl(m); };
+    await p.click('#nuevo'); await p.waitForTimeout(1500); await p.selectOption('[name=m1]', '1').catch(() => {}); await p.waitForTimeout(200); await p.selectOption('[name=m2]', '1').catch(() => {}); await p.waitForTimeout(300);
+    const ops = await p.$$eval('[name=m3] option', o => o.map(x => x.textContent));
+    bien(ops.some(x => /ACUARTELAMIENTO X \(CÁDIZ\)/.test(x)) && ops.some(x => /DESTACAMENTO NUEVO/.test(x)), 'el formulario ofrece las unidades de SUIGESUR (activas, con el nombre corregido y las nuevas)', ops);
+    await p.click('#dlg [data-cerrar]').catch(() => {}); await p.waitForTimeout(300);
+    await p.click('#tabs a[data-v=consulta]'); await p.waitForTimeout(300); await p.click('.inc[data-id="1"]'); await p.waitForTimeout(1800);
+    await p.evaluate(() => { const d = document.querySelector('#corrDet'); if (d) d.open = true; });
+    bien(!!(await p.$('#cUni')), 'el administrador tiene «Corregir los datos del parte»');
+    await p.selectOption('#cUni', '100001'); await p.selectOption('#cProb', 'BAJO'); await p.click('[data-acc=corregir]'); await p.waitForTimeout(500);
+    bien(/motivo de la corrección/.test(await p.textContent('#accMsg')), 'la corrección exige el motivo');
+    await p.fill('#cMotivo', 'Unidad mal elegida'); await p.click('[data-acc=corregir]'); await p.waitForTimeout(2500);
+    const m = merge(1) || {};
+    bien(m.MANDO3N === '100001' && m.OData__x004d_N3 === 'DESTACAMENTO NUEVO' && m.PROBABILIDADES === 'BAJO' && /CORREGIDO POR EL ADMINISTRADOR \(Unidad mal elegida\): Probabilidad: «MUY ALTO» → «BAJO»/.test(m.ObservacionesDelExpediente || ''), 'corrige la unidad y la probabilidad, con el antes y el después en el historial', m);
+    await p.click('#dlg [data-cerrar]').catch(() => {}); await p.waitForTimeout(300);
+    await p.click('#tabs a[data-v=accesos]'); await p.waitForTimeout(1500);
+    bien(/Se dan de alta y se corrigen en la Consola central de accesos/.test(await p.textContent('#vista')), 'Accesos remite a la consola para dar de alta unidades');
+    console.log(tag, '| errores:', errs); if (errs.length) fl('errores de página');
     await b.close(); return;
   }
   if (escenario.startsWith('rfi')) {
@@ -754,7 +774,7 @@ async function prueba(verbose, escenario) {
   console.log(tag, '| errores:', errs);
   await b.close();
 }
-if (/maqueta/.test(process.env.INC_HTML || '')) { misGrupos = ['SEGURIDAD_SUIGESUR']; admin = false; await prueba(false, 'maqueta'); await prueba(true, 'maqueta'); process.exit(0); }
+if (/maqueta/.test(process.env.INC_HTML || '')) { uniNuevas = true; misGrupos = ['SEGURIDAD_SUIGESUR']; admin = false; await prueba(false, 'maqueta'); await prueba(true, 'maqueta'); process.exit(0); }
 const TODOS = ['SEGURIDAD_SUIGESUR', 'SEGURIDAD_SUIGENOR', 'SEGURIDAD_SUIGECAN', 'SEGURIDAD_DIAPER', 'SEGURIDAD_IGE', 'Integrantes de la Colaborativo'];
 misGrupos = TODOS; admin = true; respLista = null; await prueba(false, 'responsables'); respLista = null; await prueba(true, 'responsables');
 // La unidad no ve los integrantes de los grupos: sin responsables el aviso a la SUIGE no llega; con ellos, sí
@@ -776,6 +796,8 @@ misGrupos = []; soloCuentas = true; await prueba(true, 'sin acceso'); correoDene
 console.log('constancia del aviso en las solicitudes:', JSON.stringify(sols.filter(x => x.AvisoCorreo).map(x => x.Id + ': ' + x.AvisoCorreo.slice(18, 140))));
 misGrupos = TODOS; admin = true; await prueba(false, 'portal'); await prueba(false, 'accesos'); await prueba(true, 'accesos'); admin = false;
 misGrupos = TODOS; admin = true; await prueba(false, 'enlace'); await prueba(false, 'ciclo'); await prueba(true, 'ciclo');
+// 30/12/2026: Incidentes con las unidades propias de SUIGESUR y corrección de datos por el administrador
+uniNuevas = true; misGrupos = ['SEGURIDAD_SUIGESUR']; admin = true; await prueba(false, 'unidades nuevas'); await prueba(true, 'unidades nuevas'); uniNuevas = false; admin = false;
 // 28/12/2026: RFI (Anexo I): SUIGE pide → unidad contesta → SUIGE remite a IGE → IGE pide más → unidad contesta a IGE → IGE cierra
 for (const vb of [false, true]) {
   rfiLista = null; rfiRoles = [];

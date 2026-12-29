@@ -328,7 +328,7 @@
   var aHtml = function (txt) { return esc(txt).replace(/\n/g, '<br>'); };
 
   // ---------- Preferencias (solo de este navegador) ----------
-  var VERSION = 'MAQUETA 2026-12-29 · 1';
+  var VERSION = 'MAQUETA 2026-12-30 · 1';
   var AUTOR = 'Cte. Alfredo Sánchez Sender';
   $('#verPie').textContent = 'versión ' + VERSION;
   try { console.info('Incidentes de seguridad en instalaciones · © 2026 ' + AUTOR + '. Todos los derechos reservados.'); } catch (e) { /* sin consola */ }
@@ -1446,31 +1446,32 @@
     CONCLUSION: 'La conclusión es una declaración resumida de la lección que se ha aprendido a partir del análisis de la(s) causa(s) raíz del problema(s) descrito(s) en la observación y el análisis. Se deriva de una manera lógica de la información contenida en la observación y el análisis.'
   };
   var TXT_ACEPTO = 'Acepto los protocolos de seguridad del Ministerio de Defensa y el tratamiento de mis datos personales conforme al RGPD (UE) 2016/679 y la LOPDGDD 3/2018. Declaro la veracidad de la información aportada y me comprometo al estricto cumplimiento de las normas de acceso y confidencialidad de la Institución.';
-  // ---------- MAQUETA (29/12/2026): unidades de las listas nuevas de SUIGESUR ----------
-  var UNI_SITIO = '/et/SUIGESUR/colaborativo', UNI_L = ['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'], uniTodas = null, uniErr = '';
+  // ---------- Unidades (30/12/2026): listas propias de SUIGESUR, gestionadas en la Consola central de accesos ----------
+  // UNIDADES_M1N / M2N / M3N de /et/SUIGESUR/colaborativo. IDAPP es el número que guardan los partes (el de IGE en las
+  // importadas, 100000 + su número en las nuevas). En el formulario solo salen las activas. Si esas listas no existen o
+  // están vacías, se siguen usando M1N, M2N y M3N de este sitio.
+  var UNI_SITIO = '/et/SUIGESUR/colaborativo', UNI_L = ['UNIDADES_M1N', 'UNIDADES_M2N', 'UNIDADES_M3N'], uniFuente = '';
   function leerUnidadesNuevas() {
-    var leer = function (n, sel) { return todas(location.origin + UNI_SITIO + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')/items?$top=5000&$select=" + sel).catch(function (e) { uniErr += n + ': ' + (e.message || e) + ' · '; return []; }); };
-    return Promise.all([leer(UNI_L[0], 'Id,Title,IDAPP,ACTIVA'), leer(UNI_L[1], 'Id,Title,IDAPP,PADREAPP,ACTIVA'), leer(UNI_L[2], 'Id,Title,IDAPP,PADREAPP,M1APP,ACTIVA,FUSIONADAEN')]).then(function (r) {
+    var leer = function (n, sel) { return todas(location.origin + UNI_SITIO + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')/items?$top=5000&$select=" + sel); };
+    return Promise.all([leer(UNI_L[0], 'Id,Title,IDAPP,ACTIVA'), leer(UNI_L[1], 'Id,Title,IDAPP,PADREAPP,ACTIVA'), leer(UNI_L[2], 'Id,Title,IDAPP,PADREAPP,M1APP,ACTIVA')]).then(function (r) {
       var app = function (x) { return Number(x.IDAPP) || 100000 + x.Id; }, act = function (x) { return String(x.ACTIVA || 'SI').toUpperCase() !== 'NO'; };
-      uniTodas = r;
-      // En el formulario solo salen las activas; las de baja siguen sirviendo para reconocer los partes antiguos
       return [r[0].filter(act).map(function (x) { return { Id: app(x), Title: x.Title }; }),
         r[1].filter(act).map(function (x) { return { Id: app(x), Title: x.Title, ID_M1NId: Number(x.PADREAPP) || null }; }),
         r[2].filter(act).map(function (x) { return { Id: app(x), Title: x.Title, M1NId: Number(x.M1APP) || null, M2NId: Number(x.PADREAPP) || null }; })];
-    });
+    }, function () { return null; });
   }
-  // Comprobación: ¿cada parte y cada usuario con unidad encuentran su unidad en las listas nuevas?
+  // ---------- MAQUETA: comprobación de los partes con las unidades de SUIGESUR (también las de baja) ----------
   function comprobarMaqueta() {
-    return cargarAux().then(function (A) {
-      var todas3 = (uniTodas && uniTodas[2]) || [], porApp = {};
-      todas3.forEach(function (x) { porApp[Number(x.IDAPP) || 100000 + x.Id] = x; });
+    var leer = function (n) { return todas(location.origin + UNI_SITIO + "/_api/web/lists/getbytitle('" + encodeURIComponent(n) + "')/items?$top=5000&$select=Id,Title,IDAPP,ACTIVA").catch(function () { return []; }); };
+    return Promise.all([cargarAux(), leer(UNI_L[2])]).then(function (r) {
+      var A = r[0], porApp = {};
+      r[1].forEach(function (x) { porApp[Number(x.IDAPP) || 100000 + x.Id] = x; });
       var conUni = items.filter(function (t) { return t.mandoIds && t.mandoIds[2]; });
       var sinUni = conUni.filter(function (t) { return !porApp[t.mandoIds[2]]; });
       var deBaja = conUni.filter(function (t) { var x = porApp[t.mandoIds[2]]; return x && String(x.ACTIVA || 'SI').toUpperCase() === 'NO'; });
       var cambian = conUni.filter(function (t) { var x = porApp[t.mandoIds[2]]; return x && t.cadena && t.cadena[2] && sinTildes(x.Title) !== sinTildes(t.cadena[2]); });
       var el = $('#maqueta'); if (!el) return;
-      el.innerHTML = '<b>MAQUETA · solo lectura</b> · unidades de ' + esc(UNI_SITIO) + ': ' + A.m1.length + ' mandos de 1.er nivel, ' + A.m2.length + ' de 2.º y ' + A.m3.length + ' unidades activas.' +
-        (uniErr ? ' <span class="txt-bad">No se pudieron leer: ' + esc(uniErr) + '</span>' : '') +
+      el.innerHTML = '<b>MAQUETA · solo lectura</b> · unidades de ' + esc(UNI_SITIO) + (uniFuente === 'SUIGESUR' ? '' : ' <span class="txt-bad">(no se pudieron leer: usa las de IGE)</span>') + ': ' + A.m1.length + ' mandos de 1.er nivel, ' + A.m2.length + ' de 2.º y ' + A.m3.length + ' unidades activas.' +
         '<br>Partes con unidad: <b>' + conUni.length + '</b> · la encuentran: <b>' + (conUni.length - sinUni.length) + '</b>' +
         (sinUni.length ? ' · <span class="txt-bad">NO la encuentran: ' + sinUni.length + ' (nº ' + esc(sinUni.slice(0, 15).map(function (t) { return t.id; }).join(', ')) + (sinUni.length > 15 ? '…' : '') + ')</span>' : '') +
         (deBaja.length ? ' · apuntan a una unidad de baja: ' + deBaja.length : '') + (cambian.length ? ' · con el nombre corregido en la lista nueva: ' + cambian.length : '') +
@@ -1486,7 +1487,10 @@
         .then(function (l) { return l && l.sort(function (x, y) { return x.Id - y.Id; }); });
     };
     var campos = ['TipoDeIncidente', 'Reiterada', 'PROBABILIDADES', 'SUIGES', 'A_x00f1_o', 'grupo'];
-    var pUni = leerUnidadesNuevas();
+    var pUni = leerUnidadesNuevas().then(function (u) {
+      if (u && u[2].length) { uniFuente = 'SUIGESUR'; return u; }
+      uniFuente = 'IGE'; return Promise.all([leer(pref.sitio, AUX.m1, 'Id,Title'), leer(pref.sitio, AUX.m2, 'Id,Title,ID_M1NId'), leer(pref.sitio, AUX.m3, 'Id,Title,M1NId,M2NId')]);
+    });
     return Promise.all([pUni.then(function (u) { return u[0]; }), pUni.then(function (u) { return u[1]; }), pUni.then(function (u) { return u[2]; }),
       leer(pref.sitio, AUX.provincias, 'Id,Title'), leer(AUX.empleos.sitio, AUX.empleos.lista, 'Id,Title'),
       api(urlLista() + '/fields?$select=InternalName,Choices,TypeAsString&$filter=' + encodeURIComponent(campos.map(function (c) { return "(InternalName eq '" + c + "')"; }).join(' or ')))
@@ -1772,6 +1776,7 @@
       '</div><div><div class="sec" style="margin-top:0"><span>Valoraciones y seguimiento</span></div><div id="detVal"><p class="muted small">Cargando…</p></div><div id="detAcc">' + panelAcciones(t) + '</div><div id="detRfi">' + panelRfi(t) + '</div>' + panelBorrar(t) + '</div></div></div>';
     dlg.showModal(); dlg.scrollTop = 0;
     pintarAdjRfi(t);
+    if (esAdmin && !aux) cargarAux().then(function () { var cd = $('#corrDet'); if (cd && dlgId === t.id) cd.outerHTML = panelCorregir(t); }).catch(function () {});
     leerElemento(t.id, CAMPOS_TEXTO).then(function (x) {
       var d = x.datos; detalle[t.id] = d;
       leerAdjuntos(t.id).then(function (l) {
@@ -1808,6 +1813,30 @@
   var soy = function (p) { return !!(p && yo && p.Id === yo.Id); };
   var puedeAnotar = function (t) { return esGestor || esDiacu || esIge || esMiSuige(t); };
   // Paneles de cada papel con los botones del InfoPath
+  // ---------- Corregir los datos de un parte (administrador, 30/12/2026) ----------
+  // En cualquier fase; lo que cambie queda en el historial con el valor anterior y el nuevo.
+  function panelCorregir(t) {
+    if (!esAdmin) return '';
+    var A = aux, v = function (x) { return esc(x == null ? '' : x); };
+    var o = function (l, val) { return '<option value="">—</option>' + l.map(function (x) { var k = Array.isArray(x) ? x[0] : x, e = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(k) + '"' + (String(k) === String(val) ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join(''); };
+    var m3 = A ? A.m3.slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); }).map(function (u) { var m2 = A.m2.find(function (y) { return y.Id === u.M2NId; }); return [String(u.Id), u.Title + (m2 ? ' · ' + m2.Title : '')]; }) : [];
+    return '<details class="panel" id="corrDet"><summary style="cursor:pointer"><b>✎ Corregir los datos del parte</b> <span class="small muted">· administrador · en cualquier fase, con historial</span></summary>' +
+      (!A ? '<p class="small muted">Cargando las listas…</p>' : '<div class="grid">' +
+      '<div><label class="lbl">Tipo de incidente</label><select id="cTipo">' + o(opcionesDe('TipoDeIncidente', TIPOS), t.tipo) + '</select></div>' +
+      '<div><label class="lbl">Fecha del incidente</label><input type="date" id="cFecha" value="' + v(t.fecha) + '"></div>' +
+      '<div><label class="lbl">Provincia</label><select id="cProv">' + o(A.provincias, t.provincia) + '</select></div>' +
+      '<div><label class="lbl">Unidad</label><select id="cUni">' + o(m3, t.mandoIds && t.mandoIds[2] ? String(t.mandoIds[2]) : '') + '</select></div>' +
+      '<div><label class="lbl">SUIGE</label><select id="cSuige">' + o(opcionesDe('SUIGES', ['SUIGESUR', 'SUIGENOR', 'SUIGECAN', 'SUIGEPIR', 'SECOORCEN', 'DIIN', 'DIAPER', 'JEFATURA DE IGE']), t.suigesCampo || t.suige) + '</select></div>' +
+      '<div><label class="lbl">Probabilidad</label><select id="cProb">' + o(opcionesDe('PROBABILIDADES', PROBS), t.prob) + '</select></div>' +
+      '<div><label class="lbl">¿Reiterada?</label><select id="cReit">' + o(opcionesDe('Reiterada', ['SI', 'NO', 'ES LA PRIMERA VEZ']), t.reiterada) + '</select></div>' +
+      '<div><label class="lbl">Empleo</label><input id="cEmpleo" value="' + v(t.empleo) + '"></div>' +
+      '<div><label class="lbl">Responsable del parte</label><input id="cRespP" value="' + v(t.respParte) + '"></div>' +
+      '<div><label class="lbl">Otro (lugar)</label><input id="cOtro" value="' + v(t.otro) + '"></div>' +
+      '<div><label class="lbl">Nº de denuncia</label><input id="cNDen" value="' + v(t.ndenuncia) + '"></div>' +
+      '<div><label class="lbl">Estado</label><select id="cEstado">' + o(Object.keys(ES).map(function (k) { return ES[k]; }), t.estadoRaw) + '</select></div></div>' +
+      '<label class="lbl">Motivo de la corrección (obligatorio; queda en el historial)</label><input id="cMotivo">' +
+      '<div class="acciones"><button class="prim" data-acc="corregir">💾 Guardar la corrección</button></div>') + '</details>';
+  }
   function panelAcciones(t) {
     var h = '', txt = function (id, campo, etq) { return '<label class="lbl">' + etq + '</label><textarea id="' + id + '" data-campo="' + campo + '"></textarea>'; };
     if (pBorrador(t)) h += '<div class="panel turno"><h3>Parte en borrador</h3><p class="small">Complétalo y pulsa «Informar a SUIGE». Solo puede enviarlo el responsable de la información' + (t.resp ? ' (' + esc(t.resp.Title) + ')' : '') + '.</p><div class="acciones"><button class="suige" data-editar="' + t.id + '">✎ Completar e informar a SUIGE</button></div></div>';
@@ -1842,6 +1871,7 @@
     if (pComunicar(t)) h += '<details class="panel"><summary style="cursor:pointer"><b>✉ Comunicar por correo</b> <span class="small muted">· ' + esc(nivelCom(t) === 'SUIGE' ? 'como SUIGE: a la unidad y a tu SUIGE' : 'como ' + nivelCom(t) + ': a todos los implicados (unidad, SUIGE, DIACU e IGE)') + '</span></summary>' +
       '<label class="lbl">Asunto (opcional)</label><input id="vComAsunto"><label class="lbl">Mensaje (sin datos clasificados)</label><textarea id="vCom" style="min-height:4em"></textarea>' +
       '<div class="acciones"><button data-acc="comunicar">✉ Enviar la comunicación</button></div></details>';
+    h += panelCorregir(t);
     return h + '<div id="accMsg"></div>';
   }
   // Nivel de quien escribe: IGE > DIACU > SUIGE (la del incidente) · el administrador escribe como IGE
@@ -1853,7 +1883,7 @@
     var c = {}, nota = null, correo = null, txt = '', ok = '';
     var exige = function (x, m) { if (!x) { msgAcc('error', m); throw 0; } };
     var PERMITIDO = { suigeDiacu: pSuige, suigeDevolver: pSuige, suigeNoProcede: pSuige, suigeIgeSD: pSuigeIge, diacuGuardar: pDiacu, diacuIge: pDiacu, valIge: pIge, cerrar: pCierre,
-      reabrir: function (x) { return fase(x) === 5 && (esIge || esGestor); }, anotar: puedeAnotar, recordar: puedeAnotar, comunicar: function (x) { return pComunicar(x); } };
+      reabrir: function (x) { return fase(x) === 5 && (esIge || esGestor); }, anotar: puedeAnotar, recordar: puedeAnotar, comunicar: function (x) { return pComunicar(x); }, corregir: function () { return esAdmin; } };
     if (!PERMITIDO[a] || !PERMITIDO[a](t)) { msgAcc('error', 'No te corresponde esta acción en la fase actual del incidente.'); return; }
     try {
       if (a === 'suigeDiacu' || a === 'suigeIge') {
@@ -1892,6 +1922,21 @@
         txt = v('vReabrir'); exige(txt, 'Indica el motivo para reabrir el expediente.');
         c.ESTADO = ES.SE; correo = 'reabrir';
         nota = 'EXPEDIENTE REABIERTO: ' + txt; ok = 'Expediente reabierto.';
+      } else if (a === 'corregir') {
+        var mot = v('cMotivo'); exige(mot, 'Escribe el motivo de la corrección.');
+        var cambios = [], pon = function (campo, et, antes, despues, valor) { if (String(antes || '') !== String(despues || '')) { c[campo] = valor === undefined ? (despues || null) : valor; cambios.push(et + ': «' + (antes || '—') + '» → «' + (despues || '—') + '»'); } };
+        pon('TipoDeIncidente', 'Tipo', t.tipo, v('cTipo')); pon('Provincia', 'Provincia', t.provincia, v('cProv')); pon('PROBABILIDADES', 'Probabilidad', t.prob, v('cProb'));
+        pon('Reiterada', 'Reiterada', t.reiterada, v('cReit')); pon('Empleo', 'Empleo', t.empleo, v('cEmpleo')); pon('ResponsableDelParte', 'Responsable del parte', t.respParte, v('cRespP'));
+        pon('OTRO', 'Otro', t.otro, v('cOtro')); pon('NDenuncia', 'Nº de denuncia', t.ndenuncia, v('cNDen')); pon('SUIGES', 'SUIGE', t.suigesCampo || t.suige, v('cSuige')); pon('ESTADO', 'Estado', t.estadoRaw, v('cEstado'));
+        if (v('cFecha') !== (t.fecha || '')) { c.FechaNotificacion = v('cFecha') ? new Date(v('cFecha') + 'T12:00:00').toISOString() : null; cambios.push('Fecha: «' + (t.fecha || '—') + '» → «' + (v('cFecha') || '—') + '»'); }
+        var nu = Number(v('cUni')) || null;
+        if (nu && nu !== (t.mandoIds && t.mandoIds[2])) {
+          var u3 = aux.m3.find(function (y) { return y.Id === nu; }), u2 = u3 && aux.m2.find(function (y) { return y.Id === u3.M2NId; }), u1 = u2 && aux.m1.find(function (y) { return y.Id === (u3.M1NId || u2.ID_M1NId); });
+          Object.assign(c, { MANDO3N: String(nu), OData__x004d_N3: u3 ? u3.Title : '', MANDO2N: u2 ? String(u2.Id) : '', OData__x004d_N2: u2 ? u2.Title : '', MANDO1N: u1 ? String(u1.Id) : '', OData__x004d_N1: u1 ? u1.Title : '' });
+          cambios.push('Unidad: «' + ((t.cadena || []).filter(Boolean).join(' - ') || '—') + '» → «' + [u1 && u1.Title, u2 && u2.Title, u3 && u3.Title].filter(Boolean).join(' - ') + '»');
+        }
+        exige(cambios.length, 'No has cambiado nada.');
+        nota = 'CORREGIDO POR EL ADMINISTRADOR (' + mot + '): ' + cambios.join(' · '); ok = 'Corrección guardada: ' + cambios.length + ' dato' + (cambios.length === 1 ? '' : 's') + '.';
       } else if (a === 'anotar') {
         txt = v('vNota'); exige(txt, 'Escribe la observación.');
         nota = txt; ok = 'Observación añadida al expediente.';
@@ -2942,6 +2987,7 @@
   // 03/12/2026: añadir una unidad que no está en M3N sin entrar en SharePoint (sale en todas las aplicaciones del sitio)
   var nuAbierto = false, nuCargando = false, nuMsg = '';
   function lineaNuevaUni() {
+    if (uniFuente === 'SUIGESUR') return '<p class="small">🏢 Las unidades salen de las listas propias de ' + esc(UNI_SITIO) + ' (UNIDADES_M1N, M2N y M3N). Se dan de alta y se corrigen en la <b>Consola central de accesos</b> › «🏢 Unidades».</p>';
     if (!aux) { if (!nuCargando) { nuCargando = true; cargarAux().then(function () { nuCargando = false; if (pref.vista === 'accesos') render(); }, function () { nuCargando = false; }); } return ''; }
     var m2 = (aux.m2 || []).slice().sort(function (a, b) { return String(a.Title).localeCompare(String(b.Title), 'es'); });
     return '<details' + (nuAbierto ? ' open' : '') + ' data-nudet="1"><summary class="small" style="cursor:pointer"><b>＋ Añadir una unidad</b> <span class="muted">(si no aparece: se crea en la lista ' + esc(AUX.m3) + ' y sale en todas las aplicaciones del sitio)</span></summary>' +
